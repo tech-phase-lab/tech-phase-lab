@@ -38,6 +38,15 @@ export function Preparing() {
   <small>{BANK_COPY.preparingNote}</small>
  </div>;
 }
+/** The 送信先 address (owner rule: no line of 1–3 characters): one line when it fits; otherwise it breaks only before 「@」
+ * (the name, then @domain), and only when both lines would have 4 characters or more. The size never changes. */
+export function SendToAddress({ address }: { address: string }) {
+ const at = address.lastIndexOf("@");
+ const split = at >= 4 && address.length - at >= 4;
+ return <span className={styles.sendTo}>{split
+  ? <><span>{address.slice(0, at)}</span><wbr /><span>{address.slice(at)}</span></>
+  : <span>{address}</span>}</span>;
+}
 /** Not signed in: the order belongs to an account, so sign in first and come back to the same address. */
 export function BankSignIn({ target }: { target: string }) {
  return <SignIn routing="hash" forceRedirectUrl={target} signUpForceRedirectUrl={target} />;

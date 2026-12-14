@@ -108,10 +108,10 @@ test('§2 the guides: 送信先 only on a guest order (PRO with 「変更」, RE
   const rows = h => [...h.matchAll(/<div[^>]*><dt>([^<]+)<\/dt>/g)].map(m => m[1]);
   const proGuest = html(pro.default, {view, guest: true});
   assert.deepEqual(rows(proGuest), ['銀行', '支店', '口座', '名義', '送信先']);
-  assert.match(proGuest, /<div data-send-to=""><dt>送信先<\/dt><dd><span class="sendTo">buyer@example\.jp<\/span><button data-change-email="buyer@example\.jp">変更<\/button><\/dd><\/div><\/dl>/);
+  assert.match(proGuest, /<div data-send-to=""><dt>送信先<\/dt><dd><span class="sendTo"><span>buyer<\/span><wbr\/><span>@example\.jp<\/span><\/span><button data-change-email="buyer@example\.jp">変更<\/button><\/dd><\/div><\/dl>/);
   assert.deepEqual(rows(html(pro.default, {view})), ['銀行', '支店', '口座', '名義'], 'logged in: no row');
   const resGuest = html(res.default, {view: {...view, amount: 7980}, guest: true});
-  assert.match(resGuest, /<div data-send-to=""><dt>送信先<\/dt><dd><span class="sendTo">buyer@example\.jp<\/span><\/dd><\/div><\/dl>/);
+  assert.match(resGuest, /<div data-send-to=""><dt>送信先<\/dt><dd><span class="sendTo"><span>buyer<\/span><wbr\/><span>@example\.jp<\/span><\/span><\/dd><\/div><\/dl>/);
   assert.doesNotMatch(resGuest, /変更/);
   assert.deepEqual(rows(html(res.default, {view: {...view, amount: 7980}})), ['銀行', '支店', '口座', '名義'], 'logged in: no row');
   // Only the guest branches of the pages pass guest.

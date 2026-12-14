@@ -17,6 +17,8 @@
 .table dd{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:1;min-width:0;margin:0;font-size:13.5px;font-weight:700;color:#f5f6f8;overflow-wrap:anywhere}
 /* 送信先 (pay-screens-1214 §2): the address, not bold. */
 .table dd .sendTo{min-width:0;font-weight:500;color:#e9dcb8}
+/* No line of 1–3 characters (owner rule): each part is kept whole, so a wrap happens only before 「@」; a part too long for one line is split into even lines. */
+.table dd .sendTo span{display:inline-block;max-width:100%;word-break:break-all;text-wrap:balance}
 .copy{flex:none;padding:3px 9px;border:1px solid #6e5a2e;border-radius:7px;background:transparent;color:#d8b36a;font:inherit;font-size:11.5px;font-weight:500;cursor:pointer;white-space:nowrap}
 .copy:focus-visible{outline:2px solid #c9a55a;outline-offset:2px}
 /* No account yet (pay-wait-1214 §2): spinner, then the two lines, centred. */
