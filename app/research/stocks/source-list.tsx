@@ -47,7 +47,7 @@ export function SourceList({ blocks, lang, reviewedOn }: { blocks: SourceBlock[]
   if (!blocks.length && !reviewedOn) return null;
   // One name width for every block, so tags and descriptions start at the same place all the way down (long names wrap instead).
   const who = Math.min(14, Math.max(4, ...blocks.flatMap(block => block.rows.map(row => columns(row.who)))));
-  return <details className={styles.sources} data-chain-sources="">
+  return <details className={styles.sources} data-chain-sources="" data-lang={lang}>
     <summary><span className={styles.title}>{ja ? "出典" : "Sources"} <span className={styles.count}>{ja ? `${blocks.length}件` : blocks.length}</span></span>
       {reviewedOn && <small className={styles.reviewed}>{ja ? "確認日" : "Reviewed"} <time dateTime={reviewedOn}>{slash(reviewedOn)}</time></small>}</summary>
     {blocks.length > 0 && <ol style={{ "--who": who } as CSSProperties}>{blocks.map((block, index) => <li key={index} className={styles.block}>

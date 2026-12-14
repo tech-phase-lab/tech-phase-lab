@@ -3,6 +3,8 @@ import { useState } from "react";
 import { latestAlertView, type LatestAlert } from "@/lib/resolute/latest-alert";
 import { resoluteAlertPushBody } from "@/lib/resolute/push-notice";
 import s from "./lp.module.css";
+import Phrases from "../../research/phrases";
+import { keepTail } from "../../keep-tail";
 
 type Locale = "ja" | "en";
 /** 届く通知の例 (owner, Nov 17): the phone notification (title RESOLUTE, one line) and, on a tap, the 「今日のお知らせ」 page it opens,
@@ -19,7 +21,7 @@ export default function AlertSample({ locale = "ja" }: { locale?: Locale }) {
  return <div className={s.alert}>
   <button type="button" className={s.push} aria-expanded={open} aria-controls="lp-alert-mail" onClick={() => setOpen(true)} hidden={open}>
    <span className={s.pushHead}><b>RESOLUTE</b><time>{en ? "5:00 PM" : "7:00"}</time></span>
-   <span className={s.pushTitle}>{body}</span>
+   <span className={s.pushTitle}>{en ? keepTail(body, true) : <Phrases text={body} />}</span>
    <small className={s.tap}>{en ? "Tap to open Today's alert" : "タップして「今日のお知らせ」を開く"}</small>
   </button>
   {open && <div id="lp-alert-mail" className={s.mail}>

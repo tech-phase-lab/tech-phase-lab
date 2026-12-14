@@ -2,6 +2,7 @@ import type { CompanyIntroduction, CompanyIntroductionField } from "@/lib/resear
 import type { CompanyNetwork } from "@/lib/research/company-network";
 import { CompanyNetworkMap } from "./chain-map";
 import { MergedSources } from "./source-list";
+import { prose } from "../../keep-tail";
 import styles from "./company-introduction.module.css";
 
 const headings: [CompanyIntroductionField, string, string][] = [
@@ -48,7 +49,7 @@ export function CompanyIntroductionPanel({ introduction, network, lang, note = t
       {network ? <CompanyNetworkMap key={network.root} graph={network} lang={lang} /> : !introduction[lang].relationships ? <LiteMaps introduction={introduction} lang={lang} /> : mapHeadings.some(([topic]) => introduction[lang][topic]) && <div className={styles.maps}>
         {/* Only the cards shown are numbered, so an absent 「競合は？」 never leaves a gap (owner, Nov 29: 01–04 then 06). */}
         {mapHeadings.filter(([topic]) => introduction[lang][topic]).map(([topic, ja, en], index) => <section key={topic} className={styles.mapCard} data-topic={topic}>
-          <h3><span>{String(headings.length + index + 1).padStart(2, "0")}</span>{lang === "ja" ? ja : en}</h3><p>{introduction[lang][topic]}</p>
+          <h3><span>{String(headings.length + index + 1).padStart(2, "0")}</span>{lang === "ja" ? ja : en}</h3><p>{prose(introduction[lang][topic])}</p>
         </section>)}
       </div>}
     </MergedSources>

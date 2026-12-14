@@ -55,6 +55,8 @@
 .names { display:flex; flex-direction:column; min-width:0; gap:1px; }
 .ticker { display:inline-flex; align-items:center; gap:6px; font-size:16px; font-weight:700; color:#f1f4f8; }
 .company { font-size:12px; line-height:1.45; color:#aab3bf; overflow-wrap:anywhere; }
+/* audit-fixes-1214 #10: a Japanese company name breaks at its 「・」, never inside a word (was 「テキサス・インスツルメ／ンツ」). */
+.company[lang="ja"] { word-break:keep-all; }
 .metrics { font-size:11px; line-height:1.45; color:#b9c1cc; font-variant-numeric:tabular-nums; }
 .up { color:#4fd49a; font-weight:700; }
 .inMini { padding:0 4px; border-radius:4px; background:#f0d590; color:#1b1408; font:700 9.5px/1.5 ui-monospace,Menlo,monospace; font-style:normal; }
@@ -75,3 +77,13 @@
 .period { font-size:10.5px; line-height:1.4; color:#8e9aaa; }
 /* The PRO feature tour's sample (owner, Nov 22): a gold note where すべて見る would be, on the same line above it. */
 .sampleNote { margin:4px 0 0; padding:12px 0; border-top:1px solid var(--line); color:var(--gold); font-size:14px; font-weight:600; text-align:center; }
+/* audit-fixes-1214 #3: figures joined by a dot; a figure that wraps takes its dot into the clipped strip left of the box. */
+.joined { display:inline-block; max-width:100%; overflow:hidden; white-space:normal; vertical-align:top; --sep:.889em; }
+.joined[data-ja="true"] { --sep:1em; }
+.joinPart { display:inline-block; white-space:nowrap; }
+.joinPart + .joinPart { margin-left:calc(-1 * var(--sep)); }
+.joinPart:not(:last-child) { margin-right:var(--sep); }
+.joinSep { display:inline-block; width:var(--sep); white-space:pre; text-align:center; }
+.joinPart[data-wrapped] > .joinSep { visibility:hidden; }
+/* Centred (the podium): a figure whose neighbour wrapped still carries the dot's room at its end; drawing it half that to the right centres it. */
+.podiumMetrics .joinPart[data-break-after] { transform:translateX(calc(var(--sep) / 2)); }

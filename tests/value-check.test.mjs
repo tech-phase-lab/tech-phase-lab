@@ -60,7 +60,8 @@ test("copy: owner's wording, 実績値 for the trailing history, no advice words
   assert.equal(monthDay("2026-11-05", false), "Nov 5");
   assert.equal(footerLine("2026-11-20", "trailing", false), "As of Nov 20 close · Trailing P/E and P/S · Revenue growth YoY");
   assert.equal(periodNote("data", false), "Based on available filings");
-  assert.match(screen, /: `P\/E \$\{ratio\(item\.pe\)\} · P\/S \$\{ratio\(item\.ps\)\}`/);
+  // audit-fixes-1214 #3: the same words, joined by " · " in <Joined> so a wrapped figure takes its dot along.
+  assert.match(screen, /`P\/E \$\{ratio\(item\.pe\)\}`/); assert.match(screen, /`P\/S \$\{ratio\(item\.ps\)\}`/); assert.match(screen, /\{ja \? "・" : " · "\}/);
   const english = [...screen.matchAll(/t\("[^"]*", "([^"]*)"\)/g)].map(match => match[1]).join("\n") + footerLine("2026-11-20", "trailing", false) + aboutText("trailing", false);
   assert.doesNotMatch(english, /[　-ヿ一-鿿＀-￯]|PER|PSR/);
   assert.doesNotMatch(english, /\b(buys?|recommend\w*|opportunit\w*|bargain\w*)\b/i);

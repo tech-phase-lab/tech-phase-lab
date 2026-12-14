@@ -8,6 +8,7 @@ import { cardCopy, cardLoading, earningsCard, monthlyCard, periodText, type Card
 import { percentText, reactionDay, reactionLines, type ReactionQuote } from "@/lib/research/earnings-reaction";
 import { formatDisplay } from "@/lib/research/display-time";
 import calendarStyles from "./event-calendar.module.css";
+import { prose } from "../../keep-tail";
 
 /** The EPS consensus (Twelve Data) for this report, matched to the EPS basis it was reported on: the adjusted EPS first, then GAAP. */
 function useConsensus(ticker: string, at: string, facts: ResultFact[]): { consensus: EpsConsensus | null; key: string | null } {
@@ -98,7 +99,7 @@ export default function EarningsResultTable({ ticker, releasedAt, facts, brief =
     <table className={calendarStyles.cardTable}>
       <thead><tr><th scope="col">{ja ? "項目" : "Item"}</th><th scope="col">{ja ? "実績" : "Actual"}</th><th scope="col">{ja ? "前年比" : "YoY"}</th></tr></thead>
       <tbody>{monthly.rows.map(r => [<tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td><Yoy row={r} lang={lang} /></tr>,
-        r.note ? <tr key={`${r.key}-note`} className={calendarStyles.cardNote}><td colSpan={3}>{r.note[lang]}</td></tr> : null])}</tbody>
+        r.note ? <tr key={`${r.key}-note`} className={calendarStyles.cardNote}><td colSpan={3}>{prose(r.note[lang])}</td></tr> : null])}</tbody>
     </table>
     <div className={calendarStyles.cardFoot}>{source && <p className={calendarStyles.sourceLine}>{ja ? "出典：" : "Source: "}{source}</p>}</div>
   </div>;
@@ -149,7 +150,7 @@ export default function EarningsResultTable({ ticker, releasedAt, facts, brief =
       <summary>{ja ? "その他の数字（GAAPの数字・現金など）" : "Other figures (GAAP, cash)"}</summary>
       <table className={calendarStyles.cardTable}>
         <tbody>{card.others.map(r => [<tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td><Yoy row={r} lang={lang} /></tr>,
-          r.note ? <tr key={`${r.key}-note`} className={calendarStyles.cardNote}><td colSpan={3}>{r.note[lang]}</td></tr> : null])}</tbody>
+          r.note ? <tr key={`${r.key}-note`} className={calendarStyles.cardNote}><td colSpan={3}>{prose(r.note[lang])}</td></tr> : null])}</tbody>
       </table>
     </details>}
     <p className={calendarStyles.legend}><span><DotMark dot="up" />{legend[0]}</span><span><DotMark dot="even" />{legend[1]}</span><span><DotMark dot="down" />{legend[2]}</span></p>
