@@ -31,6 +31,9 @@
 .mode{flex:none;display:flex;gap:2px;padding:3px;margin:-6px 0;border-radius:999px;border:1px solid #23303f;background:transparent}
 .mode button{min-height:26px;padding:0 10px;border:0;border-radius:999px;background:transparent;color:#b4bdcc;font:500 11.5px "Zen Kaku Gothic New",sans-serif;cursor:pointer;white-space:nowrap}
 .mode button[aria-pressed="true"]{background:#8fe3c0;color:#07120d;font-weight:700}
+/* Phone (owner, Dec 14): the switch at the right end of the moving-average row, smaller than it was next to the state line. */
+.modeLegend{margin:-4px 0;padding:2px}
+.modeLegend button{min-height:22px;padding:0 8px;font-size:10.5px}
 .chartBlock{display:flex;flex-direction:column;gap:8px}
 .chartBlock>.pad{margin-bottom:0}
 .ranges{display:grid;grid-template-columns:repeat(var(--cols,9),minmax(0,1fr));padding:0 8px}
@@ -63,10 +66,20 @@
 /* wrap-fix-1208: the fields use the sheet's own font, as its buttons and saved rows do (no monospace "0.00" or "At or above"), and the
    price field may shrink: its default width pushed the English sheet 12px past the right edge of a 375px phone. */
 .sheet input,.sheet select{min-width:0;min-height:48px;padding:0 12px;border:1px solid #33425e;border-radius:10px;background:#0a1119;color:#eff2f6;font:17px "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;font-variant-numeric:tabular-nums}
+/* alert-sheet-1214 §1-3: no native arrows; one chevron 14px from the right edge, the text left-aligned. */
+.sheet select{appearance:none;-webkit-appearance:none;padding:0 36px 0 12px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' viewBox='0 0 14 14' fill='none' stroke='%239aa6bb' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 5l4.5 4.5L11.5 5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 14px center}
 .sheetRow{display:grid;grid-template-columns:minmax(0,1fr) 96px;gap:10px}
-.sheetActions{display:flex;gap:10px}
-.sheetActions button{flex:1;min-height:48px;border:1px solid rgba(217,180,106,.45);border-radius:12px;background:#100e09;color:#f3d98b;font:700 16px "Zen Kaku Gothic New",sans-serif;cursor:pointer}
-.sheetActions button[type="submit"]{border:0;background:linear-gradient(135deg,#f3d98b,#c9a14e);color:#1a1305}
+/* alert-sheet-1214 §2: the settings link 4px under the sentence, gold, not a heading. */
+.sheet p.sheetLead{margin-bottom:4px}
+.sheetLink{color:#d9b46a;font-size:14px;text-decoration:none}
+/* alert-sheet-1214 §1: 以上 / 以下 as two joined buttons; only the chosen one is framed in gold. */
+.sheetSeg{display:grid;grid-template-columns:1fr 1fr;padding:4px;border:1px solid #33425e;border-radius:12px;background:#0a1119}
+.sheetSeg button{min-height:42px;padding:0 8px;border:0;border-radius:9px;background:transparent;color:#8794ab;font:15px "Zen Kaku Gothic New","Hiragino Sans","Yu Gothic",sans-serif;cursor:pointer}
+.sheetSeg button.segOn{background:#2a2312;color:#f3d98b;font-weight:700;box-shadow:inset 0 0 0 1px rgba(217,180,106,.55)}
+/* alert-sheet-1214 §1-2: 閉じる in a thin grey frame (not gold), 保存 the gold fill. */
+.sheetActions{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;align-items:center;margin-top:4px}
+.sheetActions button{min-height:48px;border:1px solid #33425e;border-radius:12px;background:transparent;color:#c3ccd8;font:16px "Zen Kaku Gothic New",sans-serif;cursor:pointer}
+.sheetActions button[type="submit"]{border:0;border-radius:12px;min-height:48px;background:linear-gradient(135deg,#f3d98b,#c9a14e);color:#1a1305;font-weight:700}
 .saved{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:6px;color:#f3d98b;font-size:15px}
 .saved button{border:1px solid rgba(217,180,106,.45);border-radius:8px;background:none;color:#f3d98b;padding:6px 12px;font:inherit;cursor:pointer}
 
@@ -98,6 +111,7 @@
   .periodRow{display:flex;align-items:center;justify-content:space-between;gap:12px;order:-1;padding-top:12px;border-top:1px solid rgba(217,180,106,.14)}
   .periodRow>:first-child{flex:1;min-width:0}
   .modePc{display:flex;margin:0}
+  .modeLegend{display:none}
   .alert{margin:0}
   .info{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:10px}
   .info .rowGauge{grid-column:1/-1;order:-1;padding:2px 0 6px;border-top:0}

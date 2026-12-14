@@ -96,7 +96,7 @@ test("B7–B11: wording", () => {
   assert.match(read("app/resolute/screen.tsx"), /\{limits\.money\?null:<span id=\{`range-\$\{q\.id\}`\}/);
   assert.match(read("app/research/compare/screen.tsx"), /t\("銘柄比較へ戻る", "Back to comparison"\)/);
   assert.match(read("app/research/compare/screen.tsx"), /shortCompanyName\(c\.name, c\.ticker\)/);
-  assert.match(read("app/research/price/quote-detail.tsx"), /1回通知します", "One alert when the price reaches this level"\)\}<\/p><p><Link/);
+  assert.match(read("app/research/price/quote-detail.tsx"), /1回お知らせします", "One alert when the price reaches this level"\)\}<\/p><p><Link/);
 });
 
 test("B13: the RESOLUTE time zone is chosen from a list, starting from the device's zone or Japan", () => {
