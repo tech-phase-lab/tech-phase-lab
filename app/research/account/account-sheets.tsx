@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { billingRequest, paypalButtonCheckout, postBankForm, postCardForm, proBankUrl, sandboxApproval, type PaypalButtonCheckout } from "@/lib/membership/billing-client";
 import { loadPaypalSdk, paypalSdkUrl } from "@/lib/membership/paypal-sdk";
 import { INITIAL, TILES, tileBackground, tileById } from "./avatars";
@@ -8,8 +8,10 @@ import { dayLabel } from "./billing/billing-data";
 
 export type Mode = "live" | "sandbox";
 
-function Sheet({ title, onClose, children, plain = false, dismissible = true, className = "" }: { title: string; onClose: () => void; children: ReactNode; plain?: boolean; dismissible?: boolean; className?: string }) {
+function Sheet({ title, onClose, children, plain = false, dismissible = true, className = "", pull = false }: { title: string; onClose: () => void; children: ReactNode; plain?: boolean; dismissible?: boolean; className?: string; pull?: boolean }) {
   const ref = useRef<HTMLDivElement>(null);
+  // pull: a pull down closes it, as the pay sheet does (pay-screens-1214 §3, the logout confirmation).
+  const start = useRef<number | null>(null), [drag, setDrag] = useState(0);
   useEffect(() => {
     const previous = document.activeElement as HTMLElement | null;
     ref.current?.focus();
@@ -18,7 +20,11 @@ function Sheet({ title, onClose, children, plain = false, dismissible = true, cl
     return () => { document.removeEventListener("keydown", key); previous?.focus?.(); };
   }, [onClose, dismissible]);
   return <div className={styles.scrim} onClick={() => dismissible && onClose()}>
-    <div ref={ref} tabIndex={-1} className={`${styles.sheet} ${plain ? styles.sheetPlain : ""} ${className}`} role="dialog" aria-modal="true" aria-label={title} onClick={event => event.stopPropagation()}>
+    <div ref={ref} tabIndex={-1} className={`${styles.sheet} ${plain ? styles.sheetPlain : ""} ${className}`} role="dialog" aria-modal="true" aria-label={title} onClick={event => event.stopPropagation()}
+      {...(pull ? { style: drag ? { transform: `translateY(${drag}px)` } : undefined,
+        onTouchStart: (event: TouchEvent) => { start.current = event.touches[0].clientY; },
+        onTouchMove: (event: TouchEvent) => { if (start.current !== null) setDrag(Math.max(0, event.touches[0].clientY - start.current)); },
+        onTouchEnd: () => { const pulled = drag; start.current = null; setDrag(0); if (pulled > 70 && dismissible) onClose(); } } : {})}>
       <div className={styles.handle} />
       <h2 className={styles.sTitle}>{title}</h2>
       {children}
@@ -250,5 +256,22 @@ export function ContactSheet({ ja, onClose }: { ja: boolean; onClose: () => void
     <button type="button" className={`${styles.btn} ${styles.mbt}`} aria-live="polite" onClick={() => void copy()}>{copied ? t("コピーしました", "Copied") : t("アドレスをコピー", "Copy address")}</button>
     <button type="button" className={`${styles.btn} ${styles.nbtO}`} style={{ marginTop: 10 }} onClick={openGmail}>{t("Gmailで開く", "Open in Gmail")}</button>
     <button type="button" className={styles.sCancel} style={{ marginTop: 10 }} onClick={onClose}>{t("閉じる", "Close")}</button>
+  </Sheet>;
+}
+
+/** The logout sheet is gold for a member whose account page shows the gold PRO card (effective PRO), for the owner view, and always for
+ * the owner accounts (ownerAccount: OWNER_ACCOUNT_ID / PRODUCTION_OWNER_ACCOUNT_ID, from the server; owner, Nov 13). */
+export const logoutGold = ({ effective, owner, ownerAccount }: { effective: "free" | "pro"; owner: boolean; ownerAccount?: boolean }) =>
+  effective === "pro" || owner || ownerAccount === true;
+/** ログアウトしますか？ (pay-screens-1214 §3): 「ログアウト」 only opens this; 「ログアウトする」 logs out. キャンセル, a tap outside, Esc or a pull
+ * down closes it. gold: PRO members (the gold card on the account page) and the owner accounts; otherwise the plain sheet and mint. */
+export function LogoutSheet({ ja, gold, onLogout, onClose }: { ja: boolean; gold: boolean; onLogout: () => Promise<void>; onClose: () => void }) {
+  const t = (a: string, b: string) => ja ? a : b;
+  const [busy, setBusy] = useState(false);
+  async function logout() { setBusy(true); try { await onLogout(); } catch { setBusy(false); } }
+  return <Sheet title={t("ログアウトしますか？", "Log out?")} onClose={onClose} plain={!gold} dismissible={!busy} pull
+    className={gold ? styles.logoutGold : styles.logoutPlain}>
+    <button type="button" className={`${styles.btn} ${gold ? styles.logoutGo : styles.mbt}`} data-logout-confirm="" disabled={busy} onClick={() => void logout()}>{t("ログアウトする", "Log out")}</button>
+    <button type="button" className={styles.sCancel} data-logout-cancel="" disabled={busy} onClick={onClose}>{t("キャンセル", "Cancel")}</button>
   </Sheet>;
 }

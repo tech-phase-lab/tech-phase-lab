@@ -273,6 +273,12 @@ export function paymentStore(pool, { environment = 'sandbox' } = {}) {
         [order.id, email, emailKey]);
       return rows.length > 0;
     },
+    /** The address kept for a guest order (read only; pay-screens-1214 §2, the bank guide's 送信先 row), or null. */
+    async guestCardEmail(orderId) {
+      if (environment !== 'live') return null;
+      const { rows } = await pool.query(`SELECT email FROM ${S}.guest_card_buyers WHERE order_id=$1`, [orderId]);
+      return typeof rows[0]?.email === 'string' ? rows[0].email : null;
+    },
     /**
      * Another RESOLUTE purchase with the same address (bank-pl-1209 A-5 idea): a paid guest card order with the same address, or a
      * paid order whose receipt went to it (guest receipt: PayPal guests; member receipt: members, when 034 is applied). Compared by

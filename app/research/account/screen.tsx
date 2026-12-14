@@ -42,7 +42,7 @@ function AccountUnavailable() {
 }
 /** PRO without logging in: the sheet rows for a signed-out buyer (lib/membership/pro-guest.ts proGuestRows), decided on the server. */
 type GuestCheckout = { card: boolean; bank: boolean };
-type Member = { adminMfaRequired?: boolean; accessExpiresAt?: number; status: string; plan: string; isAdmin: boolean; ownerMode: boolean; canTest: boolean; testing: boolean };
+type Member = { adminMfaRequired?: boolean; accessExpiresAt?: number; status: string; plan: string; isAdmin: boolean; ownerMode: boolean; ownerAccount?: boolean; canTest: boolean; testing: boolean };
 function AccountContent({ status, plan, signingUp = false, initialMember, billingAvailable = false, cardAvailable = false, bankAvailable = false, guestCheckout = null, initialProfile = null, view = "account" }: { initialProfile?: unknown; status: string; plan: string; signingUp?: boolean; initialMember?: Member; billingAvailable?: boolean; cardAvailable?: boolean; bankAvailable?: boolean; guestCheckout?: GuestCheckout | null; view?: "account" | "pro" }) {
   const [lang, setLang] = useResearchLanguage(); const ja = lang === "ja";
   const { isLoaded, isSignedIn } = useAuth();

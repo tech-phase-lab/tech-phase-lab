@@ -24,8 +24,8 @@ export type EmailStep = { submit: (address: string) => Promise<void>; note: stri
   initial?: string;
   /** Open the sheet on the e-mail step of this method at once (RESOLUTE bank, back from a cancelled sign-in). */
   startAt?: SheetMethod };
-/** The e-mail step's one-line note, the same on PRO and RESOLUTE (owner pack fix-1213 §7-1). */
-export const EMAIL_STEP_NOTE = { ja: "お申し込みの確認と、ご案内をメールでお送りします。", en: "We'll email your confirmation and next steps." } as const;
+/** The e-mail step's one-line note (owner pack fix-1213 §7-1). Pay-screens-1214 §1: the only mail comes after the payment is confirmed. */
+export const EMAIL_STEP_NOTE = { ja: "お支払い後に、PROのご案内をメールでお送りします。", en: "We'll email your PRO access after payment." } as const;
 /** The address shape the billing service accepts (services/tech-phase-billing/guest.mjs guestEmail). */
 export const sheetEmail = (value: string) => { const v = value.trim();
   return v.length >= 6 && v.length <= 254 && /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/.test(v) ? v : null; };
@@ -102,8 +102,10 @@ function EmailPart({ ja, step, onDone }: { ja: boolean; step: EmailStep; onDone:
  * Shared with RESOLUTE's 「購入する」 (owner pack resolute-paysheet-1209): the same sheet, with its own PayPal line (paypalSub) and,
  * Japanese only, the 銀行振込 row (bank). PRO passes bank only for the yearly plan (owner, Dec 11: 29,800円 by bank transfer), with its
  * own sub line (bankSub: 自動更新なし); monthly PRO passes neither, so that sheet is exactly as before.
- * renewal: one more line per row on how that method renews (RESOLUTE, owner order Dec 13: card renews yearly, PayPal and bank do not). */
-export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoose, onClose, cardYen, card = true, paypal, paypalSub, bank = false, bankSub, email, renewal }: { ja: boolean; onChoose: (method: M) => void; onClose: () => void; cardYen?: CardYen; card?: boolean; paypal?: PaypalButton; paypalSub?: string; bank?: boolean; bankSub?: string; email?: EmailStep; renewal?: Partial<Record<SheetMethod, string>> }) {
+ * renewal: one more line per row on how that method renews (RESOLUTE, owner order Dec 13: card renews yearly, PayPal and bank do not).
+ * onEmailDone: the e-mail step alone (PRO お振込のご案内 「変更」, pay-screens-1214 §2): after 次へ saves the address, this is called
+ * instead of showing the rows. */
+export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoose, onClose, cardYen, card = true, paypal, paypalSub, bank = false, bankSub, email, renewal, onEmailDone }: { ja: boolean; onChoose: (method: M) => void; onClose: () => void; cardYen?: CardYen; card?: boolean; paypal?: PaypalButton; paypalSub?: string; bank?: boolean; bankSub?: string; email?: EmailStep; renewal?: Partial<Record<SheetMethod, string>>; onEmailDone?: () => void }) {
   const c = COPY[ja ? "ja" : "en"];
   // The e-mail step (a buyer without an account): first, or once one of `email.methods` is tapped (that method then goes on).
   const [asking, setAsking] = useState<SheetMethod | "first" | null>(email ? (!email.methods ? "first" : email.startAt && email.methods.includes(email.startAt) ? email.startAt : null) : null);
@@ -141,7 +143,7 @@ export default function PaySheet<M extends SheetMethod = PayMethod>({ ja, onChoo
       <h2 className={styles.title}>{asking ? c.emailTitle : c.title}</h2>
       {/* No 「‹ 戻る」 on the e-mail step (owner pack fix-1213 §7-6): closing the sheet goes back; PRO and RESOLUTE look the same. */}
       {email && asking ? <div className={styles.step}>
-        <EmailPart ja={ja} step={email} onDone={() => { const method = asking; setGiven(true); setAsking(null); if (method !== "first") onChoose(method as M); }} />
+        <EmailPart ja={ja} step={email} onDone={() => { const method = asking; if (method === "first" && onEmailDone) { onEmailDone(); return; } setGiven(true); setAsking(null); if (method !== "first") onChoose(method as M); }} />
       </div> : paypal && step ? <div className={styles.step} style={{ minHeight: step.height }} data-pay-step="paypal">
         <button type="button" className={styles.back} onClick={() => setStep(null)}>‹ {c.back}</button>
         <PaypalPart ja={ja} paypal={paypal} />

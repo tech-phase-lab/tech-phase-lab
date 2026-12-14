@@ -150,5 +150,6 @@ test("the owner account keeps its owner hint even when its plan reads FREE (owne
 test("logging out forgets the remembered owner/PRO header on this device", () => {
   const view = read("../app/research/account/account-view.tsx");
   assert.match(view, /import \{ forgetMemberHint \} from "\.\.\/member-display-provider";/);
-  assert.match(view, /if \(clerk\.loaded\) \{ forgetMemberHint\(\); void clerk\.signOut\(\{ redirectUrl: "\/research" \}\); \}/);
+  // Pay-screens-1214 §3: from the confirmation's 「ログアウトする」, in the same order (tests/pay-screens-1214.test.mjs).
+  assert.match(view, /if \(!clerk\.loaded\) throw Error\("not-ready"\);\n\s+forgetMemberHint\(\); await clerk\.signOut\(\{ redirectUrl: "\/research" \}\);/);
 });
