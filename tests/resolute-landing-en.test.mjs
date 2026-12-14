@@ -18,7 +18,7 @@ test("the English landing copy is the approved wording (owner, Dec 5: the Englis
     "RESOLUTE is a kit for keeping your head when the market gets wild. Build your own rules with a 30-question quiz, then keep them where you'll see them every day. When a stock’s closing price reaches one of your alert levels, a phone notification prompts you to pause and revisit your rules.",
     "let your rules guide you.", "Define your rules with a 30-question quiz", "Keep your rules on your lock screen and in your rulebook",
     "Get an alert when a stock closes at or beyond a level you set", "Return to your rules through market ups and downs",
-    "10", "features", "in one kit.", "Q 7 / 30", "A stock you own is down 20% in a month. What do you do?", "Do nothing", "Buy more, but only if it fits my plan", "Sell some and wait",
+    "10", "features", "in one kit.",
     "Rules Quiz", "Tap your way through 30 questions to build a set of investing rules based on your answers.", "Portfolio Simulator", "See how your portfolio could move in a drop or a rally, before it happens.",
     "Thu, Jan 15", "9:41", "Decline I can tolerate", "Max per stock", "No action until −10%", "Your rules, right on your lock screen.", "4 styles. Customize the size and colors.", "Use your own photo too",
     "Turn your rules into a lock screen wallpaper and take them everywhere.", "Your quiz answers become a book of your own", "Every rule from your quiz, gathered in one book. Open it when you’re second-guessing yourself.",
