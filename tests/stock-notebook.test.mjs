@@ -127,14 +127,11 @@ test("entries come from the Monday-Friday the label shows: no weekend stories, a
   assert.match(source, /now: now - weeksBack \* 7 \* 86_400_000, clock: now,/);
 });
 
-test("owner, Dec 15: company blog and X posts stay out of the notebook; a headline cut with 「…」 carries its story text", () => {
+test("owner, Dec 15: a headline cut with 「…」 carries its story text (blog and X posts are judged in flashRows, #1482)", () => {
   const news = (id, source, title, extra = {}) => ({ ...row(id, "news", ["NBIS"], "2026-10-22T20:00:00Z", title), source, ...extra });
   const notebook = buildNotebook({
     tickers: ["NBIS", "NVDA"], now: NOW, lang: "ja",
     rows: [
-      news("official:1", "Nebius Blog", "あなたのGPUは遅くない。それはpipを待っているだけです"),
-      news("official:2", "X · Nebius official", "「ある意味で、AIは成長している。」実験段階から本格的な生産環境へ"),
-      { ...news("official:3", "NVIDIA Developer Blog", "ブログ"), tickers: ["NVDA"] },
       news("official:4", "Nebius IR", "ネビウス、マイクロソフトと契約"),
       news("wire:5", "Reuters", "ネビウス株が上昇"),
       { ...news("wire:6", "Reuters", "エヌビディア、新しいGPUを…", { body: "エヌビディアは新しいGPUを発表した。出荷は来年。", summary: "要約" }), tickers: ["NVDA"] },
