@@ -40,10 +40,8 @@ test("today's pre-market keeps its band and 「プレ」 during the session and 
   assert.equal(preBand(bars, "pre", true), null, "pre-market itself is the live band");
   assert.equal(preBand(bars, "closed", true), null);
   assert.equal(preBand([...friday, bar("2026-12-14 09:30:00")], "regular", true), null, "no pre-market bar today: no band");
-  const chart = read("app/research/price/price-chart.tsx");
-  assert.match(chart, /const pre = props\.live \? preBand\(bars, props\.live\.phase, props\.ja\) : null;/);
-  assert.match(chart, /data-testid="pre-band"/);
-  assert.match(chart, /data-testid="pre-label"/);
+  // Owner, Dec 15 23:30 (「プレ終わった瞬間に消すべき」): the chart no longer draws this band once pre-market ends (tests/market-open-1215.test.mjs).
+  assert.ok(!/preBand\(bars/.test(read("app/research/price/price-chart.tsx")));
 });
 
 test("no 1–3 character last line: weekly titles, the company introduction's cards, the deep dive's tile notes", () => {
