@@ -80,7 +80,9 @@ export const isNotNews = (item: OfficialUpdate) => NOT_NEWS.test(item.title) || 
  * (CONCRETE_EVENT, as for company headlines). Tutorials, opinion and marketing posts, event promotions and explainers (「あなたのGPUは
  * 遅くない。それはpipを待っているだけです」) are left out of the 速報 list, the home timeline and the notebook. IR releases, newsrooms and
  * press centres are not affected. Publisher names are the monitor's ("NVIDIA Developer Blog", "Nebius Blog", "X · Nebius official"). */
-export const companyBlogOrSocial = (item: Pick<OfficialUpdate, 'publisher'>) => /\bblog\b/i.test(item.publisher ?? '') || /^X\s*·/.test(item.publisher ?? '');
+// Owner, Dec 15 (「いらないニュース結構入ってる」「外してよ」): Google's own blog (blog.google, listed as "Alphabet / Google") is a company blog too.
+const blogHost = (url: string | undefined) => { try { return new URL(url ?? '').hostname === 'blog.google'; } catch { return false; } };
+export const companyBlogOrSocial = (item: Pick<OfficialUpdate, 'publisher'> & { url?: string }) => /\bblog\b/i.test(item.publisher ?? '') || /^X\s*·/.test(item.publisher ?? '') || blogHost(item.url);
 export function blogWithoutAnnouncement(item: OfficialUpdate) {
   if (!companyBlogOrSocial(item)) return false;
   const verdict = classifyAnnouncement(item.title);
