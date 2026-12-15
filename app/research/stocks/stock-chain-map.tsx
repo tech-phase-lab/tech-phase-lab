@@ -80,11 +80,25 @@ export function chainSourceBlocks(data: ChainMapData, lang: "ja" | "en"): Source
 
 /** The smallest size the ticker check below sets a ticker to end before the tone dots (owner, Dec 14). Names are never set smaller. */
 const MIN_NAME_PX = 7;
-const BOX_SYMBOL: Record<string, string> = { SKHY: "SKHY", Anthropic: "ANT" };
+// Samsung's box shows its U.S. OTC symbol: 「Samsung」 in the ticker face does not fit before the tone dots at the usual size (owner, Dec 15).
+const BOX_SYMBOL: Record<string, string> = { SKHY: "SKHY", Anthropic: "ANT", Samsung: "SSNLF" };
+/** A symbol used only up to this many tone dots: more dots leave 「SSNLF」 too little room at the usual size, and the box keeps the name instead. */
+const BOX_SYMBOL_DOTS: Record<string, number> = { Samsung: 1 };
+// A symbol that replaces a box shown by name until Dec 15 (「SSNLF」 for Samsung) takes the name's line height, so the box keeps its size.
+const boxSymbol = (company: ChainCompany, dots: number) => dots <= (BOX_SYMBOL_DOTS[company.ticker] ?? Infinity) ? BOX_SYMBOL[company.ticker] : undefined;
+const sameWords = (a: string, b: string) => a.toLowerCase().replace(/[\s・.,()（）-]/g, "") === b.toLowerCase().replace(/[\s・.,()（）-]/g, "");
+/** A box's second line. When it says the same as the box's first line (「CRM」 under CRM, 「Samsung」 under Samsung), it is said once (owner, Dec 15:
+ * 「2つ同じなら1つでよくね？」): the full label takes its place when that is short and says something else, otherwise the second line is left
+ * empty and keeps its height, so the box keeps its size (owner: box sizes never change). */
+function boxSub(label: string, short: string | undefined, full: string | undefined) {
+  if (!short || !sameWords(label, short)) return short;
+  const room = /[\u3040-\u30ff\u3400-\u9fff]/.test(full ?? "") ? 5 : 9;
+  return full && !sameWords(label, full) && !full.toLowerCase().includes(label.toLowerCase()) && Array.from(full).length <= room ? full : undefined;
+}
 /** What a box can say, in order of preference: the name, its shorter forms (chainBoxNames), its first word (chainBoxWord), for a Japanese box the
  * English name and its shorter forms, and the initials of the English name (chainBoxInitials). */
-const boxForms = (company: ChainCompany, lang: "ja" | "en"): string[] => {
-  const symbol = BOX_SYMBOL[company.ticker], name = chainNodeLabel(company, lang), en = chainNodeLabel(company, "en");
+const boxForms = (company: ChainCompany, lang: "ja" | "en", dots: number): string[] => {
+  const symbol = boxSymbol(company, dots), name = chainNodeLabel(company, lang), en = chainNodeLabel(company, "en");
   if (symbol) return [symbol];
   if (company.listed !== false) return [name];
   const of = (label: string) => [...chainBoxNames(label), chainBoxWord(label) ?? ""];
@@ -166,9 +180,9 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
   const fit = useCallback(() => {
     const board = map.current;
     if (!board) return;
-    const names = fitChipNames(board, chips.current, id => { const company = byId.get(id); return company ? boxForms(company, lang) : null; });
+    const names = fitChipNames(board, chips.current, id => { const company = byId.get(id); return company ? boxForms(company, lang, chainTags(data, company).length) : null; });
     setBoxNames(old => Object.keys(names).length === Object.keys(old).length && Object.entries(names).every(([id, name]) => old[id] === name) ? old : names);
-  }, [byId, lang]);
+  }, [byId, lang, data]);
   const draw = useCallback(() => {
     const board = map.current, rootChip = chips.current[root];
     if (!board || !rootChip) return;
@@ -228,12 +242,14 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
   const chipOf = (company: ChainCompany) => {
     // SK hynix and Anthropic boxes show their symbols like the other boxes (owner, Dec 14); their cards keep the names. A long name shows the
     // first of its shorter forms that fits the box (fitChipNames).
-    const kinds = chainTags(data, company), forms = boxForms(company, lang), fitted = boxNames[company.id];
+    const kinds = chainTags(data, company), forms = boxForms(company, lang, kinds.length), fitted = boxNames[company.id];
     const label = fitted && forms.includes(fitted) ? fitted : forms[0];
+    const sub = boxSub(label, ja ? company.sub_short ?? company.sub : company.sub_short_en ?? company.sub_en, ja ? company.sub : company.sub_en);
     return <button type="button" key={company.id} ref={element => { chips.current[company.id] = element; }} className={`${styles.chip} ${related(company.id) ? styles.on : ""}`}
       data-tone={kinds[0]} onClick={() => select(company.id)} aria-pressed={sel === company.id}>
       <span className={styles.dots} aria-hidden="true">{kinds.map(kind => <i key={kind} data-tone={kind} />)}</span>
-      <b data-long={forms[0].length > 6 || undefined} data-name={(!BOX_SYMBOL[company.ticker] && company.listed === false) || undefined}>{label}</b><small title={ja ? company.sub : company.sub_en}>{ja ? company.sub_short ?? company.sub : company.sub_short_en ?? company.sub_en}</small>
+      <b data-long={forms[0].length > 6 || undefined} data-name={(!boxSymbol(company, kinds.length) && company.listed === false) || undefined}
+        data-as-name={(BOX_SYMBOL_DOTS[company.ticker] !== undefined && !!boxSymbol(company, kinds.length) && company.listed === false) || undefined}>{label}</b>{sub ? <small title={ja ? company.sub : company.sub_en}>{sub}</small> : <small aria-hidden="true">{"\u00a0"}</small>}
     </button>;
   };
   // A crowded row shows its main companies and a "＋" chip for the rest, so the map stays readable (owner, Oct 19).
