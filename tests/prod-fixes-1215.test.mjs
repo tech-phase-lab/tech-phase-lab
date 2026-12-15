@@ -57,8 +57,9 @@ test("no 1–3 character last line: weekly titles, the company introduction's ca
   assert.match(read("app/research/weekly/issues.module.css"), /\.part h3>span:first-child\{flex:none;font:600 15px ui-monospace,monospace;color:#d8b36a\}/);
   assert.match(read("app/research/stocks/company-introduction.tsx"), /<dd>\{keepProse\(introduction\[lang\]\[field\], lang === "en"\)\}<\/dd>/);
   const dive = read("app/research/companies/earnings-dive.module.css");
-  assert.match(dive, /\.tiles em\{font-style:normal;font-size:12\.5px;color:#8c98ab;margin-right:-10px\}/);
-  assert.match(dive, /@media\(max-width:380px\)\{\.tiles>div\{padding:0 6px\}\.tiles em\{margin-right:-6px\}/);
+  // Owner, Dec 15 (later): the notes left the columns for one full-width line under the tiles (tests/earnings-pages-1214.test.mjs).
+  assert.match(dive, /\.tileNotes\{margin:10px 0 0;font-size:12\.5px;line-height:1\.6;color:#8c98ab\}\.tileNotes span\{display:block;white-space:nowrap\}/);
+  assert.doesNotMatch(dive, /\.tiles em\{/);
 });
 
 test("the Theme Ranking sample ends like the real screen: the update line and 「提供：Twelve Data」, no 「強い順に、上から並びます。」", () => {
@@ -77,5 +78,5 @@ test("FRED's table page gives the same observations as fredgraph.csv, including 
   assert.deepEqual(fromObservations("cpi", readFredTable(html)), [{ period: "2026-12", value: 0.4, decimals: 1 }]);
   assert.deepEqual(readFredTable("<html>Access denied</html>"), []);
   const server = read("lib/research/economic-history-server.ts");
-  assert.match(server, /const rows = await table\(spec\.id\)\.catch\(\(\) => csv\(spec\.id\)\);/, "the graph CSV only when the table page fails");
+  assert.match(server, /const rows = kept\.length \? kept : await direct\(spec\.id\);/, "the monitor's copy first, FRED's table page only for a series it lacks");
 });

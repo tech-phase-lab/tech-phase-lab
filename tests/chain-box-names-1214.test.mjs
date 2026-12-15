@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chainBoxNames, chainBoxWord, chainDataFor, chainTickers, chainWithListing, chainNodeLabel } from "../lib/research/chain-map-data.ts";
+import { chainBoxInitials, chainBoxNames, chainBoxWord } from "../lib/research/chain-box-names.ts";
+import { chainDataFor, chainTickers, chainWithListing, chainNodeLabel } from "../lib/research/chain-map-data.ts";
 import { isUsListedTicker } from "../lib/research/us-listed-tickers.ts";
 
 // Owner, Dec 14 (iPhone: IREN, CRC, CRDO maps): 「Lenovo Group」「Gigabyte Technology」「エアラ・エナジー」「ベリー・コーポレーション」「京元電子(KYEC)」
-// 「Sigurd Microelectronics」「BizLink Technology」 ran out of their boxes. 「2行にするか略して書くべき」: a long name is written short, or on two lines,
-// and the box keeps its size. A browser check over every map (1,456 maps, JA and EN) found 4,542 boxes in 1,107 maps running out at 390px
-// before, and none of 71,074 boxes at 360/390/430px after; every box kept its width and height.
+// 「Sigurd Microelectronics」「BizLink Technology」 ran out of their boxes; the box keeps its size. Dec 15: text is never set smaller, so a long name is
+// written short at the usual size (two lines of it do not fit the box). A browser check over every map (1,456 maps, JA and EN, 360/390/430px, 71,074
+// boxes) found no box running out and every name at 10.5px.
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const css = read("app/research/stocks/stock-chain-map.module.css"), tsx = read("app/research/stocks/stock-chain-map.tsx");
 
@@ -30,7 +31,12 @@ test("a long name has the short forms the owner named, longest first", () => {
   // The first word alone is a last resort, kept apart from the forms.
   assert.equal(chainBoxWord("アクシス・コミュニケーションズ"), "アクシス");
   assert.equal(chainBoxWord("2-10 Home Buyers Warranty"), null);
-  assert.deepEqual(chainBoxNames("1847 Holdings"), ["1847 Holdings"]);
+  assert.deepEqual(chainBoxNames("1847 Holdings"), ["1847 Holdings", "EFSH"]);
+  // A name with no form that fits has its ticker or a short name it is known by (owner, Dec 15: never set smaller).
+  assert.equal(chainBoxNames("thyssenkrupp")[1], "TKA");
+  assert.equal(chainBoxNames("フォルクスワーゲン")[1], "VW");
+  assert.equal(chainBoxWord("EssilorLuxottica"), "Essilor");
+  assert.equal(chainBoxInitials("Federal Home Loan Bank of Atlanta"), "FHLBA");
 });
 
 test("every company shown by name in every map starts with its full name and has no empty form", () => {
@@ -45,20 +51,18 @@ test("every company shown by name in every map starts with its full name and has
   }
 });
 
-test("the boxes keep their size; the name fits by its form, two lines or a smaller size, measured against the box itself", () => {
+test("the boxes keep their size and a name is never set smaller or on two lines: it is written short (owner, Dec 15)", () => {
   assert.match(css, /\.chips \{ display: grid; grid-template-columns: repeat\(auto-fill, 74px\); gap: 8px; \}/);
   assert.match(css, /padding: 4px 11px; min-width: 74px;/);
   assert.match(css, /\.chips > \.chip:has\(> b\[data-name\]\) \{ padding-inline: 7px; \}/);
   assert.match(css, /\.chip small \{ font-size: 10\.5px; color: var\(--muted\); \}/);
-  assert.doesNotMatch(css, /text-overflow|line-clamp/);
-  const fit = tsx.slice(tsx.indexOf("function fitChipNames"), tsx.indexOf("/** `sample`:"));
+  assert.match(css, /b\[data-name\] \{ margin-top: 5px; font-size: 10\.5px; line-height: 1\.4; white-space: nowrap; overflow-wrap: normal; \}/);
+  assert.doesNotMatch(css, /text-overflow|line-clamp|data-two/);
+  const fit = tsx.slice(tsx.indexOf("function fitChipNames"), tsx.indexOf("  // A ticker that runs into the tone dots"));
+  // Measured against the box's own inside width; the name's size, line height and lines are never touched.
   assert.match(fit, /chip\.clientWidth - parseFloat\(box\.paddingLeft\) - parseFloat\(box\.paddingRight\)/);
-  assert.doesNotMatch(fit, /label\.scrollWidth > label\.clientWidth/);
-  // Two lines take the height of the one line and the gap above it, so the row does not grow.
-  assert.match(fit, /label\.style\.height = `\$\{height\}px`/);
-  assert.match(css, /b\[data-two\] \{ margin-top: 0; line-height: 1\.1; white-space: normal;/);
-  // One line ends before the tone dots, as a ticker does.
-  assert.match(fit, /two \? room : room - dotsRoom/);
+  assert.match(fit, /<= room \+ 0\.25/);
+  assert.doesNotMatch(fit, /fontSize|lineHeight|style\.height|dataset\.two/);
 });
 
 test("the tapped company's card uses its full width under the heading; only the heading leaves room for ×", () => {

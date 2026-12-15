@@ -117,7 +117,7 @@ class DeepAnalysisTests(unittest.TestCase):
         bad = {'headline': note['headline'], 'points': [only_first, unknown, only_first], 'watch': None}
         with self.assertRaises(deep_analysis.Unchecked) as caught:
             deep_analysis.bind(bad, excerpts)
-        self.assertEqual({k: v for k, v in caught.exception.detail.items() if k != 'carry'}, {'kept': 0, 'rejected': {'evidence-missing': 1, 'unsupported-number:value:172000000:E': 2}})
+        self.assertEqual({k: v for k, v in caught.exception.detail.items() if k != 'carry'}, {'kept': 0, 'headline': 'headline-with-number', 'rejected': {'evidence-missing': 1, 'unsupported-number:value:172000000:E': 2}})
 
     def test_the_headline_is_checked_against_its_own_excerpts_and_negation_rejections_name_their_rule(self):
         excerpts = {'0': 'Revenue was $3.41 billion in the quarter.', '1': 'The company did not raise guidance this quarter.',
@@ -133,7 +133,9 @@ class DeepAnalysisTests(unittest.TestCase):
         self.assertTrue(reason.startswith('changed-negation:source-negated:'), reason)
         self.assertEqual(caught.exception.detail['kept'], 0)
         kept = deep_analysis.bind({'headline': headline, 'points': [flipped, ok_point], 'watch': None}, excerpts)  # one passed point is published
-        self.assertEqual([p['ja'] for p in kept['points']], ['営業利益は1.72億ドル。'])  # Japanese money units (Nov 18)
+        # Japanese money units (Nov 18); the figure-carrying headline is moved into the body (Dec 15: 短くした分は本文に)
+        self.assertEqual([p['ja'] for p in kept['points']], ['売上高は34.1億ドル。営業利益は1.72億ドル。'])
+        self.assertEqual(kept['headline'], deep_analysis.FALLBACK_HEADLINE)
 
     def test_a_rejected_headline_gets_a_fixed_one_so_a_passed_point_is_published_and_no_point_holds_with_the_reason(self):
         excerpts = {'0': 'Revenue was $3.41 billion in the quarter.', '1': 'Operating income was $172 million.'}
@@ -958,3 +960,113 @@ class ResearchNoteTests(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class ShortHeadlineTests(unittest.TestCase):
+    """Owner, Dec 15: 「これなんかタイトル長くない？」 / 「タイトル短く、短くした分は本文に書くこと」. The headline under 「この決算の問い」 is a short,
+    figure-free question; a too-long one is re-asked once (headline only) and what it said goes into the body, never said twice."""
+    setUp = DeepAnalysisTests.setUp
+    earnings = DeepAnalysisTests.earnings
+    run_deep = DeepAnalysisTests.run_deep
+    items = DeepAnalysisTests.items
+
+    LONG = {'ja': 'NVIDIAはQ3 FY27にData Center主導で売上高 1,158億ドル、前年同期比 103%増を達成し、Data Center売上高も 1,076億ドル、前年同期比 110%増となった。',
+            'en': 'NVIDIA delivered Q3 FY27 revenue of $115.8 billion, up 103% year over year, led by Data Center at $107.6 billion, up 110%.'}
+
+    def test_headline_rules_reject_long_numbered_or_untranslated_headlines(self):
+        for bad, code in ((self.LONG, 'headline-too-long'),
+                          ({'ja': '売上高は103%増か', 'en': 'Can revenue keep rising?'}, 'headline-with-number'),
+                          ({'ja': 'Data Centerの伸びは続くか', 'en': 'Can data center growth continue?'}, 'headline-untranslated'),
+                          ({'ja': 'データセンターの伸びは続くか', 'en': 'Can data center revenue keep growing at the pace of 110%?'}, 'headline-with-number')):
+            with self.assertRaises(ValueError) as caught:
+                deep_analysis.headline_shape(bad)
+            self.assertEqual(str(caught.exception), code)
+        deep_analysis.headline_shape({'ja': 'データセンターの伸びは続くか', 'en': 'Can data center growth continue?'})
+        deep_analysis.headline_shape(GOOD['headline'])
+        self.assertIn('25 Japanese', deep_analysis.POLICY)
+        self.assertIn('データセンター', deep_analysis.POLICY)
+        self.assertIn('summary or a section', deep_analysis.POLICY)
+
+    def test_figures_of_a_long_headline_go_into_the_body_once(self):
+        section = {'heading': None, 'ja': 'ネットワーキングも伸びた。', 'en': 'Networking grew too.'}
+        summary, sections = deep_analysis.carry_into_body(self.LONG, None, [section])
+        self.assertTrue(sections[0]['ja'].startswith(self.LONG['ja']))
+        self.assertTrue(sections[0]['ja'].endswith('ネットワーキングも伸びた。'))
+        self.assertIn('$115.8 billion', sections[0]['en'])
+        # the body already carries every figure: nothing is added
+        full = {'heading': None, 'ja': '売上高は1,158億ドルで103%増、Data Centerは1,076億ドルで110%増。', 'en': 'Revenue $115.8 billion, up 103%; Data Center $107.6 billion, up 110%.'}
+        summary, sections = deep_analysis.carry_into_body(self.LONG, None, [full])
+        self.assertEqual(sections, [full])
+        self.assertIsNone(summary)
+
+    def test_a_long_headline_is_reasked_once_and_its_content_moves_into_the_body(self):
+        self.earnings()
+        note = json.loads(json.dumps(GOOD))
+        note['headline'] = {'ja': 'NebiusはInferizeを買収し、技術とチームをToken Factoryに加え、GPUの遊休時間を減らし稼働率の改善を狙う。',
+                            'en': 'Nebius acquired Inferize, adding its technology and team to Token Factory to cut idle GPU time.', 'evidenceIds': ['0']}
+        sent = []
+
+        def transport(payload, key):
+            sent.append(payload)
+            if len(sent) == 1:
+                return reply(note)(payload, key)
+            self.assertEqual(payload['text']['format']['name'], 'deep_headline')
+            self.assertIn('headline-too-long', payload['input'])
+            return reply({'headline': {'ja': '推論基盤の強化は稼働率に効くか', 'en': 'Will the inference stack lift utilization?'}})(payload, key)
+        self.assertEqual(self.run_deep(transport), 'done')
+        self.assertEqual(len(sent), 2)
+        [item] = self.items()
+        self.assertEqual(item['headline'], {'ja': '推論基盤の強化は稼働率に効くか', 'en': 'Will the inference stack lift utilization?'})
+
+    def test_a_reasked_headline_that_still_fails_leaves_a_figure_free_substitute(self):
+        self.earnings()
+        note = json.loads(json.dumps(GOOD))
+        note['headline'] = {'ja': 'NebiusはInferizeを買収し、技術とチームをToken Factoryに加え、GPUの遊休時間を減らし稼働率の改善を狙う。',
+                            'en': 'Nebius acquired Inferize to cut idle GPU time.', 'evidenceIds': ['0']}
+        calls = []
+
+        def transport(payload, key):
+            calls.append(payload)
+            return reply(note)(payload, key)  # the re-ask gets the same long headline back
+        self.assertEqual(self.run_deep(transport), 'done')
+        self.assertEqual(len(calls), 2)  # exactly one re-ask, never more
+        [item] = self.items()
+        self.assertEqual(item['headline'], deep_analysis.FALLBACK_HEADLINE)
+
+    def store(self, ref, payload, published='2026-12-14T00:00:00+00:00'):
+        with deep_analysis.connect(self.path) as db:
+            db.execute("INSERT INTO deep_analyses(source_ref,kind,subject,source_sha,state,created_at,published_at,payload,version) VALUES(?,?,?,?,?,?,?,?,13)",
+                       (ref, 'earnings', 'NVDA', 'x', 'done', published, published, json.dumps(payload, ensure_ascii=False)))
+
+    def stored_nvda(self):
+        return {'headline': self.LONG, 'summary': None,
+                'sections': [{'heading': {'ja': '成長｜データセンターの伸び', 'en': 'Growth | Data center growth'},
+                              'ja': 'データセンターは引き続き成長をけん引した。', 'en': 'Data center kept leading growth.'}],
+                'scenarios': [], 'unknowns': [], 'next': [], 'points': [], 'watch': None}
+
+    def test_a_stored_long_headline_is_shown_short_with_its_figures_in_the_body(self):
+        self.store('nvda', self.stored_nvda())
+        with deep_analysis.connect(self.path) as db:
+            [item] = deep_analysis.member_view(db, reference=datetime(2026, 12, 15, tzinfo=timezone.utc))
+        self.assertEqual(item['headline'], {'ja': 'データセンターの伸び', 'en': 'Data center growth'})
+        self.assertIn('1,158億ドル', item['sections'][0]['ja'])
+        self.assertIn('データセンターは引き続き成長をけん引した。', item['sections'][0]['ja'])
+
+    def test_stored_headlines_are_repaired_once_by_a_headline_only_call_when_the_flag_is_on(self):
+        self.store('nvda', self.stored_nvda())
+        now = base.NOW.timestamp()
+        self.assertEqual(deep_analysis.repair_headlines(self.path, reply({}), ENV, now=now), 'idle')  # flag off: nothing
+        sent = []
+
+        def transport(payload, key):
+            sent.append(payload)
+            return reply({'headline': {'ja': 'データセンターの伸びは続くか', 'en': 'Can data center growth continue?'}})(payload, key)
+        env = {**ENV, 'RESEARCH_DEEP_REPAIR_HEADLINES': 'true'}
+        self.assertEqual(deep_analysis.repair_headlines(self.path, transport, env, now=now), 'repaired')
+        self.assertEqual(deep_analysis.repair_headlines(self.path, transport, env, now=now), 'idle')  # once per row
+        self.assertEqual(len(sent), 1)
+        self.assertIn('1,158', sent[0]['input'])  # the re-ask sees the body that now carries the figures
+        with deep_analysis.connect(self.path) as db:
+            stored = json.loads(db.execute("SELECT payload FROM deep_analyses WHERE source_ref='nvda'").fetchone()[0])
+        self.assertEqual(stored['headline'], {'ja': 'データセンターの伸びは続くか', 'en': 'Can data center growth continue?'})
+        self.assertIn('1,158億ドル', stored['sections'][0]['ja'])
