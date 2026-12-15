@@ -58,9 +58,9 @@ test("a copy taken before the open (yesterday's session) is not drawn under toda
   assert.ok(closed.points.length === yesterday.length || closed.points.length === yesterday.length + 1, "every close, then the closing price");
 });
 
-test("the first minutes: never a 2-point straight line (two bars at least); from two bars 9:30 to now", () => {
+test("the first minutes: one bar draws its open to the price (share-chart-open-1215); from two bars 9:30 to now", () => {
   const today = barsOf("NVDA").filter(bar => bar.at.startsWith(TODAY));
-  assert.equal(alignedTile("NVDA", fixture.symbols.NVDA.quote, today.slice(0, 1), Date.parse(`${TODAY}T14:35:20Z`)).points.length, 0, "one bar: no line yet");
+  assert.deepEqual(alignedTile("NVDA", fixture.symbols.NVDA.quote, today.slice(0, 1), Date.parse(`${TODAY}T14:35:20Z`)).points, [today[0].open, fixture.symbols.NVDA.quote.price], "one bar: its open, then the price");
   const now = Date.parse(`${TODAY}T14:40:20Z`);
   const tile = alignedTile("NVDA", fixture.symbols.NVDA.quote, today.slice(0, 2), now);
   assertConsistent("NVDA", tile, now);
