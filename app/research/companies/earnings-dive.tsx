@@ -28,11 +28,16 @@ const tilePieces = (value: string) => {
   const range = RANGE.exec(rest);
   return [...(rest === value ? [] : [prefix!]), ...(range ? [range[1] + range[2], range[3]] : [rest])];
 };
-function TileValue({ value }: { value: string }) {
-  return <>{tilePieces(value).map((piece, index) => <Fragment key={index}>{index > 0 && <wbr />}<b>{piece}</b></Fragment>)}</>;
+/** The number with its unit attached (owner, Dec 15: 「1,158.44億ドル」「2.68ドル」 on one line, the unit at its usual size); a range takes two
+ * lines, 「1,261〜」 then 「1,339億ドル」. */
+function TileValue({ value, unit }: { value: string; unit: string }) {
+  const pieces = tilePieces(value), range = RANGE.test(value);
+  return <>{pieces.map((piece, index) => <Fragment key={index}>{index > 0 && (range && index === pieces.length - 1 ? <br /> : <wbr />)}<b>{piece}{index === pieces.length - 1 && unit && <small>{unit}</small>}</b></Fragment>)}</>;
 }
-/** The widest unbreakable piece of a tile's number, in monospace columns (a full-width 〜 counts as two). */
-const tileChars = (value: string) => Math.max(...tilePieces(value).map(piece => [...piece].reduce((sum, char) => sum + (char === "〜" ? 2 : 1), 0)));
+/** The widest line of a tile's figure, unit included, in the CSS's monospace columns (.62em), measured in the face the figures use (digits
+ * .64em, a comma or point .28em, a full-width 〜 1em, a unit character at its own smaller size about .62em). */
+const pieceEm = (text: string) => [...text].reduce((sum, char) => sum + (/[,.]/.test(char) ? .28 : char === "〜" ? 1 : /[ -~]/.test(char) ? .64 : .62), 0);
+const tileChars = (value: string, unit = "") => { const pieces = tilePieces(value); return Math.max(...pieces.map((piece, i) => pieceEm(piece + (i === pieces.length - 1 ? unit : "")))) / .62; };
 const pctText = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)}%`;
 const LABELS: Record<DiveSection["key"], Copy> = {
   happened: { ja: "何が起きたか", en: "What happened" }, good: { ja: "いい点", en: "The good" }, watch: { ja: "気をつける点", en: "Watch out" },
@@ -203,7 +208,11 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
       unit: ja ? diveUnit(currency, lang) : "", note: outlookNote?.[lang] ?? "" }] : []),
   ];
   // On a phone the numbers keep one size across the tiles, small enough that the widest piece fits its column (display audit, Dec 7).
-  const tilesStyle = { gridTemplateColumns: `repeat(${tiles.length}, minmax(0, 1fr))`, "--fit-chars": Math.max(...tiles.map(tile => tileChars(tile.value))) } as React.CSSProperties;
+  // Owner, Dec 15: each column is as wide as its figure (at the tiles' usual size) or its label needs, so every figure keeps its unit on its
+  // line at one shared size.
+  const tileWidth = (tile: { label: string; value: string; unit: string }) => 20 + Math.max(tileChars(tile.value, tile.unit) * .62 * 18, [...tile.label].reduce((sum, char) => sum + (/[ -~]/.test(char) ? 8.5 : 13), 0));
+  const tilesStyle = { gridTemplateColumns: tiles.map(tile => `minmax(0, ${Math.round(tileWidth(tile))}fr)`).join(" "), "--fit-chars": Math.max(...tiles.map(tile => tileChars(tile.value, tile.unit))) } as React.CSSProperties;
+  const tileStyle = (tile: { value: string; unit: string }) => ({ "--fit-chars": tileChars(tile.value, tile.unit) }) as React.CSSProperties;
   return <section className={styles.dive}>
     {header}
     {/* The green "reflected" pills were a maker's check; members see only the waiting pill (owner, 11/26). */}
@@ -213,9 +222,9 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
     {summary && <section className={`${styles.card} ${styles.takeaway}`} aria-labelledby="dive-takeaway">
       <p className={styles.cardNo} id="dive-takeaway">{ja ? "結論" : "Takeaway"}</p>
       {summary.conclusion.map((paragraph, i) => <p key={i} className={styles.conclusion}>{keepProse(paragraph[lang], lang === "en")}</p>)}
-      <div className={styles.tiles} style={tilesStyle}>{tiles.map(tile => <div key={tile.label}><span>{tile.label}</span><strong><TileValue value={tile.value} /></strong>{tile.unit && <small>{tile.unit}</small>}<em className={tile.tone ? styles[`t_${tile.tone}`] : undefined}>{tile.note}</em></div>)}</div>
+      <div className={styles.tiles} style={tilesStyle}>{tiles.map(tile => <div key={tile.label} style={tileStyle(tile)}><span>{tile.label}</span><strong><TileValue value={tile.value} unit={tile.unit} /></strong><em className={tile.tone ? styles[`t_${tile.tone}`] : undefined}>{tile.note}</em></div>)}</div>
     </section>}
-    {!summary && <div className={styles.tiles} style={tilesStyle}>{tiles.map(tile => <div key={tile.label}><span>{tile.label}</span><strong><TileValue value={tile.value} /></strong>{tile.unit && <small>{tile.unit}</small>}<em>{tile.note}</em></div>)}</div>}
+    {!summary && <div className={styles.tiles} style={tilesStyle}>{tiles.map(tile => <div key={tile.label} style={tileStyle(tile)}><span>{tile.label}</span><strong><TileValue value={tile.value} unit={tile.unit} /></strong><em>{tile.note}</em></div>)}</div>}
     <EpsCard numbers={numbers} currency={currency} lang={lang} />
     {summary?.cards.growth && <Growth card={summary.cards.growth} numbers={numbers} currency={currency} lang={lang} />}
     {summary?.cards.change && <Change card={summary.cards.change} numbers={numbers} history={history} periodQuarter={lastQuarter} currency={currency} lang={lang} />}
