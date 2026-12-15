@@ -101,6 +101,7 @@ import web_push
 import voice_inbox
 import event_results
 import economic_archive
+import fred_history
 import indicator_results
 import price_alerts
 import ownership_data
@@ -5165,6 +5166,17 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_json(200, {"ok": True, "notes": notes})
             except Exception:
                 self.send_json(503, {"ok": False, "error": "research-notes-unavailable"})
+            return
+        if path == "/economic-history":
+            # Dec 15: FRED's earlier releases of the indicators for the calendar's bars, read here because FRED did not answer the
+            # site's Vercel functions in time (fred_history.py). Same token as /news; no database.
+            if not self.authorized():
+                self.send_json(401, {"ok": False, "error": "unauthorized"})
+                return
+            try:
+                self.send_json(200, fred_history.HISTORY.answer())
+            except Exception:
+                self.send_json(503, {"ok": False, "error": "economic-history-unavailable"})
             return
         if path == "/economic-results":
             # Nov 28: every stored economic indicator result for the calendar, not only the news feed's newest 20 (and BLS/BEA ones

@@ -78,5 +78,5 @@ test("FRED's table page gives the same observations as fredgraph.csv, including 
   assert.deepEqual(fromObservations("cpi", readFredTable(html)), [{ period: "2026-12", value: 0.4, decimals: 1 }]);
   assert.deepEqual(readFredTable("<html>Access denied</html>"), []);
   const server = read("lib/research/economic-history-server.ts");
-  assert.match(server, /const rows = await table\(spec\.id\)\.catch\(\(\) => csv\(spec\.id\)\);/, "the graph CSV only when the table page fails");
+  assert.match(server, /const rows = kept\.length \? kept : await direct\(spec\.id\);/, "the monitor's copy first, FRED's table page only for a series it lacks");
 });

@@ -228,8 +228,8 @@ test("FRED fills the five periods before the stored result; stored results win; 
   assert.match(css, /\.releaseBars li\{flex:0 0 calc\(\(100% - 30px\) \/ 6\)/, "the width of six bars whatever the count");
   const server = readFileSync(new URL("../lib/research/economic-history-server.ts", import.meta.url), "utf8");
   assert.match(server, /import "server-only";/);
-  assert.match(server, /fredgraph\.csv\?id=\$\{id\}&cosd=\$\{start\}`, \{\s*next: \{ revalidate: 21600 \}/, "keyless, six-hour cache, like macro.ts");
-  assert.match(server, /fetch\(`https:\/\/fred\.stlouisfed\.org\/data\/\$\{id\}`, \{ next: \{ revalidate: 21600 \}/, "FRED's table page first (prod check, Dec 15)");
+  assert.match(server, /readMonitor\("economic-history", 500_000, 8_000\)/, "the monitor keeps FRED's observations (Dec 15)");
+  assert.match(server, /fetch\(`https:\/\/fred\.stlouisfed\.org\/data\/\$\{id\}`, \{ next: \{ revalidate: 21600 \}/, "a series the monitor lacks: FRED's table page, keyless, six-hour cache");
   const route = readFileSync(new URL("../app/api/research/economic-history/route.ts", import.meta.url), "utf8");
   assert.match(route, /complete \? "public, max-age=300, s-maxage=21600, stale-while-revalidate=86400" : "public, max-age=60, s-maxage=300"/,
     "a partial or empty answer (FRED slow) is not kept for six hours");
