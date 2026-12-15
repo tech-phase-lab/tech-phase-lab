@@ -215,7 +215,7 @@ function CapitalMapContent({ portfolios = emptyPortfolios, mode = "sample", isLo
           <div className={styles.metrics}>
             <div><small>{t("基準日", "AS OF")}</small><strong>{day(selected.current.asOf)}<span>{t("時点", "")}</span></strong></div>
             <div><small>{t("保有銘柄数", "HOLDINGS")}</small><strong>{selected.current.holdings.length.toLocaleString("en-US")}<span>{t("銘柄", selected.current.holdings.length === 1 ? "holding" : "holdings")}</span></strong></div>
-            <div><small>{breakAfterNo(t("上位5銘柄の構成比", "TOP 5 WEIGHT"))}</small><strong>{percent(top.slice(0, 5).reduce((sum, row) => sum + row.weight, 0))}</strong></div>
+            <div><small>{t("上位5銘柄の構成比", "TOP 5 WEIGHT")}</small><strong>{percent(top.slice(0, 5).reduce((sum, row) => sum + row.weight, 0))}</strong></div>
           </div>
           <div className={styles.portfolioBody}>
             <div className={styles.chartPanel}>
@@ -333,10 +333,4 @@ function CapitalMapLoader({ portfolios = emptyPortfolios, loaded, version, mode 
 
 export default function CapitalMap(props: { portfolios?: CapitalPortfolio[]; mode?: "sample" | "reports"; loaded?: string[]; version?: string }) {
   return <Suspense fallback={<p>CAPITAL MAP</p>}><CapitalMapLoader {...props} /></Suspense>;
-}
-
-/** 「上位5銘柄の構成比」 breaks only after its 「の」 when the box is narrow (audit-fixes-1214 #10: was 「…の構成／比」). */
-function breakAfterNo(label: string) {
-  const at = label.indexOf("の");
-  return at < 0 ? label : <span style={{ wordBreak: "keep-all", overflowWrap: "anywhere" }}>{label.slice(0, at + 1)}<wbr />{label.slice(at + 1)}</span>;
 }

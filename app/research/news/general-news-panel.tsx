@@ -28,7 +28,6 @@ import TimelineRow from "./timeline-row";
 import NewsStory from "./news-story";
 import OriginalPreviewCard from "./original-preview-card";
 import TopicsList from "./topics-list";
-import Phrases from "../phrases";
 /** Stories on the home list: five pages of five. */
 const HOME_STORIES = 25;
 const UPDATE_BLINK_MS = 900;
@@ -249,7 +248,7 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
       <p className={styles.note}>{lang === "ja" ? "日英の内容を確認した記事を掲載しています。" : "Articles are published after review of both language versions."}</p>
       {!data.items.length && <p>{lang === "ja" ? "現在、公開中の記事はありません。" : "No articles are currently published."}</p>}
       <div className={styles.items}>{visibleNews.map(item => <article key={item.id}><details className={styles.story}>
-        <summary><span className={styles.tickers}>{lang === "ja" ? "企業ニュース" : "Company news"}{item.tickers.length ? ` · ${item.tickers.map(ticker => tickerLabel(ticker, lang === "ja")).join(" · ")}` : ""}</span><span className={styles.headline} lang={lang}><Phrases text={lang === "ja" ? item.shortTitleJa ?? item.summaryJa : item.shortTitleEn ?? item.title} /></span><span className={styles.note}>{lang === "ja" ? "発表" : "Published"} {format(item.publishedAt)}</span><span className={styles.expand} aria-hidden="true">＋</span></summary>
+        <summary><span className={styles.tickers}>{lang === "ja" ? "企業ニュース" : "Company news"}{item.tickers.length ? ` · ${item.tickers.map(ticker => tickerLabel(ticker, lang === "ja")).join(" · ")}` : ""}</span><span className={styles.headline} lang={lang}>{lang === "ja" ? item.shortTitleJa ?? item.summaryJa : item.shortTitleEn ?? item.title}</span><span className={styles.note}>{lang === "ja" ? "発表" : "Published"} {format(item.publishedAt)}</span><span className={styles.expand} aria-hidden="true">＋</span></summary>
         <div className={styles.body}><p className={styles.summary} lang={lang}>{lang === "ja" ? item.summaryJa : item.summaryEn}</p>
         <div className={styles.impact}><p><strong>{lang === "ja" ? "事業への影響" : "Business impact"}</strong><span>{impactLabels[item.impactLabel]} · {lang === "ja" ? "確信度" : "Confidence"} {confidenceLabels[item.confidence]}</span></p><p lang={lang}>{lang === "ja" ? item.impactJa : item.impactEn}</p></div></div>
       </details></article>)}</div>

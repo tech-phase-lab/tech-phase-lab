@@ -22,9 +22,9 @@
 .names{min-width:0;max-height:86px;display:flex;flex-direction:column;justify-content:center;gap:2px;overflow:hidden}
 .names b{font:700 17px/1.05 "IBM Plex Mono",ui-monospace,monospace;color:#eef2f8;letter-spacing:.01em}
 .nameLine{display:flex;flex-wrap:wrap;align-items:center;gap:3px 5px;min-width:0}
-.name{min-width:0;font-size:12px;line-height:1.2;color:#a3aec0;overflow-wrap:anywhere}
+.name{min-width:0;font-size:12px;line-height:1.2;color:#a3aec0;overflow-wrap:break-word}
 .nameLine[data-long] .name{font-size:11px}
-.tag{max-width:100%;box-sizing:border-box;padding:0 5px;border:1px solid #33475a;border-radius:5px;font-size:10px;line-height:1.45;color:#a9b8c8;white-space:normal;overflow-wrap:anywhere}
+.tag{max-width:100%;box-sizing:border-box;padding:0 5px;border:1px solid #33475a;border-radius:5px;font-size:10px;line-height:1.45;color:#a9b8c8;white-space:normal;overflow-wrap:break-word}
 .spark{display:grid;place-items:center;width:54px;height:30px}
 .spark .sparkChart{width:54px;height:26px}
 .quote{display:flex;flex-direction:column;align-items:flex-end;justify-content:center;gap:2px;font-family:"IBM Plex Mono",ui-monospace,monospace;font-variant-numeric:tabular-nums;text-align:right;white-space:nowrap}
@@ -48,7 +48,7 @@
 .slimMatches button{display:flex;align-items:baseline;gap:10px;width:100%;min-height:44px;padding:10px;border:0;border-radius:9px;background:transparent;color:#eef2f8;text-align:left;cursor:pointer}
 .slimMatches button:hover,.slimMatches button:focus-visible{background:rgba(127,227,192,.1);outline:0}
 .slimMatches b{flex:none;font:700 15px/1.2 "IBM Plex Mono",ui-monospace,monospace}
-.slimMatches span{min-width:0;color:#a3aec0;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
+.slimMatches span{min-width:0;color:#a3aec0;font-size:13px;line-height:1.35;overflow-wrap:break-word}
 .slimNote{padding:12px 10px;color:#a3aec0;font-size:13px;line-height:1.5}
 .slimField{flex:1;min-width:0;display:flex;align-items:center;gap:8px;height:38px;padding:0 4px 0 12px;border:1px solid rgba(127,227,192,.5);border-radius:12px;background:linear-gradient(180deg,rgba(127,227,192,.04),rgba(127,227,192,.1));color:#7fe3c0}
 .slimField svg{flex:none}

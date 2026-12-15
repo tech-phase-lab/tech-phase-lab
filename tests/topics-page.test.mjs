@@ -86,7 +86,7 @@ function loadTopics(file = "../app/research/news/topics-list.tsx") {
   const output = ts.transpileModule(read(file), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const loaded = { exports: {} };
   const styles = new Proxy({}, { get: (_, name) => String(name) });
-  new Function("require", "module", "exports", output)(name => { if (name === '../phrases') return { default: ({ text }) => text };
+  new Function("require", "module", "exports", output)(name => {
     if (name.endsWith(".module.css")) return { default: styles };
     if (name.startsWith("@/lib/research/")) return require(`../lib/research/${name.slice("@/lib/research/".length)}.ts`);
     if (name.startsWith("./")) return { default: loadTopics(`../app/research/news/${name.slice(2)}.tsx`) };

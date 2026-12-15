@@ -14,7 +14,7 @@ import { officialTime } from '../lib/research/news-time.ts';
 import { officialPulseHeadlines } from '../lib/research/news-pulse-headline.ts';
 
 const require = createRequire(import.meta.url);
-const source = (await readFile(new URL('../app/research/news/news-story.tsx', import.meta.url), 'utf8')).replace('import Phrases from "../phrases";', 'const Phrases=({text})=>text;')
+const source = (await readFile(new URL('../app/research/news/news-story.tsx', import.meta.url), 'utf8'))
   .replace('import { additionalNewsDetail } from "@/lib/research/news-detail";', `import { additionalNewsDetail } from ${JSON.stringify(new URL('../lib/research/news-detail.ts', import.meta.url).href)};`)
   .replace('import styles from "./general-news.module.css";', 'const styles={story:"story",shortStory:"shortStory",tickers:"tickers",headline:"headline",note:"note",expand:"expand",body:"body",source:"source",srOnly:"srOnly"};');
 const compiled = ts.transpileModule(source, { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.ESNext } }).outputText

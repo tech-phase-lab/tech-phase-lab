@@ -20,7 +20,7 @@ function load(file) {
   const output = ts.transpileModule(read(file), { compilerOptions: { jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const loaded = { exports: {} };
   const dir = file.slice(0, file.lastIndexOf("/") + 1);
-  new Function("require", "module", "exports", output)(name => { if (name === '../phrases') return { default: ({ text }) => text };
+  new Function("require", "module", "exports", output)(name => {
     if (name.endsWith(".module.css")) return { default: new Proxy({}, { get: (_, key) => String(key) }) };
     if (name.startsWith("@/lib/research/")) return require(`../lib/research/${name.slice("@/lib/research/".length)}.ts`);
     if (name.startsWith("./") && file.includes("/news/") && /feed-pagination|timeline-row/.test(name)) return load(`${dir}${name.slice(2)}.tsx`);

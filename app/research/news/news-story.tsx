@@ -3,7 +3,6 @@ import type { MouseEvent } from "react";
 import type { Language } from "@/lib/research/data";
 import { additionalNewsDetail } from "@/lib/research/news-detail";
 import styles from "./general-news.module.css";
-import Phrases from "../phrases";
 
 /** An opened story closes on a tap anywhere on it, not only on the × (owner, Oct 20); links and a text selection are left alone. */
 function closeOnTap(event: MouseEvent<HTMLDivElement>) {
@@ -106,12 +105,12 @@ export default function NewsStory({ label, title, body, fullBody, publication, l
   // A headline is always shown in full, however long: no line limit, no cut with "…", and no ＋ for the headline's sake (owner, Nov 5).
   // A ＋ remains only where there is more to read (a summary).
   const note = publication ? <span className={styles.note}>{publication}</span> : null;
-  const headlineOnly = () => <div className={styles.shortStory}>{tag}<span className={styles.headline} lang={lang}><Phrases text={title} /></span>{note}</div>;
+  const headlineOnly = () => <div className={styles.shortStory}>{tag}<span className={styles.headline} lang={lang}>{title}</span>{note}</div>;
   const story = storyOpening({ label, title, body, fullBody, publication, concise, capDetail });
   if (!story) return headlineOnly();
   const { opened, replaces } = story;
   return <details className={replaces ? `${styles.story} ${styles.replaces}${bare}` : styles.story}>
-    <summary>{tag}<span className={replaces ? `${styles.headline} ${styles.closedOnly}` : styles.headline} lang={lang}><Phrases text={title} /></span>{publication && <span className={`${styles.note} ${styles.closedOnly}`}>{publication}</span>}<span className={styles.expand} aria-hidden="true">＋</span><span className={styles.srOnly}>{lang === "ja" ? "詳細を開閉" : "Toggle details"}</span></summary>
+    <summary>{tag}<span className={replaces ? `${styles.headline} ${styles.closedOnly}` : styles.headline} lang={lang}>{title}</span>{publication && <span className={`${styles.note} ${styles.closedOnly}`}>{publication}</span>}<span className={styles.expand} aria-hidden="true">＋</span><span className={styles.srOnly}>{lang === "ja" ? "詳細を開閉" : "Toggle details"}</span></summary>
     <div className={styles.body} lang={lang} onClick={closeOnTap}>{opened}{note}</div>
   </details>;
 }

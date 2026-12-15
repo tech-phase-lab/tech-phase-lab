@@ -49,8 +49,9 @@ test("today's pre-market keeps its band and 「プレ」 during the session and 
 test("no 1–3 character last line: weekly titles, the company introduction's cards, the deep dive's tile notes", () => {
   const { prose } = load("app/keep-tail.tsx");
   const marks = node => renderToStaticMarkup(createElement("p", null, node)).replace(/<span style="white-space:nowrap">([^<]*)<\/span>/g, "[$1]");
-  assert.equal(marks(prose("大量のデータを低い消費電力で安定して送る技術。機器間の接続不良を減らす仕組みも提供する。")), "<p>大量のデータを低い消費電力で安定して送る技術。機器間の接続不良を減らす仕組みも[提供する。]</p>");
-  assert.equal(marks(prose("NVDAは売上で過去最高、ただし利益率は少し下がりました")), "<p>NVDAは売上で過去最高、ただし利益率は少し下が[りました]</p>");
+  // Owner, Dec 15 (later): 「文章はただ繋げるだけ。途中で改行とかない」 — the helpers now return the text as it is.
+  assert.equal(marks(prose("大量のデータを低い消費電力で安定して送る技術。機器間の接続不良を減らす仕組みも提供する。")), "<p>大量のデータを低い消費電力で安定して送る技術。機器間の接続不良を減らす仕組みも提供する。</p>");
+  assert.equal(marks(prose("NVDAは売上で過去最高、ただし利益率は少し下がりました")), "<p>NVDAは売上で過去最高、ただし利益率は少し下がりました</p>");
   const issues = read("app/research/weekly/issues.tsx");
   assert.match(issues, /<h2>\{prose\(issue\.headline\)\}<\/h2>/);
   assert.match(issues, /<h3><span>\{label\}<\/span><span className=\{styles\.partTitle\}>\{prose\(part\.heading\)\}<\/span><\/h3>/);
