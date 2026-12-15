@@ -48,7 +48,18 @@ export function isInstitutionalTrade(title: string): boolean {
 
 export type NotebookEarnings = { ticker: string; title: string; at: string; facts: string[] };
 export type NotebookTarget = { ticker: string; firm: string; previous: number; latest: number; at: string };
-export type NotebookNews = { ticker: string; title: string; at: string; /** An investment firm buying or selling shares: shown as one line per day. */ institutional: boolean };
+export type NotebookNews = { ticker: string; title: string; at: string; /** An investment firm buying or selling shares: shown as one line per day. */ institutional: boolean;
+  /** The row behind it, for a headline cut with 「…」: opened as ハイテク速報 opens it (owner, Dec 15). */
+  id?: string; short?: string; summary?: string; body?: string };
+
+/** Owner, Dec 15 (銘柄手帳 with full access: 「下まで見たらクソみたいなニュースがたくさん」, NBIS blog posts such as 「あなたのGPUは遅くない。
+ * それはpipを待っているだけです」): the notebook lists company news, not a company's own blog or social posts. An official row from a blog or
+ * an X account (the monitor's publisher names: "NVIDIA Developer Blog", "Nebius Blog", "X · Nebius official", …) is left out; IR releases,
+ * newsrooms and press centres stay. */
+export const blogOrSocialPublisher = (source: string | undefined) => !!source && (/\bblog\b/i.test(source) || /^X\s*·/.test(source));
+const notebookNewsRow = (row: FlashRow) => !(row.id.startsWith("official:") && blogOrSocialPublisher(row.source));
+/** A headline cut with 「…」 (or "...") at the end. */
+export const cutHeadline = (title: string) => /(?:…|\.\.\.)\s*$/.test(title);
 export type Notebook = { since: number; previous: boolean; earnings: NotebookEarnings[]; targets: NotebookTarget[]; news: NotebookNews[] };
 
 /** The span the notebook's entries come from: Monday 00:00 to Friday 24:00 Japan time of the week shown, never past `clock` (the real present,
@@ -89,8 +100,9 @@ export function buildNotebook(input: {
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
   const news = input.rows
-    .filter(row => row.kind === "news" && inWeek(flashInstant(row)))
-    .flatMap(row => row.tickers.filter(ticker => mine.has(ticker)).map(ticker => ({ ticker, title: row.title, at: row.at, institutional: isInstitutionalTrade(row.title) })))
+    .filter(row => row.kind === "news" && inWeek(flashInstant(row)) && notebookNewsRow(row))
+    .flatMap(row => row.tickers.filter(ticker => mine.has(ticker)).map((ticker): NotebookNews => ({ ticker, title: row.title, at: row.at, institutional: isInstitutionalTrade(row.title),
+      ...(cutHeadline(row.title) ? { id: row.id, short: row.short, summary: row.summary, body: row.body } : {}) })))
     .sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 
   return { since, previous, earnings: [...earnings.values()].sort((a, b) => Date.parse(b.at) - Date.parse(a.at)), targets, news };
