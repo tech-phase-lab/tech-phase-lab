@@ -48,8 +48,9 @@ import headline_translation
 import llm_cost
 
 LANE = 'research-note-article'
-# Model calls a day this lane may use (two per article at most); also never more than a fifth of the shared limit.
-DAILY_CAP = 60
+# Model calls a day this lane may use (two per article at most); also never more than half of the shared limit.
+# Dec 15 (launch): 60 held 45 pending announcements back while the shared limit (600) had 496 calls left; now 200.
+DAILY_CAP = 200
 MAX_BODY_CHARS = 60000
 MIN_JA_CHARS, MAX_JA_CHARS = 600, 950
 CURATED = Path(__file__).with_name('research_note_curated_sources.json')
@@ -544,7 +545,7 @@ def configuration(env, now=None):
 
 
 def daily_cap(limit):
-    return max(2, min(DAILY_CAP, limit // 5))
+    return max(2, min(DAILY_CAP, limit // 2))
 
 
 def request_payload(model, source, feedback=None):
