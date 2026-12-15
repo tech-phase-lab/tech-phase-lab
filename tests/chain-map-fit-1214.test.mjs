@@ -21,7 +21,7 @@ test("boxes keep their size and every ticker keeps the row's line; one that reac
   assert.doesNotMatch(fit, /gridColumn|dataset\.wrap|dataset\.under/);
   assert.match(fit, /dots\.getBoundingClientRect\(\)\.left - 2 && size > MIN_NAME_PX/);
   assert.doesNotMatch(css, /b\[data-under\]|text-overflow|line-clamp|b\[data-wrap\]/);
-  assert.match(tsx, /BOX_SYMBOL: Record<string, string> = \{ SKHY: "SKHY", Anthropic: "ANT" \}/);
+  assert.match(tsx, /BOX_SYMBOL: Record<string, string> = \{ SKHY: "SKHY", Anthropic: "ANT", Samsung: "SSNLF" \}/);
 });
 
 const require = createRequire(import.meta.url);
@@ -43,7 +43,7 @@ test("SK hynix's box shows 「SKHY」 like the other boxes; its card keeps the n
     assert.match(html, /<b>SKHY<\/b><small[^>]*>(メモリ|Memory)<\/small>/, lang);
     assert.doesNotMatch(html, /<b[^>]*>(SKハイニックス|SK hynix)<\/b><small/, lang);
     assert.match(html, lang === "ja" ? /SKハイニックス/ : /SK hynix/);
-    // Other boxes shown by a name (Samsung here) are unchanged.
-    assert.match(html, /<b data-long="true" data-name="true">Samsung<\/b>/);
+    // Owner, Dec 15: Samsung's box shows 「SSNLF」 at the usual size and its kind of business, not its name twice.
+    assert.match(html, /<b>SSNLF<\/b><small[^>]*>(メモリ|Memory)<\/small>/, lang);
   }
 });

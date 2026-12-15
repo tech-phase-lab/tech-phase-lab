@@ -70,3 +70,8 @@ test("the tapped company's card uses its full width under the heading; only the 
   assert.match(css, /\.picked \.itHead \{ padding-right: 24px; \}/);
   assert.match(css, /\.close \{ position: absolute; top: 6px; right: 6px; z-index: 1; width: 28px; height: 28px;/);
 });
+
+test("a box never says the same thing on both lines (owner, Dec 15: 「2つ同じなら1つでよくね？」)", () => {
+  assert.match(tsx, /function boxSub\(label: string, short: string \| undefined, full: string \| undefined\)/);
+  assert.match(tsx, /\{sub && <small title=/);
+});
