@@ -90,7 +90,7 @@ jobs:
           # この日時より前のコメントは審査しない（main: 導入時 / second: 2つ目の導入時）
           IGNORE_BEFORE: ${{ matrix.channel == 'second' && (vars.YT2_IGNORE_BEFORE || '2026-12-16T00:00:00+09:00') || (vars.IGNORE_BEFORE || '2026-10-08T02:20:00+09:00') }}
           # メールの件名の先頭に付くチャンネル名（2チャンネルを見張っているときだけ）
-          CHANNEL_LABEL: ${{ vars.MODERATOR2_ENABLED == 'true' && (matrix.channel == 'second' && (vars.YT2_LABEL || '新チャンネル') || (vars.YT_LABEL || '投資家わたがし')) || '' }}
+          CHANNEL_LABEL: ${{ vars.MODERATOR2_ENABLED == 'true' && (matrix.channel == 'second' && (vars.YT2_LABEL || 'リゼルの米国株ch') || (vars.YT_LABEL || '投資家わたがし')) || '' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           # 繰り返しチェックする（試運転の dry_run は1回で終わる）
           LOOP_MINUTES: ${{ !inputs.dry_run && '55' || '0' }}
