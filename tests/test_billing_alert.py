@@ -70,6 +70,36 @@ class BillingRecordTests(unittest.TestCase):
         resolved = {**claim, "transition": "resolved", "errorCode": None, "lastErrorCode": claim["errorCode"]}
         self.assertEqual(incident_delivery.send_owner_push(resolved, ['{}'], lambda sub, msg: 201, now=now), 0)
 
+    def test_an_overpaid_bank_deposit_is_one_alert_per_order_and_never_closed_by_the_day(self):
+        """Dec 15 (owner): 過入金 (mf=3) once per order; two orders the same day are two pushes; a repeat is only counted."""
+        a, b = "bank-overpaid-0123456789ab", "bank-overpaid-ba9876543210"
+        with monitor.connect(self.path) as db:
+            self.assertEqual(self.report(db, a, "2026-12-15T01:00:00.000+00:00"), "opened")
+            self.assertEqual(self.report(db, b, "2026-12-15T02:00:00.000+00:00"), "opened", "another order the same day")
+            self.assertEqual(self.report(db, a, "2026-12-15T03:00:00.000+00:00"), "ongoing", "the same order is not pushed again")
+            self.assertEqual(self.report(db, "webhook-error", "2026-12-15T16:00:00.000+00:00"), "opened")  # the next JST day
+            self.assertEqual(self.report(db, a, "2026-12-15T17:00:00.000+00:00"), "ongoing", "not even on a later day")
+            self.assertEqual(self.report(db, a, "2026-12-15T17:00:00.000+00:00", job="resolute-payments"), "opened")
+            rows = {r[0]: r[1] for r in db.execute("SELECT incident_key,status FROM operational_incidents")}
+            opened = [r[0] for r in db.execute("SELECT incident_key FROM incident_notification_outbox WHERE transition='opened'")]
+        self.assertEqual(rows["billing:billing-live:" + a], "open")
+        self.assertEqual(rows["billing:billing-live:" + b], "open")
+        self.assertEqual(opened.count("billing:billing-live:" + a), 1)
+        for bad in ("bank-overpaid-XYZ", "bank-overpaid-0123456789abc", "bank-underpaid-0123456789ab"):
+            with monitor.connect(self.path) as db, self.assertRaises(ValueError):
+                self.report(db, bad, "2026-12-15T01:00:00.000+00:00")
+
+    def test_overpaid_phone_text_asks_for_the_refund_and_carries_no_order(self):
+        for job, name in billing_alert.JOBS.items():
+            message = incident_delivery.push_message({"key": "billing:%s:bank-overpaid-0123456789ab" % job, "category": "billing",
+                                                      "subject": job, "transition": "opened",
+                                                      "errorCode": "billing-failed:%s:bank-overpaid-0123456789ab" % job})
+            self.assertEqual(message["title"], "【要対応】決済（%s）に問題があります" % name)
+            self.assertEqual(message["body"], "銀行振込で請求額より多く振り込まれた入金があります。管理画面で確認し、差額の返金をしてください。")
+        claim = {"key": "billing:billing-live:bank-overpaid-0123456789ab", "category": "billing", "severity": "critical",
+                 "transition": "opened", "errorCode": "billing-failed:billing-live:bank-overpaid-0123456789ab"}
+        self.assertTrue(incident_delivery.urgent(claim))
+
     def test_phone_text_has_codes_only(self):
         for code in billing_alert.CODES:
             for job, name in billing_alert.JOBS.items():

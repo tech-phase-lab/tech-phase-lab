@@ -19,10 +19,10 @@ test("§C1 phrase chunks: no break inside a word, no last line of 1-3 characters
     assert.ok([...chunks.at(-1)].length >= MIN_LAST, text);
     assert.equal(chunks.join(""), `これは長い説明の文で、${text}`);
   }
-  // No ellipsis, nowrap only on the short last chunk, none of the wrapping the owner removed (pack pc-home-wrap-1204).
+  // Owner, Dec 15: 「文章はただ繋げるだけ。途中で改行とかない」 — <Phrases> renders the text as it is (no keep-all, <wbr> or nowrap).
   const phrases = read("app/research/phrases.tsx");
-  assert.doesNotMatch(phrases, /…|auto-phrase|text-wrap/);
-  assert.match(phrases, /keepLast = \[\.\.\.last\]\.length <= 10/);
+  assert.doesNotMatch(phrases, /wordBreak|whiteSpace|<wbr \/>|<Fragment/);
+  assert.match(phrases, /return <>\{text\}<\/>;/);
 });
 
 test("§C1 the places in the pack use it", () => {
@@ -37,8 +37,8 @@ test("§C1 the places in the pack use it", () => {
   assert.ok(notes.includes('tp("通知の配信は準備中です。",'), "the preparing line keeps its phrase breaks");
   assert.ok(read("app/resolute/news/screen.tsx").includes("<Phrases text='気になるニュースを、事実とあなたのルールで整理します。'/>"));
   const shock = read("app/resolute/home/shock-section.tsx");
-  // Owner, Dec 15: Shock Gauge titles wrap to the full width (keepTitle), no phrase-only breaks (tests/shock-title-breaks-1215).
-  assert.match(shock, /<h3 className=\{s\.cardHead\}>\{keepTitle\(headline\(a,locale,sample\)\)\}<\/h3>/);
+  // Owner, Dec 15: Shock Gauge titles are the plain string with the browser's own wrapping (tests/shock-title-breaks-1215).
+  assert.match(shock, /<h3 className=\{s\.cardHead\}>\{headline\(a,locale,sample\)\}<\/h3>/);
   assert.match(read("app/resolute/tonight/reference.module.css"), /^\.pc \.tiles \{ grid-template-columns:minmax\(0,\.8fr\) minmax\(0,\.8fr\) minmax\(max-content,1\.4fr\); \}$/m);
 });
 
@@ -51,7 +51,7 @@ test("§C2 PC home: chart card beside 今日やること, the line wraps in its 
   assert.doesNotMatch(card, /NeedleCard/);
   assert.match(css, /^\.todayPc \.todayLine \{ white-space:normal; \}$/m);
   assert.match(css, /^\.pcTop \{[^}]*align-items:stretch/m);
-  assert.match(read("app/resolute/features/shock-card.module.css"), /^\.table tbody th \{ white-space:normal; word-break:keep-all; \}$/m);
+  assert.match(read("app/resolute/features/shock-card.module.css"), /^\.table tbody th \{ white-space:normal; \}$/m);
 });
 
 // §C3: the line is uncovered, not drawn with a pathLength dash (which ran out part way wherever the chart was wider than its box).

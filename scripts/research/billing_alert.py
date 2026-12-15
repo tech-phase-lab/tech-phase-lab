@@ -12,6 +12,7 @@ incident_delivery.push_matches), later reports that day only count occurrences. 
 【復旧】 push (incident_delivery.SILENT_RESOLUTION_CATEGORIES): a failure is an event, not a state that comes back.
 """
 from datetime import datetime, timedelta, timezone
+import re
 
 CATEGORY = "billing"
 JOBS = {"billing-live": "Tech Phase PRO", "resolute-payments": "RESOLUTE"}
@@ -26,6 +27,12 @@ CODES = {
     "recovery-job-failed": "決済の照合の定期処理が全体として失敗しました",
 }
 JST = timezone(timedelta(hours=9))
+# Dec 15 (owner, before the 19:00 launch): a bank transfer paid MORE than asked (ROBOT PAYMENT 入金 mf=3, 過入金あり（要確認）). ROBOT
+# PAYMENT does not refund it; the owner does. One push per overpaid ORDER, never folded into the one-a-day rule: the code carries a hash
+# of the order id (monitor-alert.mjs bankOverpaidCode, 12 hex characters; never the id, the buyer or the amount) and the incident has no
+# date in its key and is never closed by the day's roll-over, so a repeated notice for the same order is only counted, never pushed again.
+OVERPAID = re.compile(r"bank-overpaid-[0-9a-f]{12}")
+OVERPAID_TEXT = "銀行振込で請求額より多く振り込まれた入金があります。管理画面で確認し、差額の返金をしてください。"
 
 
 def _day(seen_at):
@@ -34,17 +41,18 @@ def _day(seen_at):
 
 def record(db, job, ok, codes, monitor, seen_at=None):
     """Open today's incident for each reported code ('opened'), or count it ('ongoing'). A passing report changes nothing ('ok')."""
-    if job not in JOBS or any(code not in CODES for code in codes):
+    if job not in JOBS or any(code not in CODES and not OVERPAID.fullmatch(code) for code in codes):
         raise ValueError("invalid-report")
     seen = seen_at or monitor.now()
     day = _day(seen)
     for row in db.execute("SELECT incident_key FROM operational_incidents WHERE category=? AND subject=? AND status='open'",
                           (CATEGORY, job)).fetchall():
-        if not row["incident_key"].endswith(":" + day):
+        if not row["incident_key"].endswith(":" + day) and not OVERPAID.fullmatch(row["incident_key"].rsplit(":", 1)[-1]):
             monitor.resolve_operational_incident(db, row["incident_key"], seen)
     if ok:
         return "ok"
-    transitions = [monitor.record_operational_incident(db, "%s:%s:%s:%s" % (CATEGORY, job, code, day), CATEGORY, job, "critical",
+    transitions = [monitor.record_operational_incident(db, "%s:%s:%s" % (CATEGORY, job, code) if OVERPAID.fullmatch(code)
+                                                       else "%s:%s:%s:%s" % (CATEGORY, job, code, day), CATEGORY, job, "critical",
                                                        "billing-failed:%s:%s" % (job, code), seen_at=seen_at)
                    for code in codes]
     return "opened" if "opened" in transitions else "ongoing"
@@ -57,6 +65,9 @@ def push_message(claim):
     code = str(claim.get("errorCode") or claim.get("lastErrorCode") or "")
     _, job, failed = (code.split(":", 2) + ["", ""])[:3]
     where = "決済（%s）" % JOBS.get(job or str(claim.get("subject") or ""), "?")
+    if OVERPAID.fullmatch(failed):
+        return {"title": "【要対応】%sに問題があります" % where, "body": OVERPAID_TEXT,
+                "tag": "incident-" + str(claim.get("key")), "url": "/research"}
     body = CODES.get(failed, "決済の処理が失敗しています")
     return {"title": "【異常】%sに問題があります" % where,
             "body": "%s。コード %s。Railwayのログで詳細を確認してください。" % (body, failed or "不明"),

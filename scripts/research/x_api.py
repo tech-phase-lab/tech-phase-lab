@@ -83,10 +83,26 @@ def acquired_posts(source, payload):
     return list(posts.values())
 
 
+def candidate_allowed(source, text):
+    """Whether an acquired post may become a result or article candidate at all.
+
+    Dec 15 (owner): the Trade The News query was widened to its US results lines ("$ORCL Oracle Q2 Adj EPS $1.47 v
+    $1.48e; Rev ..."), which only fill the estimate comparison of a result another route already published
+    (release_consensus reads signal_x_acquisition, by $TICKER). 「決算結果に2つ並ぶ」 must never happen again, and the owner added
+    「決算だけじゃなくて指標もだからね」: a route with ``candidateRequires`` keeps every other post private evidence. For Trade The News
+    that is its company result header ("$TSM Reports Q3 ..."), so an indicator line (GDP, CPI, payrolls; no cashtag) is never a
+    candidate either; indicators come from the official sources and Wall St Engine. Case-sensitive, like market_results.TTN_HEADER.
+    """
+    required = source.get("candidateRequires")
+    return not required or bool(isinstance(text, str) and re.search(required, text))
+
+
 def parse_response(source, payload, tickers):
     items = {}
     for acquired in acquired_posts(source, payload):
         text, username = acquired["text"], acquired["username"]
+        if not candidate_allowed(source, text):
+            continue
         matches = signals_match(text, tickers)
         is_buyback = source.get('buybackUpdates') is True and buyback_news.CUE.search(text)
         if source.get('marketTopics'):

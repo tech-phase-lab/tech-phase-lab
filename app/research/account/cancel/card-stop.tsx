@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { rpFormUrl, type CardInfo } from "../account-data";
 import styles from "./styles.module.css";
 import CopyButton from "../copy-button";
-import Phrases from "../../phrases";
 
 /**
  * ROBOT PAYMENT's stop form, with the 自動課金番号 it asks for (the 決済番号 comes in through tid). Shown after 「解約する」 and, until ROBOT PAYMENT's stop notice
@@ -13,9 +12,9 @@ import Phrases from "../../phrases";
 export default function CardStopGuide({ ja, card, until, children, heading = "h1" }: { ja: boolean; card: CardInfo; until: string | null; children?: ReactNode; heading?: "h1" | "h2" }) {
   const t = (jp: string, en: string) => ja ? jp : en, Heading = heading;
   return <div className={styles.done} data-card-stop="">
-    <Heading className={`${styles.doneTitle} ${styles.balance}`}>{ja ? <Phrases text="カード決済の自動課金を止める" /> : "Cancel automatic card payments"}</Heading>
-    <p className={`${styles.doneText} ${styles.balance}`}>{/* One sentence; it breaks only between phrases and never inside 「退会フォームを開き、」 (owner pack card-stop-1214). */}
-      {ja ? <><Phrases text="下記の番号をコピーしたあとに" /><wbr /><span style={{ whiteSpace: "nowrap" }}>退会フォームを開き、</span><wbr /><Phrases text={"解約の手続きを進めてください。止めたあとも" + (until ?? "期間の終わり") + "まではPROが使えます。"} /></>
+    <Heading className={`${styles.doneTitle} ${styles.balance}`}>{ja ? "カード決済の自動課金を止める" : "Cancel automatic card payments"}</Heading>
+    <p className={`${styles.doneText} ${styles.balance}`}>
+      {ja ? "下記の番号をコピーしたあとに退会フォームを開き、解約の手続きを進めてください。止めたあとも" + (until ?? "期間の終わり") + "まではPROが使えます。"
       : "Copy the number below, then open the cancellation form and follow the steps. You can keep using PRO until " + (until ?? "the end of the paid period") + "."}</p>
     {/* Only the 自動課金番号 is shown (owner pack card-stop-1214): the form opens with the 決済番号 already filled in (tid). */}
     {card.autoChargeNumber && <div className={styles.numbers} data-card-numbers="">

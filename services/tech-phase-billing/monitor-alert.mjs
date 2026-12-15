@@ -9,12 +9,25 @@
 //
 // Configuration (the same names and values as the daily-checks cron): RESEARCH_CRON_REPORT_URL (the monitor's https base URL) and
 // RESEARCH_CRON_REPORT_TOKEN. Unset: nothing is sent. A report never delays or changes a payment answer, and never throws.
+import {createHash} from 'node:crypto';
 export const CODES = Object.freeze(['webhook-error', 'webhook-signature', 'kickback-error', 'handler-error', 'payment-setup-failed',
   'renewal-job-failed', 'recovery-job-failed']);
 export const JOBS = Object.freeze(['billing-live', 'resolute-payments']);
 export const REPEAT_MS = 10 * 60000;         // one report per code per process in this time (the monitor keeps one alert a day anyway)
 export const SIGNATURE_LIMIT = 5;            // PayPal signature failures ...
 export const SIGNATURE_WINDOW_MS = 15 * 60000; // ... within this time: a misconfiguration, not one stray request
+
+// Dec 15 (owner): a bank transfer paid more than asked (ROBOT PAYMENT 入金 mf=3, 過入金あり（要確認）) reaches the owner's phone once per
+// ORDER: ROBOT PAYMENT does not refund, the owner does. The code carries the first 12 hex characters of a SHA-256 of the order id, so each
+// order is its own alert without sending the id; no buyer, e-mail or amount. Underpaid (mf=2) is not reported.
+const OVERPAID = /^bank-overpaid-[0-9a-f]{12}$/;
+/** 'bank-overpaid-<hash>' for a newly recorded overpaid bank deposit (k: parseKickback's result; result: our answer), else null. A
+ * repeated notice for the same order ('duplicate') is null; the monitor also keeps one alert per order. */
+export function bankOverpaidCode(k, result) {
+  if (k?.method !== 'bank' || k.stage !== 'deposit' || k.rst !== 1 || k.mf !== 3 || typeof k.order?.id !== 'string') return null;
+  if (typeof result !== 'string' || result === 'duplicate') return null;
+  return 'bank-overpaid-' + createHash('sha256').update('bank-overpaid:' + k.order.id).digest('hex').slice(0, 12);
+}
 
 function target(env) {
   const token = String(env?.RESEARCH_CRON_REPORT_TOKEN ?? ''), base = String(env?.RESEARCH_CRON_REPORT_URL ?? '').trim().replace(/\/+$/, '');
@@ -32,7 +45,7 @@ export function monitorAlert({ env = process.env, job, fetcher = fetch, now = Da
   let signatures = [];
   async function report(code) {
     try {
-      if (!CODES.includes(code)) return 'invalid';
+      if (!CODES.includes(code) && !OVERPAID.test(code)) return 'invalid';
       const config = target(env);
       if (!config) return 'not-configured';
       const at = now();

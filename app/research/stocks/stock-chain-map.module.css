@@ -49,6 +49,9 @@
    the label under it (display audit, Dec 7). */
 .chips > .chip:not(.root) b[data-name] { margin-top: 5px; font-size: 10.5px; line-height: 1.4; white-space: nowrap; overflow-wrap: normal; }
 .chips > .chip:not(.root) b[data-name] + small { margin-top: 1px; }
+/* 「SSNLF」 in Samsung's box keeps the height its name took (owner: box sizes never change). */
+.chips > .chip:not(.root) b[data-as-name] { margin-top: 5px; line-height: 14.7px; }
+.chips > .chip:not(.root) b[data-as-name] + small { margin-top: 1px; }
 .chips > .chip:has(> b[data-name]) { padding-inline: 7px; }
 .chip[data-tone] { border-color: var(--tone); }
 .chip[data-tone="up"] { background: #0f1d2a; } .chip[data-tone="down"] { background: #241d12; } .chip[data-tone="tie"] { background: #0f2220; }
@@ -81,7 +84,7 @@
 .itHead > span { font-size: 11.5px; color: var(--muted); }
 .tg { font-size: 11px; padding: 0 7px; border-radius: 99px; border: 1px solid; line-height: 1.6; white-space: nowrap; color: var(--tone); }
 .itHead > .tg { color: var(--tone); }
-.ln { margin: 3px 0 0; font-size: 12.5px; line-height: 1.45; overflow-wrap: anywhere; }
+.ln { margin: 3px 0 0; font-size: 12.5px; line-height: 1.45; overflow-wrap:break-word; }
 .lnRest { display: inline-block; }
 .it details { margin-top: 3px; }
 .it summary { font-size: 11px; color: var(--muted); cursor: pointer; list-style: none; padding: 1px 0; }
