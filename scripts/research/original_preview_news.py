@@ -326,6 +326,7 @@ def candidates(db, now, sources=None, *, stats=None):
                 if (not match or source.get('format') != 'x-api'
                         or match[1].lower() not in {a.lower() for a in source.get('accounts', [])}
                         or match[1].lower() not in x_api.ALLOWED_ACCOUNT_NAMES
+                        or not x_api.candidate_allowed(source, text)
                         or not _raw_current(db, row, approved, now)):
                     continue
                 name = '@' + match[1] + ' · X'
