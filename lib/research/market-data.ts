@@ -8,6 +8,8 @@ import { BOARD_SNAPSHOT_PERIOD, boardDue, boardJobKey } from "./market-snapshot.
 import { isBudgetError, keepRunning, sharedReader, twelveCall } from "./twelve-gateway";
 import { cachedStatistics } from "./twelve-store";
 import { providerSymbol } from "./provider-symbol.ts";
+import { aroundTheClock, fiveMinuteCovers, fiveMinuteFromOpen, oneMinuteChart } from "./share-board.ts";
+import { marketPhase } from "./us-market-session.ts";
 import { seriesTimezone, sessionBars, sessionWeeks, twoHourPages, weekendClosedNow, weekendQuote, weekendReopen, withoutWeekendBars } from "./market-weekend.ts";
 import { MONITORED_EARNINGS_PER_MINUTE, MONITORED_FACTS_TICKERS, MONITORED_STATS_PER_MINUTE, factsDue, isMonitoredFactsTicker, type CopyState } from "./monitored-facts.ts";
 import { easternToIso, chartSpec, nextEarningsFromSite, parseBars, parseNextEarnings, parseQuote, parseQuotes, parseStatistics, hasStatFacts, openingQuote, splitBars, type StatFacts, type Bar, type ChartRange, type MarketFacts, type MarketQuote } from "./market-quote";
@@ -249,6 +251,14 @@ export function loadSnapshotIntraday(ticker: string, spend: () => void): Promise
   const spec = chartSpec("1d");
   return barsEntry(ticker, spec.interval, spec.size, { fetch: () => { spend(); return true; }, tier: "warm" });
 }
+/** Owner, Dec 15 (chart-1min-open-1215): 9:30–10:00 New York time, シェアボード's and the watchlist's line of a U.S. stock or ETF comes from
+ * 1-minute bars (lib/research/share-board.ts oneMinuteChart). 60 bars (9:30 to 10:00 is 30), regular-session bars only (no prepost:
+ * intradayParams asks for them with 5-, 15- and 30-minute bars only), under a key of their own (the 5-minute copy never holds 1-minute
+ * bars). Read like loadSnapshotIntraday: the "warm" tier; `spend` is called only when the provider is really asked. */
+const ONE_MINUTE_SIZE = 60;
+export function loadSnapshotIntraday1m(ticker: string, spend: () => void): Promise<Result<Bar[]>> {
+  return barsEntry(ticker, "1min", ONE_MINUTE_SIZE, { fetch: () => { spend(); return true; }, tier: "warm" });
+}
 /** A company's market cap from the copies already stored (the comparison's daily statistics, else the stock pages' shared copy); never the
  * provider (シェアボード's heatmap sizes its squares with it). */
 export async function storedMarketCap(ticker: string): Promise<number | null> {
@@ -292,7 +302,10 @@ export async function loadIntradayAlong(tickers: string[], quotes: Promise<Recor
   await Promise.all(tickers.map(async ticker => {
     // Owner, Nov 25 (NVDA, TSM, AMD without a chart): the allowance is spent only by a real provider read, not by a sparkline already shared
     // by everyone, so a longer list is not left without charts after its first eight rows.
-    const bars = readAll(ticker, "1d", { slotMs: 5 * 60_000, fetch: () => allowance-- > 0, settled: true }).then(all => all, () => null);
+    // chart-1min-open-1215: 9:30–10:00 New York time, a stock's or ETF's row reads シェアボード's shared 1-minute copy (same slot and allowance).
+    const now = Date.now();
+    const bars = (oneMinuteChart(ticker, now) ? barsEntry(ticker, "1min", ONE_MINUTE_SIZE, { slotMs: 5 * 60_000, fetch: () => allowance-- > 0, settled: true }).then(got => got.value)
+      : readAll(ticker, "1d", { slotMs: 5 * 60_000, fetch: () => allowance-- > 0, settled: true }).then(five => afterOneMinute(ticker, five, now))).then(all => all, () => null);
     const [all, q] = await Promise.all([bars, answered.then(found => found[ticker])]);
     if (!q) return;
     try {
@@ -301,6 +314,14 @@ export async function loadIntradayAlong(tickers: string[], quotes: Promise<Recor
     } catch { out[ticker] = []; }
   }));
   return out;
+}
+
+/** chart-1min-open-1215: after 10:00 a row keeps the 1-minute copy (copies only: no credit) until the 5-minute copy has today's bars from 9:30,
+ * so its line never goes away at the switch. */
+async function afterOneMinute(ticker: string, five: Bar[], now: number): Promise<Bar[]> {
+  if (aroundTheClock(ticker) || marketPhase(new Date(now)) !== "regular" || fiveMinuteFromOpen(five, now)) return five;
+  const one = await bars(ticker, "1min", ONE_MINUTE_SIZE, { slotMs: 5 * 60_000, fetch: false }).catch(() => [] as Bar[]);
+  return fiveMinuteCovers(five, one) ? five : one;
 }
 
 /** Statistics: the comparison's daily copy of every US-listed company first (no credit); the provider (50 credits) only for one it lacks. */

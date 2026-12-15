@@ -14,6 +14,9 @@ import { japaneseNamesOf, searchNamesOf } from "../lib/research/stock-search.ts"
 import { STOCK_LOGOS } from "../lib/research/stock-logos.ts";
 import { LEVERAGED_SYMBOLS } from "../lib/research/leveraged-etfs.ts";
 import { BOARD_SNAPSHOT_QUOTES } from "../lib/research/market-snapshot.ts";
+import { fiveMinuteCovers, fiveMinuteFromOpen, oneMinuteChart, tileBehind } from "../lib/research/share-board.ts";
+import { toFavoriteQuote } from "../lib/research/market-quote.ts";
+import { watchlistSessionChart } from "../lib/research/watchlist-chart.ts";
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 
@@ -540,4 +543,111 @@ test("the session's first bar draws its open (at 9:30) to the price shown (at no
   assert.deepEqual(two.points, [101.1, 101.3, 101.5], "two bars: every close, then the price, as before");
   const tiles = Object.fromEntries(BOARD_TICKERS.mega.map(t => [t, alignedTile(t, quote, [bar("09:30", 100.2, 101.8, 99.9, 101.1)], now)]));
   assert.ok(megaAverage(tiles).points.length >= 2, "メガテック平均 has a line too");
+});
+
+// Owner, Dec 15 (chart-1min-open-1215): from 9:30 to 10:00 New York time a U.S. stock's or ETF's line (株価ボード and the watchlist's rows) is built
+// from 1-minute bars, then from 5-minute bars as before; symbols that trade around the clock keep 5-minute bars.
+const C1M_DAY = "2026-12-15", c1mAt = hm => Date.parse(`${C1M_DAY}T${hm}Z`); // EST: New York = UTC − 5
+const hhmm = m => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+const c1mBars = (from, count, step = 1, day = C1M_DAY) => Array.from({ length: count }, (_, i) => {
+  const base = 100 + i * 0.1 + (i % 3 === 1 ? 0.4 : 0);
+  return { at: `${day} ${hhmm(from + i * step)}:00`, open: base - 0.05, high: base + 0.3, low: base - 0.2, close: base, volume: 1 };
+});
+const OPEN_MIN = 9 * 60 + 30;
+test("chart-1min-open-1215: 1-minute bars only for U.S. stocks and ETFs, 9:30–10:00 New York time of a regular session", () => {
+  for (const id of ["NVDA", "SPY", "IWM", "ANT"]) {
+    assert.equal(oneMinuteChart(id, c1mAt("14:30:00")), true, `${id} at 9:30`);
+    assert.equal(oneMinuteChart(id, c1mAt("14:35:00")), true, `${id} at 9:35`);
+    assert.equal(oneMinuteChart(id, c1mAt("14:59:59")), true, `${id} at 9:59:59`);
+    assert.equal(oneMinuteChart(id, c1mAt("14:29:59")), false, `${id} before the open`);
+    assert.equal(oneMinuteChart(id, c1mAt("15:00:00")), false, `${id} at 10:00: 5-minute bars again`);
+    assert.equal(oneMinuteChart(id, c1mAt("15:05:00")), false, `${id} at 10:05`);
+  }
+  for (const id of BOARD_SYMBOLS.filter(id => id.includes("/") || id === COPPER)) {
+    for (const hm of ["14:30:00", "14:35:00", "14:55:00", "15:05:00"]) assert.equal(oneMinuteChart(id, c1mAt(hm)), false, `${id}: 24-hour symbols keep 5-minute bars`);
+  }
+  assert.equal(BOARD_SYMBOLS.filter(id => !(id.includes("/") || id === COPPER)).filter(id => oneMinuteChart(id, c1mAt("14:35:00"))).length, 35, "the 35 stocks and ETFs");
+  assert.equal(oneMinuteChart("NVDA", Date.parse("2026-12-19T14:35:00Z")), false, "not on a Saturday");
+});
+test("chart-1min-open-1215: 9:35 (five 1-minute bars) draws a line from 9:30 to now", () => {
+  const bars = c1mBars(OPEN_MIN, 5), now = c1mAt("14:35:20");
+  const quote = { price: 101.23, percentChange: 1.2, previousClose: 100, asOf: `${C1M_DAY}T14:35:15.000Z` };
+  const tile = alignedTile("NVDA", quote, bars, now);
+  assert.deepEqual(tile.points, [...bars.map(bar => bar.close), 101.23], "every 1-minute close, then the price shown");
+  assert.equal(tile.xs[0], 0, "starts at 9:30");
+  assert.equal(tile.xs.at(-1), 1, "ends at now, the right edge");
+  const span = now - c1mAt("14:30:00");
+  bars.forEach((bar, i) => assert.ok(near(tile.xs[i], i * 60_000 / span), `bar ${bar.at} at its own minute`));
+  assert.equal(tile.high, Math.max(...bars.map(bar => bar.high), 101.23));
+  assert.equal(tile.low, Math.min(...bars.map(bar => bar.low), 101.23));
+});
+test("chart-1min-open-1215: 9:55 and 9:59 — every 1-minute bar from 9:30 to now (thirty by 9:59)", () => {
+  for (const [count, hm] of [[26, "14:55:30"], [30, "14:59:40"]]) {
+    const bars = c1mBars(OPEN_MIN, count), now = c1mAt(hm);
+    const quote = { price: 104.5, percentChange: 4.5, previousClose: 100, asOf: new Date(now - 5_000).toISOString() };
+    const tile = alignedTile("AMD", quote, bars, now);
+    assert.equal(tileBars("AMD", bars, now).length, count);
+    assert.equal(tile.points.length, count + 1, `${count} closes, then the price`);
+    assert.equal(tile.xs[0], 0); assert.equal(tile.xs.at(-1), 1);
+    assert.ok(tile.xs.every((x, i) => !i || x > tile.xs[i - 1]), "in time order, 9:30 to now");
+    assert.equal(tile.points.at(-1), 104.5);
+    assert.ok(tile.high >= Math.max(...tile.points) && tile.low <= Math.min(...tile.points));
+  }
+});
+test("chart-1min-open-1215: 10:05 draws the 5-minute line; the switch waits until the 5-minute copy has the bars from 9:30", () => {
+  const five = c1mBars(OPEN_MIN, 8, 5), one = c1mBars(OPEN_MIN, 30), now = c1mAt("15:05:30");
+  assert.equal(oneMinuteChart("NVDA", now), false);
+  const quote = { price: 101.9, percentChange: 1.9, previousClose: 100, asOf: `${C1M_DAY}T15:05:20.000Z` };
+  const tile = alignedTile("NVDA", quote, five, now);
+  assert.deepEqual(tile.points, [...five.map(bar => bar.close), 101.9], "every 5-minute close (9:30 … 10:05), then the price");
+  assert.equal(tile.xs[0], 0); assert.equal(tile.xs.at(-1), 1);
+  assert.equal(fiveMinuteCovers(five, one), true, "9:30 … 10:05 covers the 1-minute copy's 9:30 … 9:59");
+  assert.equal(fiveMinuteCovers(c1mBars(OPEN_MIN, 5, 5), one), false, "a 5-minute copy that stops at 9:50: the 1-minute copy stays");
+  assert.equal(fiveMinuteCovers(c1mBars(OPEN_MIN + 5, 7, 5), one), false, "one without its 9:30 bar: the 1-minute copy stays");
+  assert.equal(fiveMinuteCovers([], one), false, "no 5-minute bars: the 1-minute copy stays");
+  assert.equal(fiveMinuteCovers(five, []), true, "no 1-minute copy: the 5-minute copy as before");
+  assert.equal(fiveMinuteCovers(c1mBars(OPEN_MIN + 10, 5, 5), c1mBars(OPEN_MIN + 12, 18)), true, "a stock that opened at 9:42: from its first bar");
+  assert.equal(fiveMinuteCovers(five, c1mBars(OPEN_MIN, 30, 1, "2026-12-14")), false, "the 1-minute copy's own session counts");
+  assert.equal(fiveMinuteFromOpen(five, now), true);
+  assert.equal(fiveMinuteFromOpen(c1mBars(OPEN_MIN, 5, 5), now), false, "9:30 … 9:50 only");
+  assert.equal(fiveMinuteFromOpen(c1mBars(OPEN_MIN, 8, 5, "2026-12-14"), now), false, "yesterday's session");
+});
+test("chart-1min-open-1215: no line only without a 1-minute bar; one bar draws its open to the price", () => {
+  const quote = { price: 100.6, percentChange: 0.6, previousClose: 100, asOf: `${C1M_DAY}T14:30:40.000Z` };
+  const now = c1mAt("14:30:45");
+  assert.equal(alignedTile("NVDA", quote, [], now).points.length, 0, "no bar: チャート更新中");
+  const yesterday = c1mBars(15 * 60, 60, 1, "2026-12-14");
+  assert.equal(alignedTile("NVDA", quote, yesterday, now).points.length, 0, "a copy with yesterday's 1-minute bars only: no line");
+  assert.equal(tileBehind("NVDA", yesterday, now), true, "and it is read again after a minute (SHARE_RETRY_MS)");
+  const first = c1mBars(OPEN_MIN, 1);
+  const one = alignedTile("NVDA", quote, [...yesterday, ...first], now);
+  assert.deepEqual(one.points, [first[0].open, 100.6], "one bar: its open at 9:30, then the price");
+  assert.equal(one.xs[0], 0);
+  assert.ok(near(one.xs[1], 45_000 / (15 * 60_000)), "the price at now in the 9:30–9:45 window");
+  assert.equal(alignedTile("NVDA", quote, c1mBars(OPEN_MIN, 2), c1mAt("14:31:30")).points.length, 3, "two bars: both closes, then the price");
+});
+test("chart-1min-open-1215: the watchlist row draws the same 1-minute bars from 9:30 to now", () => {
+  const bars = c1mBars(OPEN_MIN, 5), now = c1mAt("14:35:20");
+  const q = { ticker: "NVDA", name: "NVIDIA", exchange: "NASDAQ", currency: "USD", price: 101.23, change: 1.23, percentChange: 1.23, previousClose: 100, open: 100, high: null, low: null, volume: null,
+    week52Low: null, week52High: null, asOf: `${C1M_DAY}T14:35:15.000Z`, marketOpen: true, extended: null };
+  const chart = watchlistSessionChart(toFavoriteQuote(q, bars, now), true);
+  assert.deepEqual(chart.values, [...bars.map(bar => bar.close), 101.23]);
+  assert.equal(chart.start, `${C1M_DAY}T14:30:00.000Z`);
+});
+test("chart-1min-open-1215: wiring — the 1-minute copy (1min, 60 bars, no prepost, its own key) for the board and the watchlist; stock pages unchanged", () => {
+  const data = read("lib/research/market-data.ts");
+  assert.match(data, /const ONE_MINUTE_SIZE = 60;/);
+  assert.match(data, /export function loadSnapshotIntraday1m\(ticker: string, spend: \(\) => void\): Promise<Result<Bar\[\]>> \{\n  return barsEntry\(ticker, "1min", ONE_MINUTE_SIZE, \{ fetch: \(\) => \{ spend\(\); return true; \}, tier: "warm" \}\);/);
+  assert.match(data, /return \(interval === "5min" \|\| interval === "15min" \|\| interval === "30min"\) && !symbol\.includes\("\/"\) && symbol !== "HG1" \? \{ prepost: "true" \} : \{\};/, "1min is asked without prepost");
+  assert.match(data, /`\$\{ticker\}\|\$\{interval\}\|\$\{size\}/, "the copy's key carries the interval and size: TICKER|1min|60, not TICKER|5min|474");
+  assert.match(data, /oneMinuteChart\(ticker, now\) \? barsEntry\(ticker, "1min", ONE_MINUTE_SIZE, \{ slotMs: 5 \* 60_000, fetch: \(\) => allowance-- > 0, settled: true \}\)/, "the watchlist: same slot and allowance");
+  assert.match(data, /\.then\(five => afterOneMinute\(ticker, five, now\)\)/);
+  assert.match(data, /const one = await bars\(ticker, "1min", ONE_MINUTE_SIZE, \{ slotMs: 5 \* 60_000, fetch: false \}\)/, "after 10:00 the 1-minute copy is read from the copies only");
+  assert.match(data, /export async function loadBarSet\(ticker: string, range: ChartRange\): Promise<\{ bars: Bar\[\]; before: Bar\[\] \}> \{ return splitBars\(await readAll\(ticker, range\), range\); \}/, "stock pages: 5-minute chart unchanged");
+  const server = read("lib/research/share-board-server.ts");
+  assert.match(server, /const oneMinute = oneMinuteChart\(job\.id, now\)/);
+  assert.match(server, /oneMinute \? loadSnapshotIntraday1m\(job\.id, /);
+  assert.match(server, /keepOneMinute = !oneMinute && stored\?\.interval === "1min" && !fiveMinuteCovers\(bars, stored\.bars\)/);
+  assert.equal(SHARE_PER_RUN, 16);
+  assert.equal(SHARE_CHART_AGE_MS, 5 * 60_000);
 });
