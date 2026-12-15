@@ -46,7 +46,8 @@ function Card({ company, lang, data, anchor = true }: { company: ChainCompany; l
   // A company without a U.S. ticker is named once, by its name, not by the map's own id (owner, Nov 29: 「ACTIII」).
   const name = (ja ? company.name : (company.name_en ?? company.name)).replace(/([A-Za-z0-9])\(/g, "$1 (");
   return <div className={styles.it} id={anchor ? CARD + company.id : undefined} data-tone={tags[0]}>
-    <div className={styles.itHead}>{company.listed === false ? <b data-name="">{name}</b> : <><b>{company.ticker}</b><span>{name}</span></>}
+    {/* A ticker that is the name itself (「Samsung」 in the PRO sample's data) is shown once (owner, Dec 15: 「Samsung Samsung」). */}
+    <div className={styles.itHead}>{company.listed === false || sameWords(company.ticker, name) ? <b data-name="">{name}</b> : <><b>{company.ticker}</b><span>{name}</span></>}
       {tags.map(tag => <span key={tag} className={styles.tg} data-tone={tag}>{chainText(tag, "tag", lang)}</span>)}</div>
     {line && <p className={styles.ln}>{cardLine(ja ? line.text : line.text_en, ja)}</p>}
   </div>;

@@ -47,3 +47,16 @@ test("SK hynix's box shows 「SKHY」 like the other boxes; its card keeps the n
     assert.match(html, /<b data-as-name="true">SSNLF<\/b><small[^>]*>(メモリ|Memory)<\/small>/, lang);
   }
 });
+
+test("a card never shows its name twice when the ticker is the name (owner, Dec 15: 「Samsung Samsung」 in the PRO sample)", () => {
+  const sourceList = compile("research/stocks/source-list", { "@/lib/research/map-access": { FREE_SAMPLE_TICKER: "NVDA" }, "@/lib/research/source-label": sourceLabel,
+    "../member-display-provider": { useMemberDisplay: () => "pro", useOwnerAccount: () => false, useResearchOwner: () => false } });
+  const { StockChainMap } = compile("research/stocks/stock-chain-map", { "@/lib/research/chain-map-core": chain, "@/lib/research/chain-box-names": chainBoxNamesModule, "./source-list": sourceList, "../../keep-tail": compile("keep-tail", {}) });
+  const { renderToStaticMarkup } = require("react-dom/server"), { createElement } = require("react");
+  const sample = JSON.parse(read("lib/research/pro-experience-samples/relation-map-nvda.json")).data;
+  for (const lang of ["ja", "en"]) {
+    const html = renderToStaticMarkup(createElement(StockChainMap, { data: chain.chainNonUsNames(sample), lang, sample: true }));
+    for (const name of ["Samsung", "OpenAI", "Anthropic"]) assert.doesNotMatch(html, new RegExp(`<b>${name}</b><span>${name}</span>`), `${lang} ${name}`);
+    assert.match(html, /<b data-name="">Samsung<\/b>/, lang);
+  }
+});
