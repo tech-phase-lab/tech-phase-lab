@@ -103,13 +103,14 @@ const barStart = (bar: Bar) => Date.parse(easternToIso(bar.at));
 /** The window a tile draws at `now`: a U.S. stock or ETF the regular session the price belongs to (today's while it trades, else the last one
  * that closed: before the open, the previous trading day's); a currency pair, crypto, a metal or copper the 24 hours to now (or to their
  * weekend close). `day`: the stock session's New York date. */
-/** `bars`: the regular-session bars the line has (owner, Dec 11: from two bars on, 9:30 to now; 9:30–9:45 only while there is one). */
+/** `bars`: the regular-session bars the line has (owner, Dec 11: from two bars on, 9:30 to now; 9:30–9:45 while there is one, when the line is
+ * that bar's open to the price shown, share-chart-open-1215). */
 export function tileWindow(id: string, now: number, bars = 0): { start: number; end: number; day: string | null } {
   if (aroundTheClock(id)) { const end = closedSince(id, now) ?? now; return { start: end - 86_400_000, end, day: null }; }
   const open = marketPhase(new Date(now)) === "regular", day = open ? nyDate(now) : nyDate(lastRegularClose(now));
   const start = at(day, 9 * 60 + 30), close = at(day, regularCloseMinutes(day));
   // Owner, Dec 11 (shareboard-chart-1211): while the session runs the chart spans 9:30 to now, the full width of the card, as soon as there
-  // are two bars (9:30–9:45 while there is one, so it is never a dot); after the close the whole session, 9:30 to the close.
+  // are two bars (9:30–9:45 while there is one: its open to the price shown, share-chart-open-1215); after the close the whole session.
   return { start, end: open ? Math.min(close, bars >= 2 ? Math.max(start + 1, now) : Math.max(start + TILE_FIRST_SPAN_MS, now)) : close, day };
 }
 /** The shortest stock window while the session runs (9:30–9:45). */
@@ -152,11 +153,17 @@ export function alignedTile(id: string, quote: TileQuote | null, bars: readonly 
   if (!quote || !(quote.price > 0) || !Number.isFinite(quote.price)) return none;
   const drawn = clampWicks(tileBars(id, bars, now, quote));
   // Owner, Dec 11 (shareboard-chart-1211 訂正版): the line is the watchlist row's (lib/research/watchlist-chart.ts watchlistSessionChart):
-  // every 5-minute close of the window (the same shared copy), none dropped or averaged, then the price shown. At least two bars, so the
-  // first minutes never draw a 2-point straight line.
-  if (drawn.length < 2) return none;
+  // every 5-minute close of the window (the same shared copy), none dropped or averaged, then the price shown. Owner, Dec 15
+  // (share-chart-open-1215): a line from the first 5-minute bar on; no bar yet, no line.
+  if (drawn.length < 1) return none;
   const window = tileWindow(id, now, drawn.length), span = window.end - window.start;
   const x = (t: number) => Math.max(0, Math.min(1, (t - window.start) / span));
+  // One bar (the session's first minutes): two points only, that bar's open at the window's start and the price shown at now (9:30–9:45 window).
+  if (drawn.length === 1) {
+    const first = drawn[0];
+    return { ...base, points: [first.open, quote.price], xs: [0, x(Math.min(now, window.end))],
+      high: Math.max(first.high, first.open, quote.price), low: Math.min(first.low, first.open, quote.price) };
+  }
   const kept = drawn.length > TILE_POINTS ? drawn.slice(-TILE_POINTS) : drawn;
   const xs = kept.map(bar => x(barStart(bar))), points = kept.map(bar => bar.close);
   // The line ends at the displayed price, at now while the window runs and at its end once it has closed (the card's right edge).

@@ -6,7 +6,7 @@ import {
   SHARE_CHART_AGE_MS, SHARE_PER_RUN, SHARE_QR_URL, SHARE_TABS, SHARE_TAB_KEY, SHARE_TAB_LABEL, closedSince, extraQuoteSymbols, frameHeights, heatChangeText,
   heatColor, heatGroupsOf, heatLayout, heatLogo, heatSummary, isShareTab, lastRegularClose, placeHeat, readRememberedTab, rememberTab, shareBoardCreditsPerMinute,
   SHARE_SHAPES, SHARE_SHAPE_KEY, SHARE_SHAPE_LABEL, SHARE_BADGE_KEY, SQUARE_CARD, SQUARE_IMAGE, IMAGE_WIDTH, readRememberedShape, rememberShape, shareImageSize, shareBadgeAllowed,
-  readBadgeOn, rememberBadge, squareHeatFrames,
+  readBadgeOn, rememberBadge, squareHeatFrames, alignedTile,
   shareBoardDue, sharePercent, BOARD_SET_LABEL, BOARD_COMPANY_NAMES_JA, COPPER, MEGA_AVERAGE, megaAverage, tileLabel, tileName, sharePrice, shareScale, squarify, stampLine, tileBars, tileSeries,
 } from "../lib/research/share-board.ts";
 import { THEMES } from "../lib/research/theme-definitions.ts";
@@ -520,4 +520,24 @@ test("6-1202 §3: PRO's sheet has 「［PRO］を付ける」, on at first, reme
   assert.match(screen, /<ProBadge \/>\{ja \? "を付ける" : "Add to the image"\}/);
   assert.match(screen, /const toggleBadge = \(on: boolean\) => \{ setBadgePick\(on\); rememberBadge\(storage\(\), on\); \};/);
   assert.match(css, /\.badgeSwitch\[aria-checked=true\] \.toggle \{ background:#c9a55a; \}/);
+});
+
+// Owner, Dec 15 (share-chart-open-1215): right after the open every card has a line once the first 5-minute bar exists.
+test("the session's first bar draws its open (at 9:30) to the price shown (at now); no bar, no line; two bars, as before", () => {
+  const day = "2026-12-15", bar = (hm, open, high, low, close) => ({ at: `${day} ${hm}:00`, open, high, low, close, volume: 1 });
+  const quote = { price: 101.5, percentChange: 1.5, previousClose: 100, asOf: `${day}T14:36:00.000Z` };
+  const now = Date.parse(`${day}T14:36:39Z`); // 9:36:39 New York
+  const one = alignedTile("NVDA", quote, [bar("09:30", 100.2, 101.8, 99.9, 101.1)], now);
+  assert.deepEqual(one.points, [100.2, 101.5], "two points only: the bar's open and the price");
+  assert.equal(one.xs[0], 0, "the open at the window's start (9:30)");
+  assert.ok(Math.abs(one.xs[1] - (6 * 60 + 39) / (15 * 60)) < 1e-9, "the price at now in the 9:30–9:45 window");
+  assert.equal(one.high, 101.8);
+  assert.equal(one.low, 99.9);
+  const above = alignedTile("NVDA", { ...quote, price: 102.4 }, [bar("09:30", 100.2, 101.8, 99.9, 101.1)], now);
+  assert.equal(above.high, 102.4, "the high includes the price shown");
+  assert.equal(alignedTile("NVDA", quote, [], now).points.length, 0, "no bar: no line (チャート更新中)");
+  const two = alignedTile("NVDA", quote, [bar("09:30", 100.2, 101.8, 99.9, 101.1), bar("09:35", 101.1, 101.6, 100.8, 101.3)], Date.parse(`${day}T14:41:00Z`));
+  assert.deepEqual(two.points, [101.1, 101.3, 101.5], "two bars: every close, then the price, as before");
+  const tiles = Object.fromEntries(BOARD_TICKERS.mega.map(t => [t, alignedTile(t, quote, [bar("09:30", 100.2, 101.8, 99.9, 101.1)], now)]));
+  assert.ok(megaAverage(tiles).points.length >= 2, "メガテック平均 has a line too");
 });
