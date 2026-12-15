@@ -37,8 +37,8 @@ test("§C1 the places in the pack use it", () => {
   assert.ok(notes.includes('tp("通知の配信は準備中です。",'), "the preparing line keeps its phrase breaks");
   assert.ok(read("app/resolute/news/screen.tsx").includes("<Phrases text='気になるニュースを、事実とあなたのルールで整理します。'/>"));
   const shock = read("app/resolute/home/shock-section.tsx");
-  // Owner, Dec 15: Shock Gauge titles wrap to the full width (keepTitle), no phrase-only breaks (tests/shock-title-breaks-1215).
-  assert.match(shock, /<h3 className=\{s\.cardHead\}>\{keepTitle\(headline\(a,locale,sample\)\)\}<\/h3>/);
+  // Owner, Dec 15: Shock Gauge titles are the plain string with the browser's own wrapping (tests/shock-title-breaks-1215).
+  assert.match(shock, /<h3 className=\{s\.cardHead\}>\{headline\(a,locale,sample\)\}<\/h3>/);
   assert.match(read("app/resolute/tonight/reference.module.css"), /^\.pc \.tiles \{ grid-template-columns:minmax\(0,\.8fr\) minmax\(0,\.8fr\) minmax\(max-content,1\.4fr\); \}$/m);
 });
 

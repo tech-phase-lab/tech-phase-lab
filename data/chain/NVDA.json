@@ -105,10 +105,10 @@
       "id": "SAMSUNG",
       "ticker": "Samsung",
       "name": "Samsung",
-      "sub": "サムスン電子",
-      "sub_en": "Samsung Electronics",
-      "sub_short": "サムスン",
-      "sub_short_en": "Samsung",
+      "sub": "メモリ",
+      "sub_en": "Memory",
+      "sub_short": "メモリ",
+      "sub_short_en": "Memory",
       "row": 0,
       "relations": [
         {
