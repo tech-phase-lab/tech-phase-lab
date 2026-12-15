@@ -49,7 +49,7 @@ test("the news monitor keeps its one-line newest headline with 「…」 and its
   // Owner, Dec 15: the closed monitor's newest headline (リアルタイム監視 / サンプルニュース) stays one line with 「…」, as before #1445.
   assert.match(css, /\.peek span\{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0\}/);
   // Owner, Dec 15: the head stays one grid row (the state never drops to a new line).
-  assert.match(css, /\.head\{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;/);
+  assert.match(css, /\.head\{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax\(0,1fr\) auto;/);
   // Owner, Dec 15: headlines simply flow (no phrase-only breaks, no balance/pretty).
   for (const file of ["app/research/news/general-news.module.css", "app/research/companies/company-activity.module.css"])
     assert.doesNotMatch(read(file), /auto-phrase|text-wrap:\s*(balance|pretty)/, file);
