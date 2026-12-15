@@ -2,8 +2,9 @@ import type { ResearchEvent } from './data';
 import providers from './providers.json' with { type: 'json' };
 import { deduplicateResearchEvents } from './deduplicate-events.ts';
 
-/** Facts per result (scripts/research/release_extras.py MAX_FACTS): Dec 2, the full card (GAAP and adjusted, segments, the outlook) of MRVL is 17. */
-const MAX_FACTS = 24;
+/** Facts per result (scripts/research/release_extras.py MAX_FACTS): Dec 2, the full card (GAAP and adjusted, segments, the outlook) of MRVL is 17;
+ * Dec 15 (owner: 「取得の段階で全部とれるようにしなさい」), every figure the release states: up to 40. */
+const MAX_FACTS = 40;
 const SCALE_OF: Record<string, number> = { T: 1e12, B: 1e9, M: 1e6, K: 1e3, '': 1 };
 const amountOf = (v: string) => { const m = /^(?:\$|€|NT\$|₩)?([-+]?\d+(?:\.\d+)?)([BMKT]?)$/i.exec(v); return m ? Number(m[1]) * SCALE_OF[m[2].toUpperCase()] : null; };
 function plausibleYearAgo(value: string, year: string): boolean {
@@ -56,14 +57,16 @@ export function parseResultBriefs(value: unknown, max = 20): ResultBrief[] {
       ||url.search||url.hash||url.username||url.password) throw Error('Invalid result source');
     const date=(name:string)=>{const v=field(name,50);if(!/T.*(Z|[+-]\d\d:\d\d)$/.test(v)||!Number.isFinite(Date.parse(v)))throw Error('Invalid result date');return v;};
     if(!Array.isArray(r.facts)||r.facts.length>MAX_FACTS||(!r.facts.length&&!announced))throw Error('Invalid result facts');
-    const facts=r.facts.map(f=>{
+    const checkedFact = (f: unknown): ResultFact => {
       if(!f||typeof f!=='object')throw Error('Invalid fact');
       const o=f as Record<string,unknown>;
       for(const k of ['key','ja','en','value'])if(typeof o[k]!=='string'||!(o[k] as string).trim()||(o[k] as string).length>80)throw Error('Invalid fact');
       // Oct 11: U.S. inflation keeps its index, core and basis; ASML (€),
       // TSMC (NT$) and SK hynix (₩) keep the currency they reported in.
-      if(!/^(?:guidance-(?:fy-)?)?(?:revenue|eps|gross-margin|adjusted-gross-margin|operating-cash-flow|free-cash-flow|arr|revenue-mom|revenue-ytd|revenue-growth|data-center-revenue|communications-revenue|segment-[a-z]{2,20}-revenue|net-income|operating-income|adjusted-operating-income|operating-margin|adjusted-ebitda|adjusted-net-income|adjusted-eps|adr-eps|capex|share-repurchases|dividends|cash|cash-and-investments|operating-expenses|adjusted-operating-expenses|actual|nonfarm-payrolls|unemployment-rate|hourly-earnings-mom|hourly-earnings-yoy)$|^(?:core-)?(?:cpi|ppi|pce)-(?:mom|yoy)$/.test(o.key as string)
-        ||!/^(?:\$|€|NT\$|₩)?[-+]?\d+(?:\.\d+)?[BMKT%]?(?: ± (?:\$|€|NT\$|₩)?\d+(?:\.\d+)?[BMKT%]?|-(?:\$|€|NT\$|₩)?\d+(?:\.\d+)?[BMKT%]?)?$/i.test(o.value as string))throw Error('Invalid fact value');
+      if(!/^(?:guidance-(?:fy-)?)?(?:revenue|eps|gross-margin|adjusted-gross-margin|operating-cash-flow|free-cash-flow|arr|revenue-mom|revenue-ytd|revenue-growth|data-center-revenue|communications-revenue|segment-[a-z]{2,20}-revenue|net-income|operating-income|adjusted-operating-income|operating-margin|adjusted-operating-margin|adjusted-ebitda|adjusted-net-income|adjusted-eps|adr-eps|capex|share-repurchases|dividends|cash|cash-and-investments|operating-expenses|adjusted-operating-expenses|actual|nonfarm-payrolls|unemployment-rate|hourly-earnings-mom|hourly-earnings-yoy)$|^(?:core-)?(?:cpi|ppi|pce)-(?:mom|yoy)$/.test(o.key as string)
+        ||!/^(?:\$|€|NT\$|₩)?[-+]?\d+(?:\.\d+)?[BMKT%]?(?: ± (?:\$|€|NT\$|₩)?\d+(?:\.\d+)?[BMKT%]?|-(?:\$|€|NT\$|₩)?\d+(?:\.\d+)?[BMKT%]?)?$/i.test(o.value as string)
+          // an outlook stated as a floor (Oracle, Dec 14: "total revenue above $90 billion" -> ">$90B"; "at least" -> ">=")
+          && !((o.key as string).startsWith('guidance-') && /^>=?(?:\$|€|NT\$|₩)\d+(?:\.\d+)?[BMKT]?$/.test(o.value as string)))throw Error('Invalid fact value');
       const comparisons: ResultComparisons = {};
       // Optional detail is isolated from the already validated actual. It is
       // never allowed to turn an earnings estimate into an economic result.
@@ -100,7 +103,10 @@ export function parseResultBriefs(value: unknown, max = 20): ResultBrief[] {
       }
       return {key:o.key as string,ja:o.ja as string,en:o.en as string,value:o.value as string,
         ...(Object.keys(comparisons).length ? {comparisons} : {})};
-    });
+    };
+    // Dec 15: one figure this page does not know (a newer monitor's key or wording) is left out on its own; it never hides the result.
+    const facts=r.facts.flatMap(f=>{ try { return [checkedFact(f)]; } catch { return []; } });
+    if(!facts.length&&!announced)throw Error('Invalid result facts');
     const duration=(name:string,nullable=false)=>{const v=r[name];if(nullable&&v===null)return null;if(typeof v!=='number'||!Number.isInteger(v)||v<0||v>7*86400000)throw Error('Invalid duration');return v;};
     const points:ReleasePoint[]=researchId.startsWith('ir-flash-')&&Array.isArray(r.points)?(r.points as unknown[]).slice(0,3).flatMap(raw=>{
       const p=raw as Record<string,unknown>;
