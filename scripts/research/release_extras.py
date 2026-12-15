@@ -758,7 +758,9 @@ def reconciled_non_gaap(flat, facts):
         if key in known or not gaap or len(gaap) < 3 or not gaap[2]:
             continue
         found = set()
-        for m in re.finditer(r'(?<![A-Za-z-])' + gaap_label + r' ' + CELL_NUM + r' ' + CELL_NUM + r'(?= )', flat):
+        # footnote marks after a label ("Non-GAAP net income (3) $ 1,039", ServiceNow) are skipped, never read as a figure
+        note = r'(?: ?\(\d\))*'
+        for m in re.finditer(r'(?<![A-Za-z-])' + gaap_label + note + r' ' + CELL_NUM + r' ' + CELL_NUM + r'(?= )', flat):
             for scale in (Decimal(1), Decimal('0.001')):
                 fmt = (lambda v: flash.per_share(v)) if key == 'adjusted-eps' else (lambda v: flash.money_millions(v))
                 if key == 'adjusted-eps' and scale != 1:
@@ -769,7 +771,7 @@ def reconciled_non_gaap(flat, facts):
                     continue
                 if (fmt(now), fmt(ago)) != (gaap[1], gaap[2]):
                     continue
-                r = re.compile(r'(?<![A-Za-z-])' + non_label + r' ' + CELL_NUM + r' ' + CELL_NUM + r'(?= )').search(flat, m.end(), m.end() + 2500)
+                r = re.compile(r'(?<![A-Za-z-])' + non_label + note + r' ' + CELL_NUM + r' ' + CELL_NUM + r'(?= )').search(flat, m.end(), m.end() + 2500)
                 if r:
                     a, b = _cell(r[1], scale), _cell(r[2], scale)
                     if key != 'adjusted-eps' or (a > 0 and b > 0):

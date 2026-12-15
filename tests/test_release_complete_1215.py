@@ -108,6 +108,11 @@ class CompleteRelease(unittest.TestCase):
         self.assertEqual(facts['guidance-adjusted-operating-margin'][1], '15.5%')
         self.assertEqual(facts['guidance-fy-adjusted-operating-margin'][1], '15.0%')
 
+    def test_a_footnote_mark_is_never_read_as_a_figure(self):
+        # ServiceNow: "Non-GAAP net income (3) $ 1,039 $ 992": the (3) is a footnote, not a $3M loss
+        _, facts, _ = read('NOW', 'now-results-q326.txt')
+        self.assertEqual(facts['adjusted-net-income'][1:3], ('$1.039B', '$992M'))
+
     def test_a_full_card_fits(self):
         self.assertGreaterEqual(release_extras.MAX_FACTS, 40)
 
