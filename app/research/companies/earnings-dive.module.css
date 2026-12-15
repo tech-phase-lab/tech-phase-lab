@@ -32,7 +32,9 @@
 .tiles small{font-size:11px;color:#6b7589}
 /* The unit on the figure's line, at its usual size and weight (owner, Dec 15). */
 .tiles strong small{font-weight:400;margin-left:1px}
-.tiles em{font-style:normal;font-size:12.5px;color:#8c98ab}
+.tiles em{font-style:normal;font-size:12.5px;color:#8c98ab;margin-right:-10px}
+/* Prod check, Dec 15 (監視22 sample, 390px): 「予想比 +5.7%」 needed 79px of a 78px column and fell onto two lines. The note may use its tile's
+   right padding (the tile, its border and the type stay as they are), so a short note stays on one line. */
 .t_up{color:#4fe0a8!important}.t_down{color:#f0a98a!important}
 .barRow{margin:0 0 12px}
 .barHead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;color:#8c98ab}
@@ -81,4 +83,4 @@
 .checking{margin:0 0 14px;padding:16px;border:1px solid #2a3652;border-radius:16px;background:#101a2b;font-size:14px;line-height:1.8;color:#aab6d3}
 @keyframes pulse{50%{opacity:.35}}
 @media(prefers-reduced-motion:reduce){.wait i{animation:none}}
-@media(max-width:380px){.tiles>div{padding:0 6px}.card{padding:16px 13px}}
+@media(max-width:380px){.tiles>div{padding:0 6px}.tiles em{margin-right:-6px}.card{padding:16px 13px}}

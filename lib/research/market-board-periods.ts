@@ -194,6 +194,18 @@ export function liveBand(bars: Bar[], phase: string, ja: boolean): { from: numbe
   return { from, label: phase === "pre" ? (ja ? "プレ" : "Pre") : (ja ? "アフター" : "After") };
 }
 
+/** Today's pre-market bars once the session has opened (prod check, Dec 15, owner: 「プレの範囲おかしくない？」): during the session and
+ * after-hours the pre-market part of the latest day gets the same faint band and one word as the part under way, from its first bar to the
+ * session's first bar. `to` is the index after the last pre-market bar. null outside the session / after-hours (pre-market itself is the live
+ * band) or when the latest day has no pre-market bar. */
+export function preBand(bars: Bar[], phase: string, ja: boolean): { from: number; to: number; label: string } | null {
+  if (phase !== "regular" && phase !== "post") return null;
+  const lastDay = bars.length ? bars[bars.length - 1].at.slice(0, 10) : "";
+  let from = -1, to = -1;
+  bars.forEach((bar, k) => { if (bar.at.length >= 16 && bar.at.slice(0, 10) === lastDay && segmentOf(bar.at) === "pre") { if (from < 0) from = k; to = k + 1; } });
+  return from < 0 ? null : { from, to, label: ja ? "プレ" : "Pre" };
+}
+
 /** The bar length (minutes) of the stock pages' intraday periods whose live band is drawn to the clock (bandSlots); null for the others. */
 export const bandBarMinutes = (period: string): number | null => period === "5m" ? 5 : period === "15m" ? 15 : period === "1h" ? 60 : null;
 const newYorkClock = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });

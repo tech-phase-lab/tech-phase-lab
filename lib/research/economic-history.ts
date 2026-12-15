@@ -32,6 +32,20 @@ export function readFredCsv(text: string): { date: string; value: number }[] {
     .sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** FRED's table page (fred.stlouisfed.org/data/<id>, the series' 「View All」 table) -> [{ date, value }] oldest first, the same rows as
+ * readFredCsv. Dec 15: fredgraph.csv took 8–11 s a series from anywhere and over 15 s from Vercel, so every series timed out and the calendar's
+ * bars were empty on production; this page answers in well under a second. Only the observations table is read; "." (no value) is skipped. */
+export function readFredTable(html: string): { date: string; value: number }[] {
+  const start = html.indexOf('id="data-table-observations"');
+  if (start < 0) return [];
+  // The first 1,000 rows are table rows; a longer series (weekly claims) keeps the rest as "#YYYY-MM-DD| value" lines in #extra-rows.
+  const page = html.slice(start), rows = new Map<string, number>();
+  const take = (date: string, raw: string) => { const value = raw.trim().replace(/,/g, ""); if (value && Number.isFinite(Number(value))) rows.set(date, Number(value)); };
+  for (const m of page.matchAll(/<th[^>]*>\s*(\d{4}-\d{2}-\d{2})\s*<\/th>\s*<td[^>]*>([^<]*)<\/td>/g)) take(m[1], m[2]);
+  for (const m of page.matchAll(/#(\d{4}-\d{2}-\d{2})\|([^#<\n]*)/g)) take(m[1], m[2]);
+  return [...rows].map(([date, value]) => ({ date, value })).sort((a, b) => a.date.localeCompare(b.date));
+}
+
 // A quarter from its month: Jan–Mar Q1 … Oct–Dec Q4 (FRED dates a quarter by its first month, but any month of it reads the same).
 const periodOf = (date: string, frequency: "week" | "month" | "quarter") => frequency === "week" ? date
   : frequency === "month" ? date.slice(0, 7) : `${date.slice(0, 4)}-Q${Math.floor((Number(date.slice(5, 7)) - 1) / 3) + 1}`;

@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { movingAverages, plain, compact, easternToIso, type Bar } from "@/lib/research/market-quote";
-import { MIN_BODY, axisFormatter, bandSlots, initialWindow, liveBand, sessionTicks, spacedTicks, volumeBars } from "@/lib/research/market-board-periods";
+import { MIN_BODY, axisFormatter, bandSlots, initialWindow, liveBand, preBand, sessionTicks, spacedTicks, volumeBars } from "@/lib/research/market-board-periods";
 import { displayParts } from "@/lib/research/display-time";
 import styles from "./chart.module.css";
 
@@ -48,7 +48,10 @@ export default function PriceChart(props: ChartProps) {
     const last = place.length ? place[place.length - 1] : -1, toNow = start + len === total ? view.from + timed.now - shift : -1;
     clock = { place, slots: Math.max(last, toNow) + 1 };
   }
-  return <ChartBody {...props} band={view} clock={clock} bars={bars.slice(start, start + len)} before={[...before, ...bars.slice(0, start)]} zoomed={zoomed} onZoom={zoom} onReset={() => setWin({ start: 0, len: total })} />;
+  // Today's pre-market once the session has opened: its own band and word, like the after-hours band (prod check, Dec 15), on the part in view.
+  const pre = props.live ? preBand(bars, props.live.phase, props.ja) : null;
+  const preView = pre && pre.to > start && pre.from < start + len ? { from: Math.max(0, pre.from - start), to: Math.min(len, pre.to - start), label: pre.label } : null;
+  return <ChartBody {...props} band={view} preBand={preView} clock={clock} bars={bars.slice(start, start + len)} before={[...before, ...bars.slice(0, start)]} zoomed={zoomed} onZoom={zoom} onReset={() => setWin({ start: 0, len: total })} />;
 }
 type ChartProps = {
   bars: Bar[]; before?: Bar[]; mode: "candles" | "line"; interval: "intraday" | "daily" | "weekly"; variant?: "detail" | "market" | "board"; ja: boolean;
@@ -60,7 +63,8 @@ type ChartProps = {
    * Axis numbers it would cover are hidden. */
   tag?: { price: number; text?: string; tone: "up" | "down" | "flat" };
   /** The current market phase (market board and stock pages, intraday charts). Only while it is "pre" or "post" the extended-hours part on the right gets a
-   * mint band and one word; there is no band per pre-market / after-hours run and no dotted line at their edges (owner, Nov 14 / Nov 15). */
+   * mint band and one word; there is no band per pre-market / after-hours run and no dotted line at their edges (owner, Nov 14 / Nov 15). Since Dec 15
+   * (「プレの範囲おかしくない？」) today's pre-market also keeps its band and 「プレ」 during the session and after-hours (preBand). */
   live?: { phase: string; at?: number; barMinutes?: number | null };
   /** Axis times only where pre-market, the session and after-hours begin (the board's 15-minute chart). */
   sessionTicks?: boolean;
@@ -71,7 +75,7 @@ type ChartProps = {
   /** Shown at the right end of the moving-average row (the stock pages' ローソク足 / ライン switch on a phone, owner Dec 14); the row stays in line mode. */
   legendEnd?: React.ReactNode;
   /** Called with the bar under the crosshair (or null), so a header can show its open / high / low / close / volume. */ onActive?: (bar: Bar | null) => void };
-function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, maPeriods, accent = GOLD, lineColor, jst, tag, band, sessionTicks: bySession, legendEnd, busy, defaultVolume, onActive, clock, zoomed, onZoom, onReset }: ChartProps & { band: { from: number; label: string; reserve: boolean } | null; clock?: { place: number[]; slots: number } | null; zoomed: boolean; onZoom: (ratio: number, center: number, shift?: number) => void; onReset: () => void }) {
+function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, maPeriods, accent = GOLD, lineColor, jst, tag, band, sessionTicks: bySession, legendEnd, busy, preBand: pre = null, defaultVolume, onActive, clock, zoomed, onZoom, onReset }: ChartProps & { band: { from: number; label: string; reserve: boolean } | null; preBand?: { from: number; to: number; label: string } | null; clock?: { place: number[]; slots: number } | null; zoomed: boolean; onZoom: (ratio: number, center: number, shift?: number) => void; onReset: () => void }) {
   const box = useRef<HTMLDivElement>(null);
   const touches = useRef(new Map<number, number>()), pinch = useRef<{ gap: number; mid: number } | null>(null);
   const board = variant === "board";
@@ -145,11 +149,18 @@ function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, 
   const volumeValue = active ? active.volume : defaultVolume !== undefined ? defaultVolume : bars[n - 1].volume;
   const tagColor = !tag || tag.tone === "flat" ? "#8c98ab" : tag.tone === "up" ? UP : DOWN;
   const bandX = band ? step * band.from : 0;
+  // The pre-market band: from its first bar's slot to the session's first bar (or the after-hours band / the right edge when nothing follows in view).
+  const preX = pre ? step * slot(pre.from) : 0, preEnd = pre ? (pre.to < n ? step * slot(pre.to) : band ? bandX : pw) : 0;
   const maAt = (i: number) => (board && cross !== null ? ma[i]?.[cross] : lastMa[i]) ?? null;
   const boardVolume = board && mode === "candles" && withVolume;
   return <div>
-    {(mode === "candles" || legendEnd) && <div className={styles.legend} data-end-only={mode === "candles" ? undefined : ""}>{mode === "candles" && <>{boardVolume && <span style={{ color: "#c4ccd9" }}><span className={styles.legendName}>{ja ? "出来高" : "Vol"}</span> {volumeValue ? compact(volumeValue) : "—"}</span>}
-      {styleOf.map((m, i) => <span key={m.period} style={{ color: board ? (m.period === 25 ? "#8fb0ff" : "#c3a6ff") : m.color }}><span className={styles.legendName}>{board ? `MA ${m.period}` : ja ? m.ja : m.en}</span> {maAt(i) === null ? "—" : plain(maAt(i)!)}</span>)}</>}
+    {(mode === "candles" || legendEnd) && <div className={styles.legend} data-end-only={mode === "candles" ? undefined : ""}>{mode === "candles" && (() => {
+      const items = <>{boardVolume && <span style={{ color: "#c4ccd9" }}><span className={styles.legendName}>{ja ? "出来高" : "Vol"}</span> {volumeValue ? compact(volumeValue) : "—"}</span>}
+        {styleOf.map((m, i) => <span key={m.period} style={{ color: board ? (m.period === 25 ? "#8fb0ff" : "#c3a6ff") : m.color }}><span className={styles.legendName}>{board ? `MA ${m.period}` : ja ? m.ja : m.en}</span> {maAt(i) === null ? "—" : plain(maAt(i)!)}</span>)}</>;
+      // Prod check, Dec 15 (CRDO, JA at 390px): with ローソク足 / ライン at the row's end, the 短期 / 中期 / 長期 figures take the width that is left
+      // (a little closer together), so the switch stays on their row; they wrap among themselves only when they cannot fit.
+      return legendEnd ? <span className={styles.legendItems}>{items}</span> : items;
+    })()}
       {legendEnd && <span className={styles.legendEnd}>{legendEnd}</span>}</div>}
     <div ref={box} className={`${styles.frame} ${variant === "detail" ? styles.detail : board ? styles.board : styles.market}`} onPointerMove={move} onPointerDown={down} onPointerUp={up} onPointerCancel={up} onPointerLeave={event => { if (event.pointerType === "mouse") setCross(null); }} style={{ touchAction: "pan-y" }}>
       <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
@@ -160,6 +171,7 @@ function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, 
           {/* One row under the whole chart (owner, Nov 15): a faint baseline across the full width, pre-market / after-hours volume muted. */}
           <line x1="0" y1={VB - 0.5} x2={pw} y2={VB - 0.5} stroke="#8c98ab" strokeOpacity=".5" strokeWidth="1" data-testid="volume-baseline" />
           {bars.map((b, k) => { const { height: h, extended } = volumes[k], up = b.close >= b.open; return h > 0 && <rect key={b.at} x={X(k) - bw / 2} y={VB - h} width={bw} height={h} fill={extended ? MUTED : up ? UP : DOWN} fillOpacity={extended ? ".6" : ".55"} data-extended={extended ? "" : undefined} />; })}</>}
+        {pre && preEnd > preX && <rect x={preX} y="0" width={preEnd - preX} height={withVolume ? VB : priceBottom} fill="#8fe3c0" fillOpacity="0.06" data-testid="pre-band" />}
         {band && <rect x={bandX} y="0" width={Math.max(0, pw - bandX)} height={withVolume ? VB : priceBottom} fill="#8fe3c0" fillOpacity="0.06" data-testid="live-band" />}
         {tag && <line x1={X(n - 1)} y1={Y(tag.price)} x2={pw} y2={Y(tag.price)} stroke={tagColor} strokeWidth="1" strokeDasharray="2 3" strokeOpacity=".8" />}
         {mode === "candles" ? <>
@@ -172,6 +184,7 @@ function ChartBody({ bars, before = [], mode, interval, variant = "detail", ja, 
       {grid.filter(g => !tag || Math.abs(g.y - Y(tag.price)) >= 13).map(g => <span key={g.y} className={styles.axisLabel} style={{ top: `${g.y / H * 100}%` }}>{g.label}</span>)}
       {busy && <span className={styles.busy} role="status" aria-label={ja ? "チャートを読み込み中" : "Loading the chart"} data-testid="chart-busy" />}
       {zoomed && <button type="button" className={styles.reset} onPointerDown={event => event.stopPropagation()} onClick={onReset}>{ja ? "全体" : "Reset"}</button>}
+      {pre && preEnd > preX && <span className={styles.liveLabel} data-testid="pre-label" style={{ left: `${(preX + 4) / W * 100}%`, top: `${14 / H * 100}%` }}>{pre.label}</span>}
       {band && <span className={styles.liveLabel} data-testid="live-label" style={{ left: `${(bandX + 4) / W * 100}%`, top: `${14 / H * 100}%` }}>{band.label}</span>}
       {tag && <span className={styles.priceTag} style={{ top: `${Y(tag.price) / H * 100}%`, background: tagColor }} data-testid="ext-tag">{tag.text ?? plain(tag.price)}</span>}
       {withVolume && !boardVolume && <span className={styles.volume} style={{ top: `${(VB - VH) / H * 100 - 1}%` }}><span className={styles.jp}>{ja ? "出来高" : "Vol"}</span> {volumeValue ? compact(volumeValue) : "—"}</span>}

@@ -19,7 +19,9 @@
 .hitokoto p{margin:0;line-height:1.9;color:#cfd3d9;overflow-wrap:anywhere;white-space:pre-line}
 .part{padding:20px 18px;border:1px solid #4a3d20;border-radius:22px;background:#0b0e14;min-width:0}
 .part h3{display:flex;align-items:baseline;gap:12px;margin:0 0 14px;font-size:19px;line-height:1.5;color:#eef2f6}
-.part h3 span{flex:none;font:600 15px ui-monospace,monospace;color:#d8b36a}
+.part h3>span:first-child{flex:none;font:600 15px ui-monospace,monospace;color:#d8b36a}
+/* The title beside the number: one flex item, so its kept last characters stay inside its lines (prod check, Dec 15). */
+.part h3 .partTitle{min-width:0}
 .part h3::after{content:"";flex:1;align-self:center;height:1px;margin-left:6px;background:linear-gradient(90deg,#6e5a2a,#6e5a2a00)}
 .text{margin:0;line-height:1.95;white-space:pre-wrap;overflow-wrap:anywhere;color:#d3d8de}
 .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:12px}
