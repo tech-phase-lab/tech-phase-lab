@@ -146,6 +146,32 @@ export function storedTileBars(id: string, bars: readonly Bar[]): Bar[] {
 }
 /** Whether a stored copy lacks the tile's current window (the minute job then reads it again after a minute, not after five). */
 export const tileBehind = (id: string, bars: readonly Bar[], now: number) => closedSince(id, now) === null && tileBars(id, bars, now).length === 0;
+/** Owner, Dec 15 (chart-1min-open-1215): ten minutes after the open a tile had two or three 5-minute bars, a nearly straight line. A U.S. stock's
+ * or ETF's line (株価ボード and the watchlist's rows) is built from 1-minute bars from 9:30 to 10:00 New York time of a regular session, then
+ * from 5-minute bars as before. Symbols that trade around the clock keep their 5-minute bars. */
+export function oneMinuteChart(id: string, now: number): boolean {
+  if (aroundTheClock(id) || marketPhase(new Date(now)) !== "regular") return false;
+  const p = nyParts(now), minutes = Number(p.hour) * 60 + Number(p.minute);
+  return minutes >= 9 * 60 + 30 && minutes < 10 * 60;
+}
+/** After 10:00: the 5-minute copy has today's regular-session bars from 9:30 (its 9:30 bar to the 9:55 one). */
+export function fiveMinuteFromOpen(five: readonly Bar[], now: number): boolean {
+  const day = nyDate(now), session = five.filter(bar => bar.at.length >= 16 && bar.at.slice(0, 10) === day && !isExtendedBar(bar));
+  return session.some(bar => bar.at.slice(11, 16) === "09:30") && session.some(bar => bar.at.slice(11, 16) >= "09:55");
+}
+/** After 10:00 the 5-minute copy takes the 1-minute copy's place only once it has the bars the 1-minute copy has (its latest session, from its
+ * first bar to the 5-minute bar holding its last), so the line never goes away or turns into 「チャート更新中」 at the switch. True when the
+ * 1-minute copy has no regular-session bar. */
+export function fiveMinuteCovers(five: readonly Bar[], one: readonly Bar[]): boolean {
+  const regular = (bars: readonly Bar[]) => bars.filter(bar => bar.at.length >= 16 && !isExtendedBar(bar) && Number.isFinite(barStart(bar)));
+  const ones = regular(one);
+  if (!ones.length) return true;
+  const day = ones[ones.length - 1].at.slice(0, 10), session = ones.filter(bar => bar.at.slice(0, 10) === day);
+  const fives = regular(five).filter(bar => bar.at.slice(0, 10) === day);
+  if (!fives.length) return false;
+  const last = barStart(session[session.length - 1]);
+  return barStart(fives[0]) <= barStart(session[0]) && barStart(fives[fives.length - 1]) >= last - last % BAR_MS;
+}
 /** A tile as drawn: the price, its change, and a line and high / low built from the same window's bars ending at that price. */
 export function alignedTile(id: string, quote: TileQuote | null, bars: readonly Bar[], now = Date.now()): BoardTile {
   const base = { price: quote?.price ?? null, percentChange: quote?.percentChange ?? null, previousClose: quote?.previousClose ?? null };

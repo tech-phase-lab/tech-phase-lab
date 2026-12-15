@@ -1,12 +1,12 @@
 import "server-only";
-import { loadBoardWithState, loadSnapshotIntraday, loadSnapshotQuotes, marketDataConfigured, peekBoardSnapshot, peekLeveragedSnapshot, storedMarketCap, type BoardQuote } from "./market-data";
+import { loadBoardWithState, loadSnapshotIntraday, loadSnapshotIntraday1m, loadSnapshotQuotes, marketDataConfigured, peekBoardSnapshot, peekLeveragedSnapshot, storedMarketCap, type BoardQuote } from "./market-data";
 import { peekThemeGroup } from "./theme-prices";
 import { isBudgetError, sharedReader } from "./twelve-gateway";
 import { STALE_LIMIT_MS, type ReadSpec } from "./twelve-budget.ts";
 import { BOARD_SNAPSHOT_QUOTES } from "./market-snapshot.ts";
 import { leveragedRows, type LeveragedRow } from "./leveraged-etfs.ts";
 import { toFavoriteQuote, type Bar, type MarketQuote } from "./market-quote.ts";
-import { BOARD_SYMBOLS, COPPER, HEAT_TICKERS, SHARE_PER_RUN, alignedTile, aroundTheClock, extraQuoteSymbols, shareBoardDue, storedTileBars, tileBehind, type BoardTile, type HeatCell, type TileQuote } from "./share-board.ts";
+import { BOARD_SYMBOLS, COPPER, HEAT_TICKERS, SHARE_PER_RUN, alignedTile, aroundTheClock, extraQuoteSymbols, fiveMinuteCovers, oneMinuteChart, shareBoardDue, storedTileBars, tileBehind, type BoardTile, type HeatCell, type TileQuote } from "./share-board.ts";
 
 /** シェアボード's data (owner pack share-board-1201). Twelve Data's plan is shared by the whole site (610 credits a minute, no upgrade), so a
  * visitor never asks the provider: everything comes from shared copies the site's minute job keeps (app/api/research/compare/warm).
@@ -17,7 +17,8 @@ import { BOARD_SYMBOLS, COPPER, HEAT_TICKERS, SHARE_PER_RUN, alignedTile, around
  * - レバETF: the マーケット「レバETF」 snapshot's rows, built exactly as its list's answer is. No credit.
  * While a market is closed nothing is read again (lib/research/share-board.ts shareBoardDue). */
 const SPEC: ReadSpec = { name: "md-share-board-v1", slotMs: 60_000, staleMs: STALE_LIMIT_MS * 5 };
-type Snapshot = { at: number; charts: Record<string, { at: number; bars: Bar[] }>; quotes: Record<string, { at: number; value: MarketQuote }>;
+/** `interval` "1min": a stock's or ETF's 1-minute copy taken 9:30–10:00 New York time (chart-1min-open-1215); absent: the 5-minute copy. */
+type Snapshot = { at: number; charts: Record<string, { at: number; bars: Bar[]; interval?: "1min" }>; quotes: Record<string, { at: number; value: MarketQuote }>;
   /** Quotes read the マーケット board's way (one symbol on its own exchange): COMEX copper. */
   boardQuotes?: Record<string, { at: number; value: BoardQuote }>; caps?: { at: number; values: Record<string, number> } };
 /** Quotes the マーケット board reader serves (asked on their own exchange; share-board-5-1201's copper). */
@@ -49,13 +50,19 @@ export function refreshShareBoardSnapshot(now = Date.now()): Promise<{ spent: nu
     await Promise.all([
       ...chartJobs.map(async job => {
         let asked = false;
+        // Owner, Dec 15 (chart-1min-open-1215): a U.S. stock or ETF is read in 1-minute bars from 9:30 to 10:00 New York time, then in
+        // 5-minute bars as before; the same cadence (SHARE_CHART_AGE_MS, SHARE_RETRY_MS). Symbols that trade around the clock: 5-minute bars.
+        const oneMinute = oneMinuteChart(job.id, now), interval = oneMinute ? { interval: "1min" as const } : {};
         try {
-          const got = await loadSnapshotIntraday(job.id, () => { asked = true; spent++; });
+          const got = await (oneMinute ? loadSnapshotIntraday1m(job.id, () => { asked = true; spent++; }) : loadSnapshotIntraday(job.id, () => { asked = true; spent++; }));
           // The last two sessions are kept: the view picks the window the price belongs to (lib/research/share-board.ts alignedTile).
           const bars = storedTileBars(job.id, got.value);
-          if (got.fresh && bars.length) { charts[job.id] = { at: now, bars }; read++; return; }
+          // After 10:00 the stored 1-minute copy stays until the 5-minute copy has its bars from 9:30 (no gap, no 「チャート更新中」 at the switch).
+          // It keeps its own time, so the 5-minute copy is read again after a minute.
+          const stored = charts[job.id], keepOneMinute = !oneMinute && stored?.interval === "1min" && !fiveMinuteCovers(bars, stored.bars);
+          if (got.fresh && bars.length && !keepOneMinute) { charts[job.id] = { at: now, bars, ...interval }; read++; return; }
           // A refused minute keeps the last copy; with none yet, the last good shared copy stands in with its own time.
-          if (!charts[job.id] && bars.length) charts[job.id] = { at: got.at, bars };
+          if (!charts[job.id] && bars.length) charts[job.id] = { at: got.at, bars, ...interval };
           failed++;
         } catch (error) { if (asked && isBudgetError(error)) spent--; failed++; }
       }),
