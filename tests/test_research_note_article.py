@@ -235,7 +235,7 @@ class LaneVisibilityTests(GenerationTests):
 
     def test_drafts_rejected_under_checks_3_are_written_again_once_within_the_cap(self):
         # Dec 15: CHECKS 4. The drafts rejected since #1443 (checks 3) get one more attempt; the daily cap is unchanged.
-        self.assertEqual((article.CHECKS, article.DAILY_CAP), (4, 60))
+        self.assertEqual(article.CHECKS, 4)
         with research.connect(self.path) as db:
             article.schema(db)
             db.execute("INSERT INTO research_note_articles(note_id,source_sha,state,article,reason,checked_at,model,checks) VALUES(?,?,?,?,?,?,?,?)",
@@ -245,6 +245,12 @@ class LaneVisibilityTests(GenerationTests):
             self.assertEqual(article.run_once(self.path, self.transport(REPLY), ENV, NOW.timestamp()), 'ok')
             self.assertEqual(article.run_once(self.path, self.transport(REPLY), ENV, NOW.timestamp() + 1), 'idle')
         self.assertEqual(len(self.calls), 1)
+
+    def test_the_daily_cap_is_200_and_never_more_than_half_the_shared_limit(self):
+        # Dec 15 (launch): 45 announcements waited behind a cap of 60 while the shared limit (600) had 496 calls left.
+        self.assertEqual(article.daily_cap(600), 200)
+        self.assertEqual(article.daily_cap(300), 150)
+        self.assertEqual(article.daily_cap(2), 2)
 
 class SourceTests(unittest.TestCase):
     def test_body_is_the_monitors_current_revision_of_the_url(self):

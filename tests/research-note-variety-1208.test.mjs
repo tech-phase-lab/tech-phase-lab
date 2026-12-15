@@ -61,3 +61,13 @@ test("the monitor serves the articles on their own address, and the /news copy i
   assert.match(service, /research_note_article\.fitted\(payload, research_note_article\.public_view\(db\)\)/);
   assert.match(read("../lib/research/monitor-read.ts"), /"research-notes"/);
 });
+
+test("Dec 15: a text at its limit is counted as the monitor counts it (code points), so a passed article is not dropped", () => {
+  const label = "𠮷".repeat(24); // 24 characters for the monitor (Python len), 48 UTF-16 units
+  const atLimit = { ...written, numbers: [{ label: { ja: label, en: "Label" }, value: written.numbers[0].value }] };
+  assert.ok(parseResearchNotes([{ id: "ir-result-9001", article: atLimit }])["ir-result-9001"]);
+  assert.equal(researchNoteEvents([{ id: "ir-result-9001", article: atLimit, event: details() }]).length, 1);
+  // Over the limit is still dropped.
+  const over = { ...written, numbers: [{ label: { ja: label + "𠮷", en: "Label" }, value: written.numbers[0].value }] };
+  assert.deepEqual(parseResearchNotes([{ id: "ir-result-9002", article: over }]), {});
+});
