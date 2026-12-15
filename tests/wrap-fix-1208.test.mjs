@@ -34,11 +34,9 @@ test("2: the relation map's 提携・出資 cards are one line at 1366px and kee
   assert.equal(tie("COHR"), "NVIDIAが20億ドル出資。光部品の購入契約も結ぶ");
   assert.equal(tie("INTC"), "NVIDIAが50億ドル出資。x86とRTXの一体チップ開発");
   const map = read("app/research/stocks/stock-chain-map.tsx");
-  // A narrow card moves the whole second sentence to the next line; other lines keep their end together.
-  assert.match(map, /const parts = ja \? \/\^\(\[\^。\]\{1,19\}。\)\(\[\^。\]\{1,18\}\)\$\/\.exec\(text\) : null;/);
-  assert.match(map, /<span className=\{styles\.lnRest\}>\{parts\[2\]\}<\/span><\/> : keepTail\(text, !ja\)/);
+  // Owner, Dec 15: a card's line is plain text that simply flows.
+  assert.match(map, /function cardLine\(text: string \| undefined, ja: boolean\) \{\n  void ja;\n  return text;\n\}/);
   assert.equal((map.match(/cardLine\(ja \? (line|link)\.text : \1\.text_en, ja\)/g) ?? []).length, 2);
-  assert.match(read("app/research/stocks/stock-chain-map.module.css"), /\.lnRest \{ display: inline-block; \}/);
 });
 
 test("3: the price alert sheet stays inside a 375px phone and uses the sheet's font", () => {
@@ -49,20 +47,11 @@ test("3: the price alert sheet stays inside a 375px phone and uses the sheet's f
 });
 
 test("5: the rulebook keeps the end of each paragraph, title and lead together", () => {
-  // 「…短くしな／い。」 → the last phrase stays whole: 「短くしない。」.
-  assert.equal(html(keepTail("大きく上がっても保有を続けると回答している。毎日の値動きだけで投資期間を短くしない。", false)),
-    '<p>大きく上がっても保有を続けると回答している。毎日の値動きだけで投資期間を<span style="white-space:nowrap">短くしない。</span></p>');
-  assert.equal(html(keepTail("生活のために残すお金を買い増しの理由で使い切らない。", false)),
-    '<p>生活のために残すお金を買い増しの理由で<span style="white-space:nowrap">使い切らない。</span></p>');
-  assert.equal(html(keepTail("Today’s anxiety alone does not change the purchase amounts or limits you saved.", true)),
-    '<p>Today’s anxiety alone does not change the purchase amounts or limits <span style="white-space:nowrap">you saved.</span></p>');
-  // Short text, and text that ends in a spaced word, stay as they are.
-  assert.equal(keepTail("損切りのルール", false), "損切りのルール");
-  assert.equal(keepTail("Done", true), "Done");
-  const marks = node => html(node).replace(/<span style="white-space:nowrap">([^<]*)<\/span>/g, "[$1]");
-  assert.equal(marks(phrases("暮らしを相場に預けない", false)), "<p>[暮らしを][相場に預けない]</p>");
-  assert.equal(marks(phrases("下落した日に開くページ", false)), "<p>[下落した][日に][開くページ]</p>");
-  assert.equal(marks(phrases("Keep your living costs covered", true)), "<p>Keep your living [costs covered]</p>");
+  // Owner, Dec 15: 「文章はただ繋げるだけ。途中で改行とかない」 — the helpers return the text as it is.
+  for (const [text, en] of [["大きく上がっても保有を続けると回答している。毎日の値動きだけで投資期間を短くしない。", false], ["Today’s anxiety alone does not change the purchase amounts or limits you saved.", true], ["暮らしを相場に預けない", false]]) {
+    assert.equal(html(keepTail(text, en)), `<p>${text}</p>`);
+    assert.equal(html(phrases(text, en)), `<p>${text}</p>`);
+  }
   for (const file of ["app/resolute/notebook/book.tsx", "app/resolute/notebook/spread.tsx"]) {
     const src = read(file);
     assert.match(src, /<h2>\{phrases\(chapter\.title, ?en\)\}<\/h2><p className=\{styles\.chapterLead\}>\{phrases\(chapter\.lead, ?en\)\}<\/p>/, file);

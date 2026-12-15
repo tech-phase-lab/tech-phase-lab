@@ -4,7 +4,7 @@
 .card{display:flex;flex-direction:column;align-items:stretch;padding:28px 18px 22px;border:1px solid #3c321c;border-radius:24px;background:radial-gradient(ellipse 70% 42% at 50% 0,#e6c47a33,#e6c47a00 70%),linear-gradient(170deg,#16120b,#0e0c08);box-shadow:0 18px 40px #0007}
 .word{display:flex;align-items:center;justify-content:center;gap:10px;margin:0;font:700 13px "JetBrains Mono",ui-monospace,monospace;letter-spacing:.3em;color:#e6c47a;white-space:nowrap}
 .title{margin:18px 0 10px;text-align:center;font-family:"Noto Serif JP","Hiragino Mincho ProN",serif;font-size:clamp(18px,5.4vw,22px);font-weight:500;line-height:1.5;color:#f3e2b8}
-.line{margin:0 0 14px;font-size:13px;line-height:1.85;color:#c8b68c;word-break:auto-phrase}
+.line{margin:0 0 14px;font-size:13px;line-height:1.85;color:#c8b68c}
 .alert{margin:0 0 14px;padding:10px 12px;border:1px solid #6b4a24;border-radius:12px;background:#1b130a;font-size:13px;line-height:1.8;color:#f0d29a}
 .intro{text-align:center}
 .address{margin:0 0 16px;padding:10px 14px;border:1px solid #4a3d22;border-radius:14px;background:#12100b;font-size:13px}

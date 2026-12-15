@@ -42,7 +42,7 @@ function componentHarness(path, timer) {
       jsx: ts.JsxEmit.ReactJSX, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022,
     } }).outputText;
     const loaded = { exports: {} };
-    new Function('require', 'module', 'exports', output)(name => { if (name === '../phrases') return { default: ({ text }) => text };
+    new Function('require', 'module', 'exports', output)(name => {
       if (name.endsWith('.module.css')) return { default: {} };
       if (name === 'react') return withHooks ? { ...React, ...hooks } : React;
       if (name === '../use-full-alerts') return { useFullReread: () => () => {} }; // the full-access re-read (PRO audit, Nov 29) is tested elsewhere

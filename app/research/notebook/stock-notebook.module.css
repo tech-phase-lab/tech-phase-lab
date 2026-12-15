@@ -20,7 +20,7 @@
 .entry[data-kind=earnings] .tag { border-color:rgba(181,156,240,.45); background:rgba(181,156,240,.09); color:#b59cf0; }
 .entry[data-kind=targets] .tag { border-color:rgba(120,170,230,.45); background:rgba(120,170,230,.09); color:#78aae6; }
 .entryTop time { margin-left:auto; font:10.5px var(--font-geist-mono),monospace; color:#6f8097; }
-.entry p { margin:6px 0 0; font-size:13.5px; line-height:1.65; color:#dfe6ee; overflow-wrap:anywhere; }
+.entry p { margin:6px 0 0; font-size:13.5px; line-height:1.65; color:#dfe6ee; overflow-wrap:break-word; }
 .facts { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
 .facts span { padding:3px 10px; border:1px solid #2a3b50; border-radius:8px; background:#0d151f; font:11.5px var(--font-geist-mono),monospace; color:#cfd8e2; }
 .facts .rise { color:#9fe3c4; border-color:rgba(159,227,196,.3); }

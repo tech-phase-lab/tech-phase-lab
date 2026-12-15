@@ -60,7 +60,7 @@
 .ask .example{display:block;width:100%;box-sizing:border-box;margin:9px 0 0;padding:9px 11px;border:1px solid #d9b56a;border-radius:12px;background:rgba(217,181,106,.08);color:#f1d898;font:inherit;font-size:12.5px;line-height:1.6;text-align:left;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 .ask .example small{display:block;margin:0 0 2px;font-size:10.5px;color:#a8975f}
 .ask .example:focus-visible,.send:focus-visible{outline:2px solid #d9b56a;outline-offset:2px}
-.ask .input{box-sizing:border-box;min-height:60px;margin:9px 0 0;padding:9px 11px;border:1px solid #3a4250;border-radius:12px;background:#0f131a;color:#ece8df;font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere}
+.ask .input{box-sizing:border-box;min-height:60px;margin:9px 0 0;padding:9px 11px;border:1px solid #3a4250;border-radius:12px;background:#0f131a;color:#ece8df;font-size:13px;line-height:1.7;white-space:pre-wrap;overflow-wrap:break-word}
 .sendRow{display:flex;justify-content:flex-end;margin-top:8px}
 .sendRow .send.send{min-height:0;padding:8px 18px;border-radius:12px;background:linear-gradient(90deg,#f0d48e,#b8913f);color:#2a1f05;font-size:13px;font-weight:700;line-height:1.5}
 .sendRow .send.send:disabled{background:#2c2718;color:#6e6244}
