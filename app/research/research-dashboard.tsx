@@ -321,6 +321,8 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
                   </button>
                 </article>;
               })}
+              {/* Owner, Dec 15 (「リサーチノート1件しかねーじゃん」「早く増やしてほしい」): the article picker was reachable only while nothing was saved. */}
+              {tab === "saved" && hasSavedArticles && <button type="button" className={styles.savedMore} onClick={() => { clearFilters(); openView("changes"); }}>{t("＋ 保存する記事を選ぶ", "+ Pick articles to save")}</button>}
               {tab === "saved" && filtered.length > 0 && !savedShown.length && <p className={styles.savedNone}>{t("この絞り込みに合う記事はありません。", "No saved articles match this filter.")}</p>}
               {!filtered.length && (tab === "saved" && !collection.ready ? <div className={styles.savedLoading} role="status" aria-label={t("読み込み中", "Loading saved research")}><span /><span /><span /></div> : tab === "saved" && !saved.some((id) => events.some((event) => event.id === id)) ? <SavedEmpty lang={lang} onFind={() => { clearFilters(); openView("changes"); }} />
                : <Empty lang={lang} onReset={clearFilters} pick={tab === "changes" ? (offered.length ? "filtered" : "none") : undefined} />)}

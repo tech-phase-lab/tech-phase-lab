@@ -44,3 +44,8 @@ test("the printed page leaves out source numbers and the comparison basis, and k
   assert.ok(walker.includes("(発表日|取得日|Announced|Detected)"));
   assert.doesNotMatch(walker, /比較の基準/);
 });
+
+test("the saved list keeps a way to the article picker once something is saved (owner, Dec 15)", () => {
+  assert.match(dashboard, /tab === "saved" && hasSavedArticles && <button type="button" className=\{styles\.savedMore\} onClick=\{\(\) => \{ clearFilters\(\); openView\("changes"\); \}\}>/);
+  assert.ok(dashboard.includes("＋ 保存する記事を選ぶ"));
+});

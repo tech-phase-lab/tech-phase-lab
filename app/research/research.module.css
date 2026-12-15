@@ -1947,6 +1947,8 @@ button.savedCount { font:inherit; background:none; cursor:pointer; }
 .savedFoot { display:flex; align-items:center; gap:12px; margin-top:10px; font:12px var(--font-geist-mono),"JetBrains Mono",monospace; color:#8697ab; }
 .savedStamps { display:inline-flex; gap:4px; margin-left:auto; font-size:16px; }
 .savedNone { margin:6px 0; font-size:13px; color:#8697ab; }
+.savedMore { display:block; width:100%; margin:4px 0 0; padding:14px 16px; border:1px dashed #2f6e5a; border-radius:16px; background:transparent; color:#8eeac6; font:inherit; font-size:14px; text-align:center; cursor:pointer; }
+.savedMore:focus-visible { outline:2px solid #5de0b0; outline-offset:3px; }
 .savedOpen:focus-visible { outline:2px solid #5de0b0; outline-offset:-3px; }
 .pickChips.savedFilters { gap:6px; }
 .pickChips.savedFilters button { padding:7px 12px; font-size:13px; }
