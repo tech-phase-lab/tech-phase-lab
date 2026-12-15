@@ -756,7 +756,8 @@
       "AMAT",
       "SIMO"
     ],
-    "query": "from:Trade_The_News (Q1 OR Q2 OR Q3 OR Q4) \"Reports\" -is:retweet -is:reply",
+    "query": "from:Trade_The_News (Q1 OR Q2 OR Q3 OR Q4) (Reports OR EPS OR Rev OR Sees) -is:retweet -is:reply",
+    "candidateRequires": "^\\s*\\$[A-Z]{1,5}(?:\\.[A-Z])?\\s+Reports\\b",
     "accounts": [
       "Trade_The_News"
     ],
