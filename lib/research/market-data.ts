@@ -10,7 +10,7 @@ import { cachedStatistics } from "./twelve-store";
 import { providerSymbol } from "./provider-symbol.ts";
 import { seriesTimezone, sessionBars, sessionWeeks, twoHourPages, weekendClosedNow, weekendQuote, weekendReopen, withoutWeekendBars } from "./market-weekend.ts";
 import { MONITORED_EARNINGS_PER_MINUTE, MONITORED_FACTS_TICKERS, MONITORED_STATS_PER_MINUTE, factsDue, isMonitoredFactsTicker, type CopyState } from "./monitored-facts.ts";
-import { easternToIso, chartSpec, nextEarningsFromSite, parseBars, parseNextEarnings, parseQuote, parseQuotes, parseStatistics, hasStatFacts, splitBars, type StatFacts, type Bar, type ChartRange, type MarketFacts, type MarketQuote } from "./market-quote";
+import { easternToIso, chartSpec, nextEarningsFromSite, parseBars, parseNextEarnings, parseQuote, parseQuotes, parseStatistics, hasStatFacts, openingQuote, splitBars, type StatFacts, type Bar, type ChartRange, type MarketFacts, type MarketQuote } from "./market-quote";
 
 /** Server-side Twelve Data reads for the price screens. The key (TWELVE_DATA_API_KEY) never leaves the server.
  * Owner, Nov 23: members opening 銘柄比較 and stock pages had used up the plan's minute before. Every read now goes through the shared reader
@@ -54,7 +54,7 @@ export async function loadMarketQuotesWithRefresh(tickers: string[], { fast = fa
   }
   const out: Record<string, MarketQuote> = {};
   let stale = 0;
-  for (const t of new Set(tickers)) { const hit = all[t]; if (hit?.value) { out[t] = hit.value; if (!hit.fresh) stale++; } }
+  for (const t of new Set(tickers)) { const hit = all[t]; if (hit?.value) { out[t] = openingQuote(hit.value); if (!hit.fresh) stale++; } }
   return { quotes: out, fast: granted, stale, pending };
 }
 
@@ -393,7 +393,7 @@ export function refreshMonitoredFacts(now = Date.now()): Promise<{ spent: number
  * panel reads the three ETFs that track them. The percentage is the ETF's and the column says so; never mix in an unchecked symbol. */
 /** The price board: one quote per requested symbol (those that cannot be read are simply absent, and logged). */
 export type BoardQuote = { id: string; price: number; change: number | null; percentChange: number | null; currency: string; asOf: string; marketOpen: boolean; extended: MarketQuote["extended"]; high: number | null; low: number | null; open: number | null; volume: number | null };
-const boardQuote = (id: string, quote: MarketQuote): BoardQuote => ({ id, price: quote.price, change: quote.change, percentChange: quote.percentChange, currency: quote.currency, asOf: quote.asOf, marketOpen: quote.marketOpen, extended: quote.extended, high: quote.high, low: quote.low, open: quote.open, volume: quote.volume });
+const boardQuote = (id: string, read: MarketQuote): BoardQuote => { const quote = openingQuote(read); return { id, price: quote.price, change: quote.change, percentChange: quote.percentChange, currency: quote.currency, asOf: quote.asOf, marketOpen: quote.marketOpen, extended: quote.extended, high: quote.high, low: quote.low, open: quote.open, volume: quote.volume }; };
 export async function loadBoard(ids: string[], fast = false): Promise<BoardQuote[]> { return (await loadBoardWithState(ids, fast)).items; }
 /** `stale`: how many answers are an earlier slot's copy (the route then keeps the answer out of the shared cache). */
 export async function loadBoardWithState(ids: string[], fast = false): Promise<{ items: BoardQuote[]; stale: number }> {
