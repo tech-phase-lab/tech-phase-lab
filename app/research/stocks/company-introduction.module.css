@@ -8,7 +8,7 @@
 .card[data-topic="risks"] { --accent: #e5a0ac; }
 .card dt, .mapCard h3 { display: flex; align-items: baseline; gap: 9px; margin: 0; font-size: 15px; font-weight: 700; line-height: 1.5; }
 .card dt > span, .mapCard h3 > span { color: var(--accent); font-size: 12px; font-variant-numeric: tabular-nums; }
-.card dd { margin: 9px 0 0; color: #c7d4dd; font-size: 14px; line-height: 1.8; overflow-wrap: anywhere; }
+.card dd { margin: 9px 0 0; color: #c7d4dd; font-size: 14px; line-height: 1.8; overflow-wrap:break-word; }
 .maps { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 14px; align-items: start; }
 .mapCard { --accent: #edc18a; padding: 18px 16px 12px; background: linear-gradient(135deg, #201f20, #101923 60%); }
 .mapCard[data-topic="relationships"] { --accent: #82ccda; background: linear-gradient(135deg, #122830, #101923 60%); }
