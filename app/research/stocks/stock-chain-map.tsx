@@ -84,10 +84,12 @@ const MIN_NAME_PX = 7;
 const BOX_SYMBOL: Record<string, string> = { SKHY: "SKHY", Anthropic: "ANT", Samsung: "SSNLF" };
 /** A symbol used only up to this many tone dots: more dots leave 「SSNLF」 too little room at the usual size, and the box keeps the name instead. */
 const BOX_SYMBOL_DOTS: Record<string, number> = { Samsung: 1 };
+// A symbol that replaces a box shown by name until Dec 15 (「SSNLF」 for Samsung) takes the name's line height, so the box keeps its size.
 const boxSymbol = (company: ChainCompany, dots: number) => dots <= (BOX_SYMBOL_DOTS[company.ticker] ?? Infinity) ? BOX_SYMBOL[company.ticker] : undefined;
 const sameWords = (a: string, b: string) => a.toLowerCase().replace(/[\s・.,()（）-]/g, "") === b.toLowerCase().replace(/[\s・.,()（）-]/g, "");
 /** A box's second line. When it says the same as the box's first line (「CRM」 under CRM, 「Samsung」 under Samsung), it is said once (owner, Dec 15:
- * 「2つ同じなら1つでよくね？」): the full label takes its place when that is short and says something else, otherwise the box has one line. */
+ * 「2つ同じなら1つでよくね？」): the full label takes its place when that is short and says something else, otherwise the second line is left
+ * empty and keeps its height, so the box keeps its size (owner: box sizes never change). */
 function boxSub(label: string, short: string | undefined, full: string | undefined) {
   if (!short || !sameWords(label, short)) return short;
   const room = /[\u3040-\u30ff\u3400-\u9fff]/.test(full ?? "") ? 5 : 9;
@@ -246,7 +248,8 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
     return <button type="button" key={company.id} ref={element => { chips.current[company.id] = element; }} className={`${styles.chip} ${related(company.id) ? styles.on : ""}`}
       data-tone={kinds[0]} onClick={() => select(company.id)} aria-pressed={sel === company.id}>
       <span className={styles.dots} aria-hidden="true">{kinds.map(kind => <i key={kind} data-tone={kind} />)}</span>
-      <b data-long={forms[0].length > 6 || undefined} data-name={(!boxSymbol(company, kinds.length) && company.listed === false) || undefined}>{label}</b>{sub && <small title={ja ? company.sub : company.sub_en}>{sub}</small>}
+      <b data-long={forms[0].length > 6 || undefined} data-name={(!boxSymbol(company, kinds.length) && company.listed === false) || undefined}
+        data-as-name={(BOX_SYMBOL_DOTS[company.ticker] !== undefined && !!boxSymbol(company, kinds.length) && company.listed === false) || undefined}>{label}</b>{sub ? <small title={ja ? company.sub : company.sub_en}>{sub}</small> : <small aria-hidden="true">{"\u00a0"}</small>}
     </button>;
   };
   // A crowded row shows its main companies and a "＋" chip for the rest, so the map stays readable (owner, Oct 19).

@@ -73,5 +73,5 @@ test("the tapped company's card uses its full width under the heading; only the 
 
 test("a box never says the same thing on both lines (owner, Dec 15: 「2つ同じなら1つでよくね？」)", () => {
   assert.match(tsx, /function boxSub\(label: string, short: string \| undefined, full: string \| undefined\)/);
-  assert.match(tsx, /\{sub && <small title=/);
+  assert.match(tsx, /\{sub \? <small title=\{ja \? company\.sub : company\.sub_en\}>\{sub\}<\/small> : <small aria-hidden="true">\{"\\u00a0"\}<\/small>\}/);
 });
