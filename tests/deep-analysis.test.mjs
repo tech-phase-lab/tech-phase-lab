@@ -60,3 +60,13 @@ test('audit Nov 30: the panel asks for its own analyses, the route lets owners i
   const monitor = readFileSync(new URL('../scripts/research/service.py', import.meta.url), 'utf8');
   assert.match(monitor, /if path not in \{[^}]*"\/deep-analyses"\}/, 'the monitor no longer answers 404 before the handler');
 });
+
+test('Dec 15: a stored long headline moved into the body (#1462) no longer drops the whole analysis', () => {
+  // short_headline() puts the old headline in front of the summary: 636 English characters in the reproduced NVDA case.
+  const summary = { ja: 'い'.repeat(395), en: 'b'.repeat(636) };
+  const section = { heading: { ja: '見出し', en: 'Heading' }, ja: 'あ'.repeat(780), en: 'a'.repeat(780) };
+  const [parsed] = parseDeepAnalyses({ items: [{ ...item, points: undefined, summary, sections: [section] }] });
+  assert.equal(parsed.summary.en.length, 636);
+  assert.equal(parsed.sections[0].ja.length, 780);
+  assert.equal(parseDeepAnalyses({ items: [{ ...item, points: undefined, summary: { ja: 'い', en: 'b'.repeat(1001) }, sections: [section] }] }).length, 0, 'still bounded');
+});
