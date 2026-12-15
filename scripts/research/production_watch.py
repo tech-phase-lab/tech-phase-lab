@@ -200,11 +200,24 @@ def check_compare_search(data, now):
     return {"valid": data.get("ok") is True and found, "results": len(results), "found": found}
 
 
+# Owner, Dec 16 (「そうしてください」): web-push-stale opens and resolves within a minute or two while the push worker waits its turn for the
+# monitor's lock (every notice still went out: 32 of 32 in 24 hours, within 43 s). The morning check counts it only once the worker's last
+# poll is this old, so a brief wait no longer sends 「重大な異常」.
+WEB_PUSH_STALE_SECONDS = 300
+
+
 def check_monitor_health(data, now):
     """The research monitor itself (the public /health of the production monitor)."""
     health = data.get("health") or {}
     age = newest_age_seconds([data.get("lastCycleAt")], now)
     issues = health.get("issues") if isinstance(health.get("issues"), list) else []
+    push = data.get("webPush") if isinstance(data.get("webPush"), dict) else {}
+    poll_age = push.get("lastPollAgeSeconds")
+    brief_push_wait = isinstance(poll_age, (int, float)) and poll_age < WEB_PUSH_STALE_SECONDS
+    if brief_push_wait and "web-push-stale" in issues:
+        issues = [issue for issue in issues if issue != "web-push-stale"]
+        if not issues and health.get("status") == "degraded":
+            health = {**health, "status": "ready"}
     return {"valid": data.get("ready") is True and health.get("status") == "ready" and not issues and fresh(age, 600),
             "ready": data.get("ready") is True, "statusReady": health.get("status") == "ready",
             "issues": len(issues), "cycleAgeSeconds": age}
