@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import Link from "next/link";
 import ResearchToolShell from "../research-tool-shell";
 import { useResearchLanguage } from "../use-research-language";
@@ -8,12 +8,14 @@ import MarketBoard from "../price/market-board";
 import styles from "./market.module.css";
 
 import type { MacroQuote } from "@/lib/research/macro";
+import { macroSources } from "@/lib/research/macro-sources";
 import { dayLabel } from "@/lib/research/display-time";
 import type { MarketSnapshotView } from "../price/market-board";
 import type { MarketChoice } from "@/lib/research/market-board-choice";
 import type { Bar } from "@/lib/research/market-quote";
 
 /** `initial`: the values the server drew into the page (page.tsx); then nothing is asked here. */
+const FRED_PAGE = "https://fred.stlouisfed.org/";
 const TREASURY_PAGE = "https://home.treasury.gov/resource-center/data-chart-center/interest-rates/TextView?type=daily_treasury_yield_curve";
 function MacroCards({ ja, initial }: { ja: boolean; initial: MacroQuote[] | null }) {
   const [quotes, setQuotes] = useState<MacroQuote[] | null>(initial);
@@ -47,8 +49,11 @@ function MacroCards({ ja, initial }: { ja: boolean; initial: MacroQuote[] | null
         {quote?.date && <time dateTime={quote.date}>{dayLabel(quote.date, ja ? "ja" : "en")}</time>}
       </article>;
     })}</div>
-    {/* Owner, Dec 14: one short source line; 米財務省 links to the Treasury's official yield data. */}
-    <p className={styles.note}>{ja ? "出典：" : "Source: "}<a href={TREASURY_PAGE} target="_blank" rel="noopener noreferrer">{ja ? "米財務省" : "U.S. Treasury"}</a>{ja ? "・" : " · "}Twelve Data</p>
+    {/* Owner, Dec 14: one short source line; 米財務省 links to the Treasury's official yield data. It names the sources of the values shown,
+        so a FRED fallback reads 「出典：米財務省・FRED」 (lib/research/macro-sources.ts). */}
+    <p className={styles.note}>{ja ? "出典：" : "Source: "}{macroSources(quotes).map((source, i) => <Fragment key={source}>{i > 0 && (ja ? "・" : " · ")}{source === "treasury"
+      ? <a href={TREASURY_PAGE} target="_blank" rel="noopener noreferrer">{ja ? "米財務省" : "U.S. Treasury"}</a>
+      : source === "fred" ? <a href={FRED_PAGE} target="_blank" rel="noopener noreferrer">FRED</a> : "Twelve Data"}</Fragment>)}</p>
   </section>;
 }
 

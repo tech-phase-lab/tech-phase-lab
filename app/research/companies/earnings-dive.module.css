@@ -30,13 +30,15 @@
 @media(min-width:521px){.tiles strong wbr{display:none}}
 @media(max-width:520px){.tiles>div{container-type:inline-size}.tiles strong{white-space:normal;overflow-wrap:normal;font-size:max(14px,min(clamp(15px,4.6vw,23px),calc(100cqi / var(--fit-chars,1) / .62)))}}
 .tiles small{font-size:11px;color:#6b7589}
+/* The unit on the figure's line, at its usual size and weight (owner, Dec 15). */
+.tiles strong small{font-weight:400;margin-left:1px}
 .tiles em{font-style:normal;font-size:12.5px;color:#8c98ab;margin-right:-10px}
 /* Prod check, Dec 15 (監視22 sample, 390px): 「予想比 +5.7%」 needed 79px of a 78px column and fell onto two lines. The note may use its tile's
    right padding (the tile, its border and the type stay as they are), so a short note stays on one line. */
 .t_up{color:#4fe0a8!important}.t_down{color:#f0a98a!important}
 .barRow{margin:0 0 12px}
 .barHead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;color:#8c98ab}
-.barHead b{font:700 15px var(--font-geist-sans),Arial,sans-serif;font-variant-numeric:tabular-nums;color:#c3cbe0;white-space:nowrap}
+.barHead b{font:700 15px var(--font-geist-mono),ui-monospace,monospace;color:#c3cbe0;white-space:nowrap}
 .barHead b.redText{color:#f0a98a}
 .track{height:24px;margin-top:6px;border-radius:8px;background:#0a101b;overflow:hidden}
 .track i{display:block;height:100%;border-radius:8px}
@@ -61,8 +63,8 @@
 .rangeTrack::before{content:"";position:absolute;left:0;right:0;top:46px;height:20px;border-radius:10px;background:#0a101b}
 .now{position:absolute;top:36px;width:3px;height:40px;margin-left:-1px;border-radius:2px;background:#e8ecf5}
 .span{position:absolute;top:46px;height:20px;border-radius:10px;background:linear-gradient(90deg,#c79f4c,#e3c47e)}
-.nowLabel{position:absolute;top:8px;transform:translateX(-30%);font:13px var(--font-geist-sans),Arial,sans-serif;font-variant-numeric:tabular-nums;color:#d6dbea;white-space:nowrap}
-.edge{position:absolute;top:72px;transform:translateX(-50%);font:12px var(--font-geist-sans),Arial,sans-serif;font-variant-numeric:tabular-nums;color:#8c98ab}
+.nowLabel{position:absolute;top:8px;transform:translateX(-30%);font:13px var(--font-geist-mono),ui-monospace,monospace;color:#d6dbea;white-space:nowrap}
+.edge{position:absolute;top:72px;transform:translateX(-50%);font:12px var(--font-geist-mono),ui-monospace,monospace;color:#8c98ab}
 .more{margin-top:14px;border-top:1px solid #243049}
 .more>summary{display:flex;align-items:center;gap:8px;min-height:48px;cursor:pointer;list-style:none;font-size:15px;color:#aab6d3}
 .more>summary::-webkit-details-marker{display:none}

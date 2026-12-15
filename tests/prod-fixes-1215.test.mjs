@@ -47,14 +47,15 @@ test("today's pre-market keeps its band and 「プレ」 during the session and 
 });
 
 test("no 1–3 character last line: weekly titles, the company introduction's cards, the deep dive's tile notes", () => {
-  const { keepTail } = load("app/keep-tail.tsx");
+  const { prose } = load("app/keep-tail.tsx");
   const marks = node => renderToStaticMarkup(createElement("p", null, node)).replace(/<span style="white-space:nowrap">([^<]*)<\/span>/g, "[$1]");
-  assert.match(marks(keepTail("大量のデータを低い消費電力で安定して送る技術。機器間の接続不良を減らす仕組みも提供する。", false)), /\[(仕組みも)?提供する。\]<\/p>$/);
+  assert.equal(marks(prose("大量のデータを低い消費電力で安定して送る技術。機器間の接続不良を減らす仕組みも提供する。")), "<p>大量のデータを低い消費電力で安定して送る技術。機器間の接続不良を減らす仕組みも[提供する。]</p>");
+  assert.equal(marks(prose("NVDAは売上で過去最高、ただし利益率は少し下がりました")), "<p>NVDAは売上で過去最高、ただし利益率は少し下が[りました]</p>");
   const issues = read("app/research/weekly/issues.tsx");
-  assert.match(issues, /<h2>\{flowing\(issue\.headline\)\}<\/h2>/);
-  assert.match(issues, /<h3><span>\{label\}<\/span><span className=\{styles\.partTitle\}>\{flowing\(part\.heading\)\}<\/span><\/h3>/);
+  assert.match(issues, /<h2>\{prose\(issue\.headline\)\}<\/h2>/);
+  assert.match(issues, /<h3><span>\{label\}<\/span><span className=\{styles\.partTitle\}>\{prose\(part\.heading\)\}<\/span><\/h3>/);
   assert.match(read("app/research/weekly/issues.module.css"), /\.part h3>span:first-child\{flex:none;font:600 15px ui-monospace,monospace;color:#d8b36a\}/);
-  assert.match(read("app/research/stocks/company-introduction.tsx"), /<dd>\{keepTail\(introduction\[lang\]\[field\], lang === "en"\)\}<\/dd>/);
+  assert.match(read("app/research/stocks/company-introduction.tsx"), /<dd>\{keepProse\(introduction\[lang\]\[field\], lang === "en"\)\}<\/dd>/);
   const dive = read("app/research/companies/earnings-dive.module.css");
   assert.match(dive, /\.tiles em\{font-style:normal;font-size:12\.5px;color:#8c98ab;margin-right:-10px\}/);
   assert.match(dive, /@media\(max-width:380px\)\{\.tiles>div\{padding:0 6px\}\.tiles em\{margin-right:-6px\}/);

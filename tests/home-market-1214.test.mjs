@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { themeMarketStatus } from "../lib/research/theme-basis.ts";
+import { macroSources } from "../lib/research/macro-sources.ts";
 
 const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 const at = iso => Date.parse(iso);
@@ -29,10 +30,24 @@ test("Theme Ranking footer: the update line and 提供：Twelve Data only; no �
   assert.match(screen, /<UpdateLine data=\{shown\} ja=\{ja\} \/>\}\s*<p className=\{styles\.provider\}>\{t\("提供：Twelve Data", "Data: Twelve Data"\)\}<\/p>/);
 });
 
-test("Market 原油・米国債: one source line, 米財務省 linking to the Treasury's data", () => {
+test("Market 原油・米国債: one source line naming the sources of the values shown; 米財務省 and FRED link to their data", () => {
   const market = read("../app/research/market/screen.tsx");
-  assert.match(market, /\{ja \? "出典：" : "Source: "\}<a href=\{TREASURY_PAGE\}[^>]*>\{ja \? "米財務省" : "U\.S\. Treasury"\}<\/a>\{ja \? "・" : " · "\}Twelve Data/);
+  assert.match(market, /\{ja \? "出典：" : "Source: "\}\{macroSources\(quotes\)\.map\(/);
+  assert.match(market, /<a href=\{TREASURY_PAGE\}[^>]*>\{ja \? "米財務省" : "U\.S\. Treasury"\}<\/a>/);
+  assert.match(market, /<a href=\{FRED_PAGE\}[^>]*>FRED<\/a>/);
   assert.doesNotMatch(market, /掲載日付時点の値です|米財務省の公式データ|Values as of the dates shown/);
+});
+
+test("Market 原油・米国債 sources: FRED is named whenever a FRED value is shown (follow-up to #1444)", () => {
+  const q = (id, source, value = 1) => ({ id, value, source });
+  assert.deepEqual(macroSources(null), ["treasury", "board"]);
+  assert.deepEqual(macroSources([]), ["treasury", "board"]);
+  assert.deepEqual(macroSources([q("DCOILWTICO", "board"), q("DGS10", "treasury"), q("DGS30", "treasury")]), ["treasury", "board"]);
+  // Yields from the Treasury, WTI from the FRED fallback: 「出典：米財務省・FRED」.
+  assert.deepEqual(macroSources([q("DCOILWTICO", "fred"), q("DGS10", "treasury"), q("DGS30", "treasury")]), ["treasury", "fred"]);
+  assert.deepEqual(macroSources([q("DCOILWTICO", "board"), q("DGS10", "fred"), q("DGS30", "fred")]), ["board", "fred"]);
+  // A quote with no source is a FRED value (the older shape); a card with no value names no source.
+  assert.deepEqual(macroSources([{ id: "DGS10", value: 4.1 }, { id: "DCOILWTICO", source: "board" }]), ["fred"]);
 });
 
 test("Capital map 前期からの変化: 「変化のみ表示」 on the dates line", () => {

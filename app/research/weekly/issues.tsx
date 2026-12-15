@@ -8,7 +8,7 @@ import { useIdentityRefresh } from "../identity-provider";
 import WeeklyDraftWriter, { WeeklyDraftWriterSlot } from "./draft-writer";
 import { arrangeDrafts, barHeights, cardBadge, fiscalLabel, formatNumber, groupNotes, moveWidths, scheduleDate, scheduleDay, shortDate, signedPercent, type WeeklyCard } from "@/lib/research/weekly-format";
 import { companyPhotos } from "@/lib/research/company-photos";
-import { keepTail } from "../../keep-tail";
+import { keepTail, prose } from "../../keep-tail";
 import styles from "./issues.module.css";
 import { ownerState, type OwnerState } from "./owner-state";
 
@@ -49,8 +49,7 @@ export function readerIssue(issue: Issue, lang: "ja" | "en"): { issue: Issue; ja
 /** Body text flows and wraps where the line is full (owner, Dec 14: lines broke at phrase ends, 「…18銘柄が」⏎「下げました。」, because the
  * text was kept in phrases with keep-all). Only its last four characters and the punctuation after them stay together, so a line never
  * ends with one to three characters alone and no earlier line is cut short. English keeps its last two words together (decided by the
- * text itself: an English reader may be shown the Japanese original). The issue's title and the parts' titles too (prod check, Dec 15:
- * 「…でし／た」「…下がりまし／た」 at 390px); four characters, not a longer phrase, so a title without a short last line keeps its lines. */
+ * text itself: an English reader may be shown the Japanese original). */
 function flowing(text: string): ReactNode {
   if (!/[\u3040-\u30ff\u4e00-\u9fff]/.test(text)) return keepTail(text, true);
   const chars = Array.from(text);
@@ -228,7 +227,8 @@ export function IssueView({ issue: original, lang = "ja", format = plain }: { is
     {japaneseShown && <p className={styles.langNote} role="note">The English edition of this issue isn&apos;t ready yet, so it&apos;s shown in the original Japanese.</p>}
     <section className={styles.hitokoto}>
       <small>{ja ? "今週のひとこと" : "This week's note"} · {shortDate(issue.date)}</small>
-      <h2>{flowing(issue.headline)}</h2>
+      {/* Prod check, Dec 15 (「…でし／た」「…下がりまし／た」 at 390px): the title and the parts' titles keep their last characters together (prose). */}
+      <h2>{prose(issue.headline)}</h2>
       <p>{format === plain ? flowing(issue.lead) : format(issue.lead)}</p>
     </section>
     {numbered.map(({ part, label }, index) => {
@@ -237,7 +237,7 @@ export function IssueView({ issue: original, lang = "ja", format = plain }: { is
       return <div key={index} className={styles.slot}>{group}{part.type === "highlight"
         // A "\n" in the big line is an explicit break (owner, Nov 23: 「数字が良くても、株価は」⏎「次の見通しで動きます。」).
         ? <blockquote className={styles.highlight}>{part.text.split("\n").map((line, at) => <Fragment key={at}>{at > 0 && <br />}{format(line)}</Fragment>)}</blockquote>
-        : <section className={styles.part}><h3><span>{label}</span><span className={styles.partTitle}>{flowing(part.heading)}</span></h3><Body part={part} ja={ja} format={format} /></section>}</div>;
+        : <section className={styles.part}><h3><span>{label}</span><span className={styles.partTitle}>{prose(part.heading)}</span></h3><Body part={part} ja={ja} format={format} /></section>}</div>;
     })}
   </article>;
 }

@@ -22,10 +22,11 @@ test("Financial Radar: beside 体力ランキング only 「決算ごとに自�
 test("earnings tiles: a number breaks only between its pieces, and never shrinks below 14px", () => {
   const dive = read("app/research/companies/earnings-dive.tsx"), css = read("app/research/companies/earnings-dive.module.css");
   assert.match(dive, /const RANGE = \/\^\(\.\*\?\[\\d\.,\]\)\(\[〜–\]\)\(\.\+\)\$\/;/);
-  assert.match(dive, /\{index > 0 && <wbr \/>\}<b>\{piece\}<\/b>/);
+  // Owner, Dec 15: the unit rides on the last piece, and a range's second half takes its own line.
+  assert.match(dive, /\{index > 0 && \(range && index === pieces\.length - 1 \? <br \/> : <wbr \/>\)\}<b>\{piece\}/);
   assert.match(css, /font-size:max\(14px,min\(/);
-  assert.equal((dive.match(/<strong><TileValue value=\{tile\.value\} \/><\/strong>/g) ?? []).length, 2);
-  assert.match(dive, /"--fit-chars": Math\.max\(\.\.\.tiles\.map\(tile => tileChars\(tile\.value\)\)\)/);
+  assert.equal((dive.match(/<strong><TileValue value=\{tile\.value\} unit=\{tile\.unit\} \/><\/strong>/g) ?? []).length, 2);
+  assert.match(dive, /"--fit-chars": Math\.max\(\.\.\.tiles\.map\(tile => tileChars\(tile\.value, tile\.unit\)\)\)/);
   assert.doesNotMatch(css, /\.tiles strong\{white-space:normal;overflow-wrap:anywhere\}/);
   assert.match(css, /\.tiles strong b\{font:inherit;color:inherit;white-space:nowrap\}/);
   assert.match(css, /calc\(100cqi \/ var\(--fit-chars,1\) \/ \.62\)/);

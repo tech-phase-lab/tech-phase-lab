@@ -108,7 +108,7 @@ test("A2–A4: 直近決算 and the outlook tile say only what is needed; the ti
   assert.match(earningsDive, /unit: ja \? diveUnit\(currency, lang\) : "", note: outlookNote\?\.\[lang\] \?\? ""/);
   assert.doesNotMatch(read("lib/research/dives/NVDA.json"), /，/, "ASCII comma");
   const css = read("app/research/companies/earnings-dive.module.css");
-  for (const rule of [".tiles strong{", ".barHead b{", ".nowLabel{", ".edge{"]) {
+  for (const rule of [".tiles strong{"]) {
     const body = css.slice(css.indexOf(rule), css.indexOf("}", css.indexOf(rule)));
     assert.match(body, /var\(--font-geist-sans\)[^;]*;font-variant-numeric:tabular-nums/, rule);
     assert.doesNotMatch(body, /geist-mono/, rule);
@@ -163,4 +163,14 @@ test("C: スマホ通知の「決算の対象」 opens its sheet on the page's b
   const css = read("app/research/notification-page.module.css");
   assert.match(css, /\.scrim \{ --gold:#d9b56a;[^}]*z-index:130;/);
   assert.match(css, /\.scroll \{ min-height:0; \}/);
+});
+
+test("Dec 15: the deep dive's own figures stay under 結論 with their units attached; a range takes two lines", async () => {
+  const dive = read("app/research/companies/earnings-dive.tsx");
+  const take = dive.slice(dive.indexOf('id="dive-takeaway"'), dive.indexOf("</section>}", dive.indexOf('id="dive-takeaway"')));
+  assert.match(take, /<div className=\{styles\.tiles\} style=\{tilesStyle\}>/);
+  assert.match(take, /<strong><TileValue value=\{tile\.value\} unit=\{tile\.unit\} \/><\/strong><em/);
+  assert.match(dive, /<b>\{piece\}\{index === pieces\.length - 1 && unit && <small>\{unit\}<\/small>\}<\/b>/);
+  assert.match(dive, /range && index === pieces\.length - 1 \? <br \/> : <wbr \/>/);
+  assert.match(read("app/research/companies/earnings-dive.module.css"), /\.barHead b\{font:700 15px var\(--font-geist-mono\)/);
 });
