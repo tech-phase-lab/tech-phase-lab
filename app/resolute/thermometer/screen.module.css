@@ -10,7 +10,7 @@
 .fearMarkerTrack{position:relative;height:20px}
 .fearMarker{position:absolute;top:0;width:0;height:0;transform:translateX(-50%);border-left:10px solid transparent;border-right:10px solid transparent;border-top:16px solid var(--gold2);filter:drop-shadow(0 0 5px #f3dfaeaa) drop-shadow(0 0 2px #d8b36a)}
 .fearBands{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
-.fearBands li{display:flex;flex-wrap:wrap;align-content:center;justify-content:center;text-align:center;min-height:40px;padding:6px 3px;border-radius:8px;border:2px solid transparent;font-size:12px;line-height:1.35;color:#e6e0d2;opacity:.8;overflow-wrap:break-word}
+.fearBands li{display:flex;flex-wrap:wrap;align-content:center;justify-content:center;text-align:center;min-height:40px;padding:6px 3px;border-radius:8px;border:2px solid transparent;font-size:12px;line-height:1.35;color:#e6e0d2;opacity:.8;overflow-wrap:anywhere}
 .fearBands li span{display:inline-block;max-width:100%}
 .fearBands li[data-band="0"]{background:#2c4669}
 .fearBands li[data-band="1"]{background:#5c5733}
@@ -48,7 +48,7 @@
 /* Phone (mobile 11): the same 2×2 grid; the cells are buttons and the meaning of the tapped one shows below. */
 button.positionCell{font:inherit;color:var(--ink);cursor:pointer;align-items:center;justify-content:center;text-align:center;min-height:74px;padding:10px 8px}
 button.positionCell[aria-pressed=true]{border-color:var(--gold)}
-.cellTitle{font-size:13px;line-height:1.5;overflow-wrap:break-word}
+.cellTitle{font-size:13px;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 button.positionCell[data-now=true] .cellTitle{color:var(--gold2);font-weight:700}
 .positionDetail{display:flex;flex-direction:column;gap:2px;font-size:13px;line-height:1.8;color:var(--sub)}
 .positionDetail b{color:var(--gold2);font-weight:600}

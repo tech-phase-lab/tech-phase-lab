@@ -20,13 +20,18 @@ const { keepEnds, keepProse, keepTail, prose } = load("app/keep-tail.tsx");
 // [kept together]
 const marks = node => renderToStaticMarkup(createElement("p", null, node)).replace(/<span style="white-space:nowrap">([^<]*)<\/span>/g, "[$1]");
 
-test("plain text (owner, Dec 15: 「文章はただ繋げるだけ。途中で改行とかない」): the helpers return the text as it is", () => {
-  for (const text of ["データセンター部門の売上は1,136億ドルで、前期から12.6%増えました。", "取引は来週に再開（12日）", "Revenue rose to $108.4B, up 12.4% vs. est."]) {
-    assert.equal(marks(keepProse(text, !/[ぁ-ヿ㐀-鿿]/.test(text))), `<p>${text}</p>`);
-    assert.equal(marks(keepTail(text, !/[ぁ-ヿ㐀-鿿]/.test(text))), `<p>${text}</p>`);
-    assert.equal(marks(prose(text)), `<p>${text}</p>`);
-  }
+test("light ends (owner, Dec 15, as #1448): lines fill the width; only the last four characters and their punctuation stay together", () => {
+  // No keep-all, no phrase-only breaks, no kept figures: 「約2割、⏎前年同期…」 「増えた⏎分の」 「復帰(⏎11月22日)」 came from those.
+  assert.equal(marks(keepProse("データセンター部門の売上は1,136億ドルで、前期から12.6%増えました。", false)), "<p>データセンター部門の売上は1,136億ドルで、前期から12.6%増[えました。]</p>");
+  assert.equal(marks(keepProse("相場が荒れたら、RESOLUTEを思い出してください。", false)), "<p>相場が荒れたら、RESOLUTEを思い出して[ください。]</p>");
+  // The kept end never starts right after 「（」 nor on a closing mark.
+  assert.equal(marks(keepProse("取引は来週に再開（12日）", false)), "<p>取引は来週に再開[（12日）]</p>");
+  assert.equal(marks(keepProse("Revenue rose to $108.4B, up 12.4% vs. est.", true)), "<p>Revenue rose to $108.4B, up 12.4% [vs. est.]</p>");
+  assert.equal(marks(prose("Relationship maps are exclusive to PRO")), "<p>Relationship maps are exclusive [to PRO]</p>");
   assert.doesNotMatch(read("app/keep-tail.tsx"), /wordBreak|<wbr \/>|textWrap/);
+  for (const text of ["暴落相場で不安になるのも急騰相場で浮かれるのも、誰にでもあることです。", "Your rules, right on your lock screen."])
+    assert.equal(renderToStaticMarkup(createElement("p", null, prose(text))).replace(/<[^>]+>/g, ""), text);
+  assert.equal(marks(keepTail("生活のために残すお金を買い増しの理由で使い切らない。", false)), "<p>生活のために残すお金を買い増しの理由で[使い切らない。]</p>");
 });
 
 test("relation map sources: the description takes the full width on a phone, and English pages quote in English (#1, #11)", () => {
@@ -49,10 +54,9 @@ test("the news monitor keeps its one-line newest headline with 「…」 and its
   // Owner, Dec 15: the closed monitor's newest headline (リアルタイム監視 / サンプルニュース) stays one line with 「…」, as before #1445.
   assert.match(css, /\.peek span\{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0\}/);
   // Owner, Dec 15: the head stays one grid row (the state never drops to a new line).
-  assert.match(css, /\.head\{all:unset;box-sizing:border-box;display:grid;grid-template-columns:1fr auto;/);
-  // Owner, Dec 15: headlines simply flow (no phrase-only breaks, no balance/pretty).
+  assert.match(css, /\.head\{all:unset;box-sizing:border-box;display:grid;grid-template-columns:minmax\(0,1fr\) auto;/);
   for (const file of ["app/research/news/general-news.module.css", "app/research/companies/company-activity.module.css"])
-    assert.doesNotMatch(read(file), /auto-phrase|text-wrap:\s*(balance|pretty)/, file);
+    assert.match(read(file), /\.headline:lang\(ja\)[^{]*\{word-break:auto-phrase\}/, file);
 });
 
 test("the earnings deep dive keeps its paragraphs' ends together, lightly (#2)", () => {
@@ -82,9 +86,11 @@ test("menu PRO card and calendar ranges (#5, #6); search rows and the receive he
   assert.match(read("app/resolute/receive/screen.tsx"), /<>購入したRESOLUTEを<wbr \/>受け取る<\/>/);
 });
 
-test("RESOLUTE LP: plain paragraphs, no phrase-only wrapping (owner, Dec 15)", () => {
-  const page = createElement("div", null, createElement("p", null, "いいえ。RESOLUTEは売買をすすめるものではありません。"), createElement("p", null, "短い", createElement("br"), "手で改行した行"));
-  assert.equal(marks(keepEnds(page)), "<p><div><p>いいえ。RESOLUTEは売買をすすめるものではありません。</p><p>短い<br/>手で改行した行</p></div></p>");
+test("RESOLUTE LP: the same light end on its plain paragraphs, no phrase-only wrapping", () => {
+  for (const file of ["app/resolute/lp/landing.tsx", "app/resolute/lp/landing-en.tsx"]) assert.match(read(file), /<main className=\{s\.lp\}>\{keepEnds\(<>\n[^]*\n  <\/>\)\}<\/main>/, file);
+  const page = createElement("div", null, createElement("details", null, createElement("summary", null, "売買タイミングや特定の銘柄は教えてくれますか？"),
+    createElement("p", null, "いいえ。RESOLUTEは売買をすすめるものではありません。")), createElement("p", null, "短い", createElement("br"), "手で改行した行"));
+  assert.equal(marks(keepEnds(page)), "<p><div><details><summary>売買タイミングや特定の銘柄は教えてく[れますか？]</summary><p>いいえ。RESOLUTEは売買をすすめるものではあ[りません。]</p></details><p>短い<br/>手で改行した行</p></div></p>");
   for (const file of ["app/resolute/lp/lp.module.css", "app/research/pro-experience/styles.module.css", "app/research/calendar/event-calendar.module.css"])
     assert.doesNotMatch(read(file), /auto-phrase|text-wrap:\s*(balance|pretty)/, file);
 });

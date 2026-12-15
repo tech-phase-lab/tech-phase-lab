@@ -143,3 +143,22 @@ test('new rows on 速報 and on the home news list pulse like the fresh monitor 
   assert.match(home, /@keyframes newBlink\{0%\{box-shadow:0 0 0 0 rgba\(93,255,180,\.8\)[^}]*\}70%\{box-shadow:0 0 0 11px rgba\(93,255,180,0\)/);
   assert.match(home, /@media\(prefers-reduced-motion:reduce\)\{\.tlFresh \.tlRail i\{animation:none\}\}/);
 });
+
+test('owner, Dec 15: a company blog or X post is 速報 news only when it announces something; IR, newsroom and press centre stay', async () => {
+  const { informativeOfficial } = await import('../lib/research/news-presentation.ts');
+  const item = (id, publisher, title) => ({ ...base, id, publisher, tickers: ['NBIS'], title, translationJa: `訳 ${id}`, bodyJa: '本文', publishedAt: '2026-10-14T03:00:00Z' });
+  const feed = { officialUpdates: [
+    item('pip', 'NVIDIA Developer Blog', "Your GPU Isn't Slow, It's Just Waiting on pip"),
+    item('growing', 'Nebius Blog', "'In a sense, AI is growing up': from experimentation to production"),
+    item('promo', 'X · Nebius official', 'Join us at our booth this week'),
+    item('deal', 'Nebius Blog', 'Nebius signs multi-year agreement with Microsoft'),
+    item('launch', 'X · Nebius official', 'Nebius launches new AI cloud region in Finland'),
+    item('results', 'Nebius Blog', 'Nebius reports third quarter 2026 financial results'),
+    item('ceo', 'Microsoft Blog', 'Microsoft appoints new chief financial officer'),
+    item('ir', 'Nebius IR', 'Nebius community update'),
+  ] };
+  const kept = ['deal', 'launch', 'results', 'ceo', 'ir'];
+  // A results release is kept too; on 速報 it is an earnings row, never a news row (as before).
+  assert.deepEqual(flashRows(feed, {}, 'ja').filter(row => row.kind === 'news').map(row => row.id.slice('official:'.length)).sort(), kept.filter(id => id !== 'results').sort());
+  assert.deepEqual(feed.officialUpdates.filter(informativeOfficial).map(entry => entry.id).sort(), [...kept].sort());
+});

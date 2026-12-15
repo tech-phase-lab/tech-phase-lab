@@ -10,10 +10,14 @@ const ID = /^(?:ir-(?:result|flash|monthly)-\d{1,20}|[a-z0-9]+(?:-[a-z0-9]+){1,6
 /** At most this many articles (the monitor serves its newest 60). */
 export const MAX_RESEARCH_NOTES = 80;
 
+/** Characters as the monitor counts them (Python len: code points). Dec 15: String.length counts a character outside the BMP (𠮷, an
+ * emoji) twice, so an article the monitor passed at its limit was dropped here without a word. */
+const chars = (text: string) => Array.from(text).length;
+
 function copy(value: unknown, max: number): Copy | null {
   if (!value || typeof value !== "object") return null;
   const { ja, en } = value as Record<string, unknown>;
-  if (typeof ja !== "string" || typeof en !== "string" || !ja.trim() || !en.trim() || ja.length > max || en.length > max * 3
+  if (typeof ja !== "string" || typeof en !== "string" || !ja.trim() || !en.trim() || chars(ja) > max || chars(en) > max * 3
     || /https?:\/\//i.test(ja + en) || (ja + en).includes("\0")) return null;
   return { ja, en };
 }

@@ -1,15 +1,15 @@
 .network { --section-inset: 16px; margin-top: 16px; border: 1px solid #2c3a4d; border-radius: 14px; background: #0e1824; color: #e9eef5; }
 .quotedMap .titleRow { flex-wrap: wrap; }
 .quotedMap .node { justify-content: center; padding: 6px 8px; overflow: visible; gap: 4px; }
-.quotedMap .node strong { white-space: normal; overflow: visible; overflow-wrap:break-word; font-size: 16px; line-height: 20px; }
-.quotedMap .node > span { display: block; max-height: none; overflow: visible; white-space: normal; overflow-wrap:break-word; line-height: 16px; font-size: 11px; }
+.quotedMap .node strong { white-space: normal; overflow: visible; overflow-wrap: anywhere; font-size: 16px; line-height: 20px; }
+.quotedMap .node > span { display: block; max-height: none; overflow: visible; white-space: normal; overflow-wrap: anywhere; line-height: 16px; font-size: 11px; }
 .quotedMap .node > .companyName { font-size: 10px; line-height: 13px; color: #a9bacd; }
 .quotedMap .node[aria-current="true"] > .companyName { color: #344b63; }
 .quotedMap .tags { display: flex; flex-wrap: wrap; gap: 5px 8px; margin: 0; }
 .quotedMap .tags span { color: var(--tone); font-size: 11px; }
-.quotedMap .connectionTitle, .quotedMap .selection { overflow-wrap:break-word; }
+.quotedMap .connectionTitle, .quotedMap .selection { overflow-wrap: anywhere; }
 .quotedMap .selectedName { justify-content: flex-start; text-align: left; }
-.quotedMap blockquote { margin: 8px 0; white-space: normal; overflow-wrap:break-word; }
+.quotedMap blockquote { margin: 8px 0; white-space: normal; overflow-wrap: anywhere; }
 .quotedMap .allControl { padding: 12px 16px; }
 .quotedMap .allControl button { background: #263e55; color: #fff; border: 1px solid #57738c; border-radius: 7px; padding: 7px 12px; }
 .toolbar { padding: 14px 16px 12px; border-radius: 14px 14px 0 0; border-bottom: 1px solid #2b3b4d; background: #101c29; box-shadow: 0 8px 16px #06101b66; }
@@ -53,7 +53,7 @@
 .lines path[data-tone="indirect"] { opacity: .75; }
 .node { position: absolute; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; gap: 4px; padding: 6px 8px; overflow: hidden; border: 2px solid var(--tone); border-radius: 10px; background: #172435; color: #e5ebf4; text-align: left; }
 .node strong { flex: 0 0 auto; width: 100%; min-width: 0; font-size: 17px; line-height: 20px; letter-spacing: .015em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.node > span { flex: 0 0 auto; max-width: 100%; max-height: 26px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 10px; line-height: 13px; overflow-wrap:break-word; color: #a9bacd; }
+.node > span { flex: 0 0 auto; max-width: 100%; max-height: 26px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; font-size: 10px; line-height: 13px; overflow-wrap: anywhere; color: #a9bacd; }
 .node[data-relevant="false"] { background: #111c2a; border-color: #2b394a; color: #aebed0; }
 .node[data-relevant="false"] > span { color: #9aaec4; }
 .node[data-tone="upstream"] { background: #1c344a; }
@@ -107,7 +107,7 @@
 .relationshipText { margin: 5px 0 0; color: #c5d2df; font-size: 12px; line-height: 1.6; }
 .relationshipDetails { margin-top: 5px; }
 .relationshipDetails > summary { cursor: pointer; color: #9fb3c7; font-size: 11px; line-height: 1.6; }
-.partnerSummary { margin: 0 0 12px; color: #c5d2df; font-size: 12px; line-height: 1.6; overflow-wrap:break-word; }
+.partnerSummary { margin: 0 0 12px; color: #c5d2df; font-size: 12px; line-height: 1.6; overflow-wrap: anywhere; }
 .connectionTitle strong { font-size: 14px; }
 .competitor { display: inline-flex; align-items: center; }
 .evidence { margin-top: 12px; color: #aabed3; font-size: 11px; line-height: 1.6; }

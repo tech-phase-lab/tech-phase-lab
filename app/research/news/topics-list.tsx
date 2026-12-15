@@ -9,6 +9,7 @@ import { dayKey, dayLabel, pageWindow, withDayDividers } from "@/lib/research/ne
 import { displayClock } from "@/lib/research/display-time";
 import FeedPagination, { turnPageInPlace } from "./feed-pagination";
 import styles from "./general-news.module.css";
+import Phrases from "../phrases";
 
 const IMPACT_CLASS: Record<TopicImpact, string> = { positive: "topicPositive", negative: "topicNegative", neutral: "topicNeutral" };
 
@@ -62,7 +63,7 @@ export default function TopicsList({ lang, data, wire, wireReady, updating = fal
             <time dateTime={card.at}>{displayClock(card.at, lang)}</time>
           </div>
           {/* Owner, Nov 21: the articles are all in English, so the Japanese page shows the headline as plain text, not a link. */}
-          <h3 className={styles.topicTitle} lang={lang}>{ja ? card.title : <a href={card.url} target="_blank" rel="noopener noreferrer">{card.title}</a>}</h3>
+          <h3 className={styles.topicTitle} lang={lang}>{ja ? <Phrases text={card.title} /> : <a href={card.url} target="_blank" rel="noopener noreferrer">{card.title}</a>}</h3>
           <TopicFoot summary={card.summary} publisher={card.publisher} lang={lang} id={card.id} />
         </article>;
         return rule ? [rule, row] : row;

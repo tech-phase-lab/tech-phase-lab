@@ -4,7 +4,7 @@ import type { CompanyWireItem } from "./company-wire.ts";
 import { earningsOnlyProviders, providers } from "./intake.ts";
 import { earningsResults, isEarningsRelated } from "./earnings-results.ts";
 import { analystNewsDisplay } from "./analyst-news.ts";
-import { isNotNews, officialNewsDisplay, shownInLanguage, socialChatter } from "./news-presentation.ts";
+import { blogWithoutAnnouncement, isNotNews, officialNewsDisplay, shownInLanguage, socialChatter } from "./news-presentation.ts";
 import { NEWS_MAX_AGE_MS, firstSeenOnDay, officialTime } from "./news-time.ts";
 import { wireStories } from "./wire-stories.ts";
 import { fitSummary } from "./topics.ts";
@@ -78,7 +78,7 @@ export function flashRows(feed: Partial<GeneralNewsFeed> | null | undefined, wir
       // Earnings releases belong to the earnings rows below; a story with no
       // source time is never listed (owner, Oct 10).
       // A monthly sales report's copy in the official feed (resultNewsUpdate) is the 「月次売上」 row below, never a second ニュース row.
-      if (!tickers.length || isEarningsRelated(item) || item.researchId?.startsWith("ir-monthly-") || isNotNews(item) || socialChatter(item) || time.kind === "observed" || !shownInLanguage(item, lang)) continue;
+      if (!tickers.length || isEarningsRelated(item) || item.researchId?.startsWith("ir-monthly-") || isNotNews(item) || socialChatter(item) || blogWithoutAnnouncement(item) || time.kind === "observed" || !shownInLanguage(item, lang)) continue;
       const display = officialNewsDisplay(item, lang, briefs);
       // A date-only source shows (and sorts by) when the monitor first saw it that day (owner, Nov 26).
       const found = time.kind === "date" ? firstSeenOnDay(time.at, item.observedAt) : null;

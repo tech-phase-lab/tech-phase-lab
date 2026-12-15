@@ -11,13 +11,14 @@ import { buildNotebook, type Notebook, type NotebookNews } from "@/lib/research/
 import { displayClock, displayDayKey, formatDisplay } from "@/lib/research/display-time";
 import { useIdentitySignedIn } from "../identity-provider";
 import { servedFree, useFullAnswerReread } from "./use-full-answer-reread";
+import NewsStory from "../news/news-story";
 import styles from "./stock-notebook.module.css";
 
 type Kind = "earnings" | "targets" | "news";
 type Entry =
   | { id: string; kind: "earnings"; at: string; ticker: string; title: string; facts: string[] }
   | { id: string; kind: "targets"; at: string; ticker: string; firm: string; previous: number; latest: number }
-  | { id: string; kind: "news"; at: string; ticker: string; title: string }
+  | { id: string; kind: "news"; at: string; ticker: string; title: string; detail?: string }
   | { id: string; kind: "institutional"; at: string; items: NotebookNews[] };
 
 const usd = (value: number) => `$${value.toLocaleString("en-US", { maximumFractionDigits: 2 })}`;
@@ -37,7 +38,7 @@ export function notebookEntries(notebook: Notebook, lang: Language): Entry[] {
   ];
   const folded = new Map<string, NotebookNews[]>();
   notebook.news.forEach((item, index) => {
-    if (!item.institutional) { entries.push({ id: `n-${item.ticker}-${index}`, kind: "news", at: item.at, ticker: item.ticker, title: item.title }); return; }
+    if (!item.institutional) { entries.push({ id: `n-${item.ticker}-${index}`, kind: "news", at: item.at, ticker: item.ticker, title: item.title, ...(item.body ?? item.summary ? { detail: item.body ?? item.summary } : {}) }); return; }
     const key = dayKey(item.at, lang);
     folded.set(key, [...(folded.get(key) ?? []), item]);
   });
@@ -128,7 +129,8 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
                 <p>{entry.firm}</p>
                 <div className={styles.facts}><span>{usd(entry.previous)} → {usd(entry.latest)}</span>{change !== null && <span className={change >= 0 ? styles.rise : styles.fall}>{change > 0 ? "+" : change < 0 ? "−" : ""}{Math.abs(change).toFixed(1)}%</span>}</div>
               </> : <>
-                <p>{entry.title}</p>
+                {/* Owner, Dec 15: a headline cut with 「…」 opens its story text, as on ハイテク速報 (NewsStory); every other line is unchanged. */}
+                {entry.kind === "news" && entry.detail ? <NewsStory lang={lang} label="" title={entry.title} body={entry.detail} publication="" capDetail /> : <p>{entry.title}</p>}
                 {entry.kind === "earnings" && entry.facts.length > 0 && <div className={styles.facts}>{entry.facts.map(fact => <span key={fact}>{fact}</span>)}</div>}
               </>}
             </li>;

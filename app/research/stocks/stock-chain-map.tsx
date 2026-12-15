@@ -6,6 +6,7 @@ import type { ChainCompany, ChainMapData, ChainSource, ChainTag, ChainTone } fro
 import { groupSources, needsPressMark, SourceList, useSourcesSlot } from "./source-list";
 import type { SourceBlock, SourceInput, SourceRow } from "./source-list";
 import styles from "./stock-chain-map.module.css";
+import { keepTail } from "../../keep-tail";
 
 type Line = { d: string; tone: ChainTone; on: boolean };
 const CARD = "chain-card-";
@@ -33,10 +34,14 @@ function foldRivals(members: ChainCompany[], main: string[], keep: number) {
 const standardRival = (relation: ChainCompany["relations"][number], root: ChainMapData["root"], ja: boolean) =>
   relation.type === "rival" && (ja ? relation.text === `${root.name}と競合する` : relation.text_en === `Competes with ${root.name_en ?? root.name}`);
 
-/** A card's line is plain text that simply flows (owner, Dec 15: 「文章はただ繋げるだけ。途中で改行とかない」). */
+/** A card's line never leaves a word or a few characters alone on its last line (wrap-fix-1208). A short Japanese line of two short
+ * sentences (「NVIDIAが20億ドル出資。NVLink Fusionで連携」), when the card is too narrow for one line, moves its second sentence whole
+ * to the second line; both parts are short enough for a line of their own, so it never takes more than the two lines it would take
+ * anyway. Any other line keeps its last phrase or last two words together (keepTail). */
 function cardLine(text: string | undefined, ja: boolean) {
-  void ja;
-  return text;
+  if (!text) return text;
+  const parts = ja ? /^([^。]{1,19}。)([^。]{1,18})$/.exec(text) : null;
+  return parts ? <>{parts[1]}<span className={styles.lnRest}>{parts[2]}</span></> : keepTail(text, !ja);
 }
 
 function Card({ company, lang, data, anchor = true }: { company: ChainCompany; lang: "ja" | "en"; data: ChainMapData; anchor?: boolean }) {
@@ -46,7 +51,8 @@ function Card({ company, lang, data, anchor = true }: { company: ChainCompany; l
   // A company without a U.S. ticker is named once, by its name, not by the map's own id (owner, Nov 29: 「ACTIII」).
   const name = (ja ? company.name : (company.name_en ?? company.name)).replace(/([A-Za-z0-9])\(/g, "$1 (");
   return <div className={styles.it} id={anchor ? CARD + company.id : undefined} data-tone={tags[0]}>
-    <div className={styles.itHead}>{company.listed === false ? <b data-name="">{name}</b> : <><b>{company.ticker}</b><span>{name}</span></>}
+    {/* A ticker that is the name itself (「Samsung」 in the PRO sample's data) is shown once (owner, Dec 15: 「Samsung Samsung」). */}
+    <div className={styles.itHead}>{company.listed === false || sameWords(company.ticker, name) ? <b data-name="">{name}</b> : <><b>{company.ticker}</b><span>{name}</span></>}
       {tags.map(tag => <span key={tag} className={styles.tg} data-tone={tag}>{chainText(tag, "tag", lang)}</span>)}</div>
     {line && <p className={styles.ln}>{cardLine(ja ? line.text : line.text_en, ja)}</p>}
   </div>;

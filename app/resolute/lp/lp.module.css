@@ -158,11 +158,11 @@
 .diamond { width:34px; height:34px; margin:8px 0; transform:rotate(45deg); border:1.2px solid var(--gold); display:grid; place-items:center; }
 .diamond i { transform:rotate(-45deg); font-style:normal; font-family:var(--serif); font-size:15px; color:var(--gold2); }
 .coverTitle { font-family:var(--serif); font-size:8px; line-height:1.6; color:#f4ecd6; white-space:nowrap; }
-.coverNote { font-size:5.5px; line-height:1.6; color:var(--gold); }
+.coverNote { font-size:5.5px; line-height:1.6; color:var(--gold); word-break:keep-all; }
 .ribbon { position:absolute; top:0; right:14px; width:9px; height:34px; background:linear-gradient(180deg,#e6c97c,#b8913f); clip-path:polygon(0 0,100% 0,100% 100%,50% 82%,0 100%); z-index:2; }
 .pageFace { position:absolute; inset:0; padding:12px 13px 11px; display:flex; flex-direction:column; color:#3a2f1a; }
 .pageTop { display:flex; justify-content:space-between; font-family:var(--serif); font-size:5.5px; letter-spacing:.22em; color:#8a6f33; border-bottom:.5px solid rgba(138,111,51,.5); padding-bottom:4px; }
-.pageTitle { margin-top:34px !important; font-family:var(--serif); font-size:10px; line-height:1.7; display:flex; flex-direction:column; gap:6px; }
+.pageTitle { margin-top:34px !important; font-family:var(--serif); font-size:10px; word-break:keep-all; line-height:1.7; display:flex; flex-direction:column; gap:6px; }
 .pageTitle i { font-style:normal; font-size:20px; color:#b8913f; }
 .pageFoot { margin-top:auto !important; display:flex; justify-content:space-between; font-size:6px; letter-spacing:.14em; color:#8a6f33; }
 

@@ -33,7 +33,7 @@
 .pointEvidence summary::before { content: "+"; }
 .pointEvidence[open] summary::before { content: "−"; }
 .pointEvidence summary small { color: #91a39b; }
-.pointEvidence blockquote { margin: 8px 0; padding: 10px 12px; border-left: 2px solid #477a66; background: #09110f; color: #bacbc3; font-size: .78rem; line-height: 1.75; overflow-wrap:break-word; }
+.pointEvidence blockquote { margin: 8px 0; padding: 10px 12px; border-left: 2px solid #477a66; background: #09110f; color: #bacbc3; font-size: .78rem; line-height: 1.75; overflow-wrap: anywhere; }
 .pointEvidence a,.briefSource a { display: inline-block; padding: 8px 0; color: #a8efd2; font-size: .75rem; }
 .pointEvidence summary:focus-visible,.pointEvidence a:focus-visible,.briefSource a:focus-visible { outline: 2px solid var(--mint); outline-offset: 3px; }
 .briefSource { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; margin-top: 18px; padding-top: 12px; border-top: 1px solid #294238; }

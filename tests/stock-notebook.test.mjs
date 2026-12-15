@@ -126,3 +126,22 @@ test("entries come from the Monday-Friday the label shows: no weekend stories, a
   const source = readFileSync(new URL("../app/research/notebook/stock-notebook.tsx", import.meta.url), "utf8");
   assert.match(source, /now: now - weeksBack \* 7 \* 86_400_000, clock: now,/);
 });
+
+test("owner, Dec 15: a headline cut with 「…」 carries its story text (blog and X posts are judged in flashRows, #1482)", () => {
+  const news = (id, source, title, extra = {}) => ({ ...row(id, "news", ["NBIS"], "2026-10-22T20:00:00Z", title), source, ...extra });
+  const notebook = buildNotebook({
+    tickers: ["NBIS", "NVDA"], now: NOW, lang: "ja",
+    rows: [
+      news("official:4", "Nebius IR", "ネビウス、マイクロソフトと契約"),
+      news("wire:5", "Reuters", "ネビウス株が上昇"),
+      { ...news("wire:6", "Reuters", "エヌビディア、新しいGPUを…", { body: "エヌビディアは新しいGPUを発表した。出荷は来年。", summary: "要約" }), tickers: ["NVDA"] },
+    ],
+    targets: [], events: [],
+  });
+  assert.deepEqual(notebook.news.map(item => item.title).sort(), ["エヌビディア、新しいGPUを…", "ネビウス、マイクロソフトと契約", "ネビウス株が上昇"].sort());
+  const cut = notebook.news.find(item => item.title.endsWith("…"));
+  assert.equal(cut.body, "エヌビディアは新しいGPUを発表した。出荷は来年。");
+  assert.equal(notebook.news.find(item => item.title === "ネビウス株が上昇").body, undefined, "an uncut line is unchanged");
+  const source = readFileSync(new URL("../app/research/notebook/stock-notebook.tsx", import.meta.url), "utf8");
+  assert.match(source, /entry\.kind === "news" && entry\.detail \? <NewsStory lang=\{lang\} label="" title=\{entry\.title\} body=\{entry\.detail\} publication="" capDetail \/> : <p>\{entry\.title\}<\/p>/);
+});

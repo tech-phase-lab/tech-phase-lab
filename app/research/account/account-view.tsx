@@ -15,6 +15,7 @@ import { FreeCard, ProFeatures } from "../plan-cards";
 import { contractComplete, formatAmount, freeMayCheckout, formatDay, maskEmail, getJson, patchProfile, readContract, readProfile, readResoluteRenewal, rpFormUrl, type Contract, type Profile, type ResoluteRenewal } from "./account-data";
 import styles from "./account.module.css";
 import CopyButton from "./copy-button";
+import Phrases from "../phrases";
 /** The pageshow that ends this page's own first load (not a back/forward-cache restore): the reads have just started, so it is not
  * a return (the same rule as firstLoadPageshow in lib/research/page-activity.ts; kept here so this file needs no new import). */
 const firstLoadPageshow = (event?: Event) => event?.type === "pageshow" && (event as PageTransitionEvent).persisted === false;
@@ -529,9 +530,9 @@ function ResoluteCardRenewalRows({ ja, card, until, busy, onStop }: { ja: boolea
       {card.changeUrl && <> <a className={styles.link} href={rpFormUrl(card.changeUrl, card.paymentNumber, ja)} target="_blank" rel="noopener noreferrer">{t("カード変更フォームを開く", "Open card change form")}</a></>}</p>}
     {card.retrying && numbers}
     {card.stopRequested && <div className={styles.resStop} role="status" data-card-renewal-stop="">
-      <p className={styles.resStopTitle}>{t("カード決済の自動課金を止める", "Cancel automatic card payments")}</p>
+      <p className={styles.resStopTitle}><Phrases text={t("カード決済の自動課金を止める", "Cancel automatic card payments")} /></p>
       <p className={styles.resStopText}>{ja
-        ? "下記の番号をコピーしたあとに退会フォームを開き、解約の手続きを進めてください。止めたあとも" + (until ?? "期間の終わり") + "まではRESOLUTEの通知サービスが使えます。"
+        ? <><Phrases text="下記の番号をコピーしたあとに" /><wbr /><span style={{ whiteSpace: "nowrap" }}>退会フォームを開き、</span><wbr /><Phrases text={"解約の手続きを進めてください。止めたあとも" + (until ?? "期間の終わり") + "まではRESOLUTEの通知サービスが使えます。"} /></>
         : "Copy the number below, then open the cancellation form and follow the steps. You can keep using RESOLUTE alerts until " + (until ?? "the end of the paid period") + "."}</p>
       {card.autoChargeNumber && <div className={styles.resStopBox} data-card-numbers="">
         <span className={styles.resStopLabel}>{t("自動課金番号", "Recurring payment number")}</span>
