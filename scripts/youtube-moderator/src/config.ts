@@ -52,6 +52,8 @@ export function loadNotifyConfig() {
     discordWebhookUrl: optional("DISCORD_WEBHOOK_URL"),
     lineChannelAccessToken: optional("LINE_CHANNEL_ACCESS_TOKEN"),
     lineUserId: optional("LINE_USER_ID"),
+    // 複数チャンネルを見張るとき、どのチャンネルの通知か件名で分かるようにする
+    channelLabel: optional("CHANNEL_LABEL"),
   };
 }
 

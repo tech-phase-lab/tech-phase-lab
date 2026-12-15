@@ -67,7 +67,9 @@ async function sendGmail(user: string, appPassword: string, to: string, text: st
   await transporter.sendMail({ from: user, to, subject, text: body.join("\n").trim() });
 }
 
-export async function notify(config: NotifyTarget, text: string): Promise<void> {
+export async function notify(config: NotifyTarget, rawText: string): Promise<void> {
+  const label = config.notify.channelLabel;
+  const text = label ? `【${label}】${rawText}` : rawText;
   if (config.dryRun) {
     // Actions のログは公開されるため、DRY_RUN でも本文は出さず件名だけ出す
     console.log(`通知（DRY_RUN のため送信しません）: ${text.split("\n")[0]}`);

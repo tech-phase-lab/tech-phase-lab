@@ -22,24 +22,45 @@ permissions:
   actions: write # 次の回を起動するため
 
 jobs:
-  moderate:
+  # 見張るチャンネルを決め、次の回を予約する
+  plan:
     # MODERATOR_ENABLED が true のときだけ動く（試運転の dry_run はいつでも可）
     if: ${{ vars.MODERATOR_ENABLED == 'true' || inputs.dry_run }}
     runs-on: ubuntu-latest
-    timeout-minutes: 65
-    defaults:
-      run:
-        working-directory: scripts/youtube-moderator
+    outputs:
+      channels: ${{ steps.channels.outputs.list }}
     steps:
       # 最初に次の回を予約しておく。同時に動くのは1回分だけなので、次の回はこの回が終わるまで待機し、
       # 終わった瞬間に始まる（定期実行のような遅れがない）。止めたいときは MODERATOR_ENABLED を true 以外にする
       - name: Queue next run
         if: ${{ !inputs.dry_run && vars.MODERATOR_ENABLED == 'true' }}
-        working-directory: .
         run: gh workflow run youtube-comment-moderator.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
         env:
           GH_TOKEN: ${{ github.token }}
 
+      # 1つ目のチャンネル（main）は常に見張る。2つ目（second）は MODERATOR2_ENABLED が true のときだけ
+      - id: channels
+        run: |
+          if [ "$SECOND" = "true" ]; then echo 'list=["main","second"]' >> "$GITHUB_OUTPUT"
+          else echo 'list=["main"]' >> "$GITHUB_OUTPUT"; fi
+        env:
+          SECOND: ${{ vars.MODERATOR2_ENABLED }}
+
+  moderate:
+    needs: plan
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    strategy:
+      fail-fast: false
+      matrix:
+        channel: ${{ fromJSON(needs.plan.outputs.channels) }}
+    defaults:
+      run:
+        working-directory: scripts/youtube-moderator
+    env:
+      # チャンネルごとの記録の置き場所（main は以前からの記録を引き継ぐ）
+      STATE_PREFIX: ${{ matrix.channel == 'second' && 'yt2-moderator-state-' || 'yt-moderator-state-' }}
+    steps:
       # 予約された回でも最新のプログラムで動くよう、予約時点ではなく今のブランチの先頭を取得する
       - uses: actions/checkout@v4
         with:
@@ -57,8 +78,8 @@ jobs:
       - uses: actions/cache/restore@v4
         with:
           path: scripts/youtube-moderator/.state
-          key: yt-moderator-state-${{ github.run_id }}
-          restore-keys: yt-moderator-state-
+          key: ${{ env.STATE_PREFIX }}${{ github.run_id }}
+          restore-keys: ${{ env.STATE_PREFIX }}
 
       - name: Moderate held comments
         run: npm start
@@ -66,16 +87,19 @@ jobs:
           MODERATION_MODE: ${{ vars.MODERATION_MODE || 'suggest' }}
           NG_WORDS: ${{ vars.NG_WORDS }}
           OPENAI_MODEL: ${{ vars.OPENAI_MODEL }}
-          # 導入前（2026-10-08 02:20 JST より前）のコメントは審査しない
-          IGNORE_BEFORE: ${{ vars.IGNORE_BEFORE || '2026-10-08T02:20:00+09:00' }}
+          # この日時より前のコメントは審査しない（main: 導入時 / second: 2つ目の導入時）
+          IGNORE_BEFORE: ${{ matrix.channel == 'second' && (vars.YT2_IGNORE_BEFORE || '2026-12-16T00:00:00+09:00') || (vars.IGNORE_BEFORE || '2026-10-08T02:20:00+09:00') }}
+          # メールの件名の先頭に付くチャンネル名（2チャンネルを見張っているときだけ）
+          CHANNEL_LABEL: ${{ vars.MODERATOR2_ENABLED == 'true' && (matrix.channel == 'second' && (vars.YT2_LABEL || 'リゼルの米国株ch') || (vars.YT_LABEL || '投資家わたがし')) || '' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '' }}
           # 繰り返しチェックする（試運転の dry_run は1回で終わる）
           LOOP_MINUTES: ${{ !inputs.dry_run && '55' || '0' }}
           INTERVAL_MINUTES: "1"
+          # Google Cloud の設定（クライアント）は両チャンネル共通。チャンネルと連携トークンはチャンネルごと
           YT_CLIENT_ID: ${{ secrets.YT_CLIENT_ID }}
           YT_CLIENT_SECRET: ${{ secrets.YT_CLIENT_SECRET }}
-          YT_REFRESH_TOKEN: ${{ secrets.YT_REFRESH_TOKEN }}
-          YT_CHANNEL_ID: ${{ secrets.YT_CHANNEL_ID }}
+          YT_REFRESH_TOKEN: ${{ matrix.channel == 'second' && secrets.YT2_REFRESH_TOKEN || secrets.YT_REFRESH_TOKEN }}
+          YT_CHANNEL_ID: ${{ matrix.channel == 'second' && secrets.YT2_CHANNEL_ID || secrets.YT_CHANNEL_ID }}
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
@@ -89,4 +113,4 @@ jobs:
         if: ${{ always() && hashFiles('scripts/youtube-moderator/.state/state.json') != '' }}
         with:
           path: scripts/youtube-moderator/.state
-          key: yt-moderator-state-${{ hashFiles('scripts/youtube-moderator/.state/state.json') }}
+          key: ${{ env.STATE_PREFIX }}${{ hashFiles('scripts/youtube-moderator/.state/state.json') }}

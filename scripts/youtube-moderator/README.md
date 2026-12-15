@@ -128,3 +128,17 @@ npm install
 # 上の Secrets と同じ名前の環境変数を設定してから
 DRY_RUN=1 npm start
 ```
+
+## 2つ目のチャンネルも見張る
+
+Google Cloud の設定（`YT_CLIENT_ID` / `YT_CLIENT_SECRET`）、OpenAI のキー、通知先は共通です。2つ目のチャンネル用に次を登録します。
+
+| 種類 | 名前 | 内容 |
+| --- | --- | --- |
+| Secret | `YT2_CHANNEL_ID` | 2つ目のチャンネルの ID（`UC`〜） |
+| Secret | `YT2_REFRESH_TOKEN` | OAuth Playground で2つ目のチャンネルを選んで取得したリフレッシュトークン |
+| Variable | `MODERATOR2_ENABLED` | `true` で見張り開始。`false` で停止 |
+| Variable | `YT2_IGNORE_BEFORE` | （任意）この日時より前のコメントは審査しない。初期値は `2026-12-16T00:00:00+09:00` |
+| Variable | `YT_LABEL` / `YT2_LABEL` | （任意）メールの件名の先頭に付くチャンネル名。初期値は「投資家わたがし」「リゼルの米国株ch」 |
+
+2チャンネルを見張っている間は、メールの件名が `【チャンネル名】🍭 …` になります。判定基準・NGワード・モードは両チャンネル共通です。
