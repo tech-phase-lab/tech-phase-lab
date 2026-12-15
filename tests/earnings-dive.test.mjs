@@ -45,9 +45,9 @@ test("the full dive: title, subtitle, no green 反映済み marks (owner, 11/26)
   assert.doesNotMatch(html, /role="status"/);
   assert.match(t, /Micron \(MU\) FQ4 2026 9\/30発表 結論/); // 結論 follows the subtitle directly
   assert.match(t, /結論 売上は前期から約3割増え/);
-  assert.match(t, /売上高 542\.29 億ドル 前期比 \+30\.8%/);
+  assert.match(t, /売上高 542\.29 億ドル 調整後EPS 12\.50 ドル 次期の見通し 600〜630 億ドル 売上高 前期比 \+30\.8% 01 /); // notes: one line under the tiles (owner, Dec 15)
   assert.match(t, /調整後EPS 12\.50 ドル/);
-  assert.match(t, /次期の見通し 600〜630 億ドル 01/); // only the range and its unit (owner, Dec 14: no 「(売上)」 or 「会社見通し」)
+  assert.match(t, /次期の見通し 600〜630 億ドル 売上高/); // only the range and its unit (owner, Dec 14: no 「(売上)」 or 「会社見通し」)
   assert.match(t, /01 成長の中身/); assert.match(t, /02 前回からの変化/); assert.match(t, /04 次に見るポイント/);
   assert.doesNotMatch(t, /03 注意点/);             // no figure for card 03: no card, not an empty one
   assert.doesNotMatch(t, /EPS 予想との差|EPSとは/);  // no estimate was read: no EPS card
@@ -63,7 +63,7 @@ test("the EPS card appears only when an estimate was read, with its 'what is EPS
   assert.match(t, /EPS 予想との差 調整後EPSは、予想を上回りました/);
   assert.match(t, /予想\(アナリスト平均\) 11\.80ドル/);
   assert.match(t, /\+5\.9% 上回る/);
-  assert.match(t, /調整後EPS 12\.50 ドル 予想比 \+5\.9%/);
+  assert.match(t, /売上高 前期比 \+30\.8% ・ 調整後EPS 予想比 \+5\.9%/);
   assert.match(t, /EPSとは/);
   assert.doesNotMatch(html, /<details[^>]* open/);
 });
@@ -74,32 +74,32 @@ test("English view: same structure, English wording", () => {
   assert.match(t, /Micron \(MU\) FQ4 2026 Reported Sep 30/);
   assert.doesNotMatch(t, /Numbers updated|Summary ready/); // the green marks are gone in English too (owner, 11/26)
   assert.match(t, /Takeaway/); assert.match(t, /01 WHAT DROVE GROWTH/); assert.match(t, /Details/);
-  assert.match(t, /Next quarter \$60–63B 01 /);
+  assert.match(t, /Next quarter \$60–63B Revenue /);
   assert.doesNotMatch(t, /[ぁ-んァ-ン一-龥]/);
 });
 
 test("English range: tenths stay when a billions range is not whole (AMD $13.6–14.4B, not $14–14B; Dec 1 review)", () => {
   const amd = { ...numbers, guidance: { low: 13600, high: 14400, grossMarginPercent: null } };
   const t = text(render({ lang: "en", live: live({ numbers: amd, summary, summaryAt: "2026-09-30T13:58:00Z", failed: false }) }));
-  assert.match(t, /Next quarter \$13\.6–14\.4B 01 /);
+  assert.match(t, /Next quarter \$13\.6–14\.4B Revenue /);
   assert.doesNotMatch(t, /\$14–14B/);
   const mixed = text(render({ lang: "en", live: live({ numbers: { ...numbers, guidance: { low: 13500, high: 15000, grossMarginPercent: null } }, summary, summaryAt: "2026-09-30T13:58:00Z", failed: false }) }));
-  assert.match(mixed, /Next quarter \$13\.5–15\.0B 01 /);
+  assert.match(mixed, /Next quarter \$13\.5–15\.0B Revenue /);
 });
 
 test("a narrow outlook range never reads as one number, and sub-billion ranges stay in millions (review, Dec 1)", () => {
   const en = guidance => text(render({ lang: "en", live: live({ numbers: { ...numbers, guidance }, summary, summaryAt: "2026-09-30T13:58:00Z", failed: false }) }));
   const pltr = en({ low: 2649, high: 2653, grossMarginPercent: null });
-  assert.match(pltr, /Next quarter \$2\.649–2\.653B 01 /);
+  assert.match(pltr, /Next quarter \$2\.649–2\.653B Revenue /);
   assert.doesNotMatch(pltr, /\$2\.65–2\.65B/);
   assert.match(pltr, / 2\.649–2\.653 /); // the chart edges too
   const crdo = en({ low: 525, high: 535, grossMarginPercent: 68 });
-  assert.match(crdo, /Next quarter \$525–535M 01 /);
+  assert.match(crdo, /Next quarter \$525–535M Revenue /);
   assert.match(crdo, / 0\.525–0\.535 /);
   assert.match(en({ low: 2650, high: 2750, grossMarginPercent: null }), /Next quarter \$2\.65–2\.75B/);
   // A quarter Tech Phase derived from the full-year guidance is not called the company's own outlook.
   const implied = text(render({ lang: "en", outlookNote: { ja: "通期予想から算出", en: "Derived from full-year guidance" }, live: live({ numbers, summary, summaryAt: "2026-09-30T13:58:00Z", failed: false }) }));
-  assert.match(implied, /Next quarter \$60–63B Derived from full-year guidance/);
+  assert.match(implied, /Next quarter \$60–63B Revenue \+30\.8% QoQ · Next quarter Derived from full-year guidance/);
   assert.doesNotMatch(implied, /Company outlook/);
 });
 
