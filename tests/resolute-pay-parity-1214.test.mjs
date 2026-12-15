@@ -11,9 +11,9 @@ test('RESOLUTE card stop guide: heading, owner wording with RESOLUTE, only the �
   const view = read('../app/research/account/account-view.tsx');
   const fn = view.slice(view.indexOf('function ResoluteCardRenewalRows('));
   const stop = fn.slice(fn.indexOf('{card.stopRequested && <div'), fn.indexOf('\n  </>;'));
-  assert.ok(stop.includes('<Phrases text={t("カード決済の自動課金を止める", "Cancel automatic card payments")} />'));
-  // As PRO's guide (#1435): one sentence, never broken inside 「退会フォームを開き、」.
-  assert.ok(stop.includes('<Phrases text="下記の番号をコピーしたあとに" /><wbr /><span style={{ whiteSpace: "nowrap" }}>退会フォームを開き、</span><wbr /><Phrases text={"解約の手続きを進めてください。止めたあとも" + (until ?? "期間の終わり") + "まではRESOLUTEの通知サービスが使えます。"} />'));
+  assert.ok(stop.includes('{t("カード決済の自動課金を止める", "Cancel automatic card payments")}'));
+  // Owner, Dec 15: one plain sentence that simply flows (no phrase-only breaks).
+  assert.ok(stop.includes('"下記の番号をコピーしたあとに退会フォームを開き、解約の手続きを進めてください。止めたあとも" + (until ?? "期間の終わり") + "まではRESOLUTEの通知サービスが使えます。"'));
   assert.ok(stop.includes('"Copy the number below, then open the cancellation form and follow the steps. You can keep using RESOLUTE alerts until " + (until ?? "the end of the paid period") + "."'));
   assert.doesNotMatch(stop, /決済番号|Payment number|card\.paymentNumber\}/, 'no 決済番号 in the stop guide');
   assert.match(stop, /\{card\.autoChargeNumber && <div className=\{styles\.resStopBox\} data-card-numbers="">/);
