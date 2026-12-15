@@ -6,7 +6,7 @@ import sample from "@/lib/research/pro-experience-samples/themes.json";
 import namesFile from "@/lib/research/theme-stock-names.json";
 import { GenreWheel } from "../../themes/screen";
 import { ThemeCard } from "../../themes/detail";
-import { BasisLine, DivergingChart, PeriodPills, usePeriod, type ThemeData } from "../../themes/parts";
+import { BasisLine, DivergingChart, PeriodPills, UpdateLine, usePeriod, type ThemeData } from "../../themes/parts";
 import themeStyles from "../../themes/themes.module.css";
 import { useProOnly, useSampleHint } from "./frame";
 import styles from "./samples.module.css";
@@ -44,6 +44,10 @@ export default function ThemeRankingSample({ lang }: { lang: "ja" | "en" }) {
     <PeriodPills period={period} onChange={setPeriod} ja={ja} />
     <BasisLine data={data} period={period} ja={ja} />
     <DivergingChart ja={ja} onSelect={setOpen} rows={rows.map(item => ({ id: item.id, rank: item.rank, value: item.value, href: "", name: ja ? item.ja : item.en, tag: ja ? groupOf(item.group)?.ja : groupOf(item.group)?.en }))} />
-    <div className={themeStyles.fine}><p>{ja ? "強い順に、上から並びます。" : "Strongest first."}</p></div>
+    {/* Prod check, Dec 15: the footer of the real screen (themes/screen.tsx); the ordering note the owner removed there is gone here too. */}
+    <div className={themeStyles.fine}>
+      <UpdateLine data={data} ja={ja} />
+      <p className={themeStyles.provider}>{ja ? "提供：Twelve Data" : "Data: Twelve Data"}</p>
+    </div>
   </div>;
 }
