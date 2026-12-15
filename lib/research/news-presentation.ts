@@ -6,6 +6,7 @@ import { officialHeadlineJa } from './official-news-ja.ts';
 import { additionalNewsDetail } from './news-detail.ts';
 import { MARKETING_SHOWCASE_EN, MARKETING_SHOWCASE_JA } from './marketing-showcase.ts';
 import { CONCRETE_EVENT } from './wire-stories.ts';
+import { classifyAnnouncement } from './research-note-selection.ts';
 import { sideStory } from './side-stories.ts';
 
 const JAPANESE_CHARACTER = /[\u3040-\u30ff\u3400-\u9fff]/;
@@ -73,8 +74,21 @@ function marketingShowcase(item: OfficialUpdate) {
 // Weekly round-ups, robotaxi service-area changes and third parties' reactions (owner, Dec 13; lib/research/side-stories.ts).
 export const isNotNews = (item: OfficialUpdate) => NOT_NEWS.test(item.title) || NOT_NEWS.test(item.translationJa ?? '') || sideStory(item.title) || sideStory(item.translationJa ?? '') || marketingShowcase(item);
 
+/** Owner, Dec 15 (「全部弾いてんだろ？」 and 「いい記事まではずすなよ」): a post on a company's own blog or X account is ハイテク速報 news only
+ * when it announces something: the Research Note's announcement rules (results and guidance, M&A, contracts and partnerships, buybacks
+ * and dividends, executives, capacity, regulation, product launches; research-note-selection.ts) or a concrete event in its headline
+ * (CONCRETE_EVENT, as for company headlines). Tutorials, opinion and marketing posts, event promotions and explainers (「あなたのGPUは
+ * 遅くない。それはpipを待っているだけです」) are left out of the 速報 list, the home timeline and the notebook. IR releases, newsrooms and
+ * press centres are not affected. Publisher names are the monitor's ("NVIDIA Developer Blog", "Nebius Blog", "X · Nebius official"). */
+export const companyBlogOrSocial = (item: Pick<OfficialUpdate, 'publisher'>) => /\bblog\b/i.test(item.publisher ?? '') || /^X\s*·/.test(item.publisher ?? '');
+export function blogWithoutAnnouncement(item: OfficialUpdate) {
+  if (!companyBlogOrSocial(item)) return false;
+  const verdict = classifyAnnouncement(item.title);
+  return !(verdict && verdict !== 'exclude') && !CONCRETE_EVENT.test(item.title);
+}
+
 export function informativeOfficial(item: OfficialUpdate) {
-  if (socialChatter(item) || isNotNews(item)) return false;
+  if (blogWithoutAnnouncement(item) || socialChatter(item) || isNotNews(item)) return false;
   if (item.bodyJa || item.bodyEn || item.brief || item.newsCategory || item.generalSource || item.researchId) return true;
   const text = `${item.title} ${item.translationJa ?? ''}`.toLowerCase();
   const names = [...item.tickers, item.publisher.split(/\s+/)[0]].filter(name => name && name.length > 1);
