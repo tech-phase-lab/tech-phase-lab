@@ -1340,7 +1340,8 @@ class AutomaticMonitor:
             try:
                 if deep_analysis.run_once(self.db_path) == 'idle':
                     if deep_analysis.retry_old_holds(self.db_path) == 'idle':  # flag-gated one-off; idle otherwise
-                        deep_analysis.backfill_roster(self.db_path)  # flag-gated one-off (roster releases without an analysis)
+                        if deep_analysis.backfill_roster(self.db_path) == 'idle':  # flag-gated one-off (roster releases without an analysis)
+                            deep_analysis.repair_headlines(self.db_path)  # flag-gated one-off (Dec 15: long stored headlines)
             except Exception as exc:
                 log_publication_failure("deep-analysis-unavailable", exc)
             self.stop_event.wait(10)
