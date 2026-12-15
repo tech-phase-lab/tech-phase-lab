@@ -93,9 +93,128 @@ const BOX_TAIL_JA = /(?:・?(?:ホールディングス|グループ|コーポ�
 const BOX_VAGUE = /^(?:the|bank|first|new|united|american|national|general|federal|royal|global|southern|northern|western|eastern|north|south|east|west|central|pacific|atlantic|great|grand|department|ministry|office|government|state|city|republic|union|capital|ユナイテッド|アメリカン|ナショナル|ファースト|ゼネラル|ジェネラル|グローバル|パシフィック|サザン|ノーザン|セントラル|ニュー|ロイヤル|キャピタル|エンタープライズ)$/i;
 const BOX_LETTERS = /[A-Za-z\u3040-\u30ff\u3400-\u9fff]{2}/;
 const BOX_LINK_WORD = /^(?:of|and|&|\+|\/|the|for|de|du|la|le|des|der|und|y|e|in|at|on|a|-|–)$/i;
+/** Short names for the boxes whose name has no form that fits at the usual size (owner, Dec 15: text is never set smaller): the company's ticker
+ * where it has one, otherwise a short name it is known by. Keyed by the name the box would show. */
+const CHAIN_BOX_SHORT: Readonly<Record<string, string>> = Object.freeze({
+  "1847ホールディングス": "EFSH",
+  "1847 Holdings": "EFSH",
+  "4Mディフェンス": "4M",
+  "4M Defense": "4M",
+  "E4Aソリューションズ": "E4A",
+  "E4A Solutions": "E4A",
+  "GlobalWafers": "GWC",
+  "NBCユニバーサル": "NBCU",
+  "NBCUniversal": "NBCU",
+  "NBCUniversal Media": "NBCU",
+  "バイオテクノロジー・ソリューションズ": "BTS",
+  "Biotechnology Solutions": "BTS",
+  "アグリザーブス": "AgRes",
+  "アタイベックリー": "ATAI",
+  "AtaiBeckley": "ATAI",
+  "アビッドエクスチェンジ": "AVDX",
+  "AvidXchange": "AVDX",
+  "インターサージカル": "Intersurg",
+  "インターセクション": "Intersect",
+  "ウィンドストリーム": "WIN",
+  "ウェスファーマーズ(Bunnings)": "WES",
+  "ウッドブリッジ": "Woodbr",
+  "エレクトロペルー": "Electrop",
+  "エンドガストリック・ソリューションズ": "EndoGast",
+  "オクタファルマ": "Octa",
+  "オムニアメリカン・バンコープ": "OABC",
+  "OmniAmerican Bancorp": "OABC",
+  "オルダーウッズ・グループ": "Alderw",
+  "オンザマーケット": "OTMP",
+  "OnTheMarket": "OTMP",
+  "オートトレーダー・ドットコム": "AutoTrader",
+  "AutoTrader.com": "AutoTrader",
+  "カザトムプロム": "KAP",
+  "Kazatomprom": "KAP",
+  "カバフュージョン": "Kaba",
+  "カリオファーム": "KPTI",
+  "カーディオバスキュラー・システムズ": "CSII",
+  "Cardiovascular Systems": "CSII",
+  "ガルーダフード": "GOOD",
+  "キャピタル・グループ": "CapGroup",
+  "Capital Group": "CapGroup",
+  "キャピタル・バンコープ": "CBNK",
+  "Capital Bancorp": "CBNK",
+  "キャンバービュー・パートナーズ": "Camber",
+  "ギャンブリング・ドットコム・グループ": "GAMB",
+  "Gambling.com Group": "GAMB",
+  "クオンティニュアム": "Quantin",
+  "グローバル・グループ": "Global",
+  "The Global Group": "Global",
+  "グローバル・パートナーズ": "GLP",
+  "Global Partners": "GLP",
+  "サウスウェスタン・エナジー": "SWN",
+  "Southwestern Energy": "SWN",
+  "サスケハナ・インターナショナル・グループ": "SIG",
+  "Susquehanna International Group": "SIG",
+  "サンピエラーナ": "Sampier",
+  "サービスファースト・バンクシェアーズ": "SFBS",
+  "サーボトロニクス": "SVT",
+  "Servotronics": "SVT",
+  "ザルベジネフチ": "ZN",
+  "Zarubezhneft": "ZN",
+  "シストイミューン": "SystImm",
+  "ジェネレーションズ": "Generat",
+  "ストーンヘンジ・エナジー": "Stoneh",
+  "スプリングストーン・ファイナンシャル": "Springst",
+  "センターブリッジ・パートナーズ": "Centerbr",
+  "セントラル・バンコープ": "CEBK",
+  "Central Bancorp": "CEBK",
+  "チャンピオンX": "CHX",
+  "チームビューアー": "TMV",
+  "ティッセンクルップ": "TKA",
+  "thyssenkrupp": "TKA",
+  "テッセンデルロ・グループ": "TESB",
+  "テレパフォーマンス": "TEP",
+  "Teleperformance": "TEP",
+  "ディスタルモーション": "Distal",
+  "ニューラックスファーム": "Neurax",
+  "Neuraxpharm": "Neurax",
+  "ネオフォトニクス": "NPTN",
+  "NeoPhotonics": "NPTN",
+  "ノースブリッジ・パートナーズ": "NBP",
+  "バイオトロニック": "Biotronik",
+  "バイオベクトラ": "BioVectra",
+  "バンクファイナンシャル": "BFIN",
+  "BankFinancial": "BFIN",
+  "パシフィック・ファイナンシャル": "PFLC",
+  "Pacific Financial Corporation": "PFLC",
+  "ヒューベファーマ": "Huve",
+  "ファースト・バンクシェアーズ": "FBMS",
+  "The First Bancshares": "FBMS",
+  "フォルクスワーゲン": "VW",
+  "Volkswagen": "VW",
+  "Volkswagen Group": "VW",
+  "ブライトスピード": "Brightsp",
+  "プレミアフロー": "PREMIER",
+  "PREMIERflow": "PREMIER",
+  "プレーンズキャピタル": "PlainsCap",
+  "PlainsCapital Corporation": "PlainsCap",
+  "プログレッシブヘルス": "ProgHlth",
+  "ProgressiveHealth": "ProgHlth",
+  "ボンバルディア": "BBD",
+  "マイオサイエンス": "Myo",
+  "マルガリータヴィル": "Margarita",
+  "Margaritaville": "Margarita",
+  "ミッドウエストワン・ファイナンシャル": "MOFG",
+  "MidWestOne Financial Group": "MOFG",
+  "ミレカンパニー": "meere",
+  "meerecompany": "meere",
+  "ランゲージライン・ソリューションズ": "LangLine",
+  "LanguageLine Solutions": "LangLine",
+  "ランズヴィルクユン": "LV",
+  "Landsvirkjun": "LV",
+  "リマコーポレート": "Lima",
+  "LimaCorporate": "Lima",
+  "ワークモーション": "WorkMo",
+});
 export function chainBoxNames(full: string): string[] {
   const name = chainBoxName(full);
-  const out = [name];
+  const out = [name, ...(CHAIN_BOX_SHORT[name] ? [CHAIN_BOX_SHORT[name]] : [])];
   const bracket = /^(.+?)\s*[(（]([^()（）]+)[)）]$/.exec(name);
   const base = bracket ? bracket[1].trim() : name, inner = bracket?.[2].trim() ?? "";
   // The abbreviation in the brackets: 「京元電子(KYEC)」 -> 「KYEC」, 「米移民・関税執行局(ICE)」 -> 「ICE」.
@@ -115,12 +234,21 @@ export function chainBoxNames(full: string): string[] {
 }
 const boxLatin = (name: string) => !/[\u3040-\u30ff\u3400-\u9fff]/.test(name);
 const boxParts = (name: string) => boxLatin(name) ? name.split(/\s+/) : name.split(/[・＆&\s]+/);
-/** A box's last resort: the name's first word or ・-part alone ("Lee" of "Lee Telecommunications", 「アクシス」 of 「アクシス・コミュニケーションズ」),
- * used only when no form of chainBoxNames fits at a readable size; never a word that says nothing alone or a bare number. */
+/** A shorter form still: the name's first word or ・-part alone ("Lee" of "Lee Telecommunications", 「アクシス」 of 「アクシス・コミュニケーションズ」), or
+ * the first part of a joined name ("Essilor" of "EssilorLuxottica"); never a word that says nothing alone or a bare number. */
 export function chainBoxWord(full: string): string | null {
-  const name = chainBoxName(full).replace(/\s*[(（][^()（）]*[)）]$/, "").replace(/^The\s+/i, "").trim();
-  const parts = boxParts(name), word = parts[0]?.replace(/[,.]$/, "") ?? "";
+  const name = chainBoxName(full).replace(/\s*[(（][^()（）]*[)）]$/, "").replace(/^The\s+/i, "").replace(/\.(?:com|net|io)$/i, "").trim();
+  let parts = boxParts(name);
+  if (parts.length === 1) parts = name.split(/(?<=[a-z]{4})(?=[A-Z][a-z])/);
+  const word = parts[0]?.replace(/[,.]$/, "") ?? "";
   return parts.length > 1 && !BOX_VAGUE.test(word) && !BOX_LINK_WORD.test(word) && BOX_LETTERS.test(word) ? word : null;
+}
+/** The last resort: the initials of the English name's words ("Federal Home Loan Bank of Atlanta" -> "FHLBA"), without linking words and legal endings. */
+export function chainBoxInitials(full: string): string | null {
+  let name = chainBoxName(full).replace(/\s*[(（][^()（）]*[)）]$/, "");
+  for (let previous = ""; previous !== name;) { previous = name; name = name.replace(BOX_TAIL_EN, "").trim() || previous; }
+  const words = name.split(/[\s\-–/+&,]+/).filter(word => word && !BOX_LINK_WORD.test(word) && /^[A-Za-z]/.test(word));
+  return words.length >= 2 ? words.map(word => word[0].toUpperCase()).join("") : null;
 }
 export const chainNodeLabel = (company: Pick<ChainCompany, "ticker" | "name" | "name_en" | "listed">, lang: "ja" | "en") => chainBoxName(chainLabel(company, lang));
 /** SK hynix's map box shows its symbol 「SKHY」 like every other box (owner, Dec 14); its card and sources keep the name. */

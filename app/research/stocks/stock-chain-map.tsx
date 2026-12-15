@@ -1,6 +1,6 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { CHAIN_TAGS, chainAbove, chainBoxNames, chainBoxWord, chainCounts, chainLabel, chainNodeLabel, chainTag, chainTagGroup, chainTags, chainText } from "@/lib/research/chain-map-core";
+import { CHAIN_TAGS, chainAbove, chainBoxInitials, chainBoxNames, chainBoxWord, chainCounts, chainLabel, chainNodeLabel, chainTag, chainTagGroup, chainTags, chainText } from "@/lib/research/chain-map-core";
 import type { ChainCompany, ChainMapData, ChainSource, ChainTag, ChainTone } from "@/lib/research/chain-map-core";
 import { groupSources, needsPressMark, SourceList, useSourcesSlot } from "./source-list";
 import type { SourceBlock, SourceInput, SourceRow } from "./source-list";
@@ -77,45 +77,32 @@ export function chainSourceBlocks(data: ChainMapData, lang: "ja" | "en"): Source
   ]);
 }
 
-/** A company name on one line (owner pack fix-1213 §4): a name wider than its box is set smaller, that name only, never cut or wrapped. */
+/** The smallest size the ticker check below sets a ticker to end before the tone dots (owner, Dec 14). Names are never set smaller. */
 const MIN_NAME_PX = 7;
 const BOX_SYMBOL: Record<string, string> = { SKHY: "SKHY", Anthropic: "ANT" };
-/** What a box can say, longest first: a company shown by name has shorter forms too (chainBoxNames), and its first word as a last resort. */
-type BoxForms = { forms: string[]; word: string | null };
-const boxForms = (company: ChainCompany, lang: "ja" | "en"): BoxForms => {
-  const symbol = BOX_SYMBOL[company.ticker], name = chainNodeLabel(company, lang);
-  if (symbol) return { forms: [symbol], word: null };
-  return company.listed === false ? { forms: chainBoxNames(name), word: chainBoxWord(name) } : { forms: [name], word: null };
+/** What a box can say, in order of preference: the name, its shorter forms (chainBoxNames), its first word (chainBoxWord), for a Japanese box the
+ * English name and its shorter forms, and the initials of the English name (chainBoxInitials). */
+const boxForms = (company: ChainCompany, lang: "ja" | "en"): string[] => {
+  const symbol = BOX_SYMBOL[company.ticker], name = chainNodeLabel(company, lang), en = chainNodeLabel(company, "en");
+  if (symbol) return [symbol];
+  if (company.listed !== false) return [name];
+  const of = (label: string) => [...chainBoxNames(label), chainBoxWord(label) ?? ""];
+  return [...new Set([...of(name), ...(lang === "ja" ? of(en) : []), chainBoxInitials(en) ?? ""].filter(Boolean))];
 };
-/** Below this size a name tries its first word alone (chainBoxWord) before it is set smaller still. */
-const READABLE_NAME_PX = 8.5;
-/** How a name is set: on one line (""), on two lines broken between words ("keep") or anywhere a Japanese line may break ("any"). */
-type Two = "" | "keep" | "any";
-const TWO_ORDER: Two[] = ["", "keep", "any"];
-/** The largest size a name is set in on two lines: two lines of it fit the height of one line of the usual size and the gap above it. */
-const TWO_LINE_MAX_PX = 9;
-/** Each name's box shows the first of its forms that fits inside the box (owner, Dec 14: 「Lenovo Group」「京元電子(KYEC)」 ran out of their boxes:
- * 「2行にするか略して書くべき」). The box's own width is the measure; the name's line grows with its text, so its own width never showed the
- * overflow. A name with no form that fits on one line is set a little smaller, on one line or on two lines in the height the one line and the gap
- * above it take, so the box keeps its size; the first line leaves room for the tone dots. Returns the form each box shows. */
-function fitChipNames(board: HTMLElement, chips: Record<string, HTMLButtonElement | null>, formsOf: (id: string) => BoxForms | null) {
+/** Each name's box shows the first of its forms that fits inside the box on one line at the usual size (owner, Dec 14: 「Lenovo Group」「京元電子(KYEC)」
+ * ran out of their boxes; Dec 15: a name is never set smaller). The box's own width is the measure: the name's line grows with its text, so its
+ * own width never showed the overflow. Two lines at the usual size (2 × 14.7px) do not fit the box's 19.7px for the name, so a name is always
+ * written short instead. Returns the form each box shows. */
+function fitChipNames(board: HTMLElement, chips: Record<string, HTMLButtonElement | null>, formsOf: (id: string) => string[] | null) {
   const shown: Record<string, string> = {};
   // The forms are tried on a hidden copy of the box in a contained area of its own, so a try lays out that copy only, not the page.
   let host: HTMLElement | null = null;
   const text = document.createRange();
   for (const [id, chip] of Object.entries(chips)) {
-    const label = chip?.querySelector<HTMLElement>(":scope > b[data-long], :scope > b[data-name]"), { forms = [], word = null } = formsOf(id) ?? {};
-    if (!chip || !label || !forms.length) continue;
-    label.style.fontSize = ""; label.style.lineHeight = ""; label.style.height = ""; label.style.removeProperty("--dots"); label.style.removeProperty("--dots-h"); delete label.dataset.two;
-    const box = getComputedStyle(chip), style = getComputedStyle(label);
+    const label = chip?.querySelector<HTMLElement>(":scope > b[data-name]"), forms = formsOf(id);
+    if (!chip || !label || !forms?.length) continue;
+    const box = getComputedStyle(chip);
     const room = chip.clientWidth - parseFloat(box.paddingLeft) - parseFloat(box.paddingRight);
-    const base = parseFloat(style.fontSize), line = style.lineHeight, height = label.getBoundingClientRect().height + parseFloat(style.marginTop);
-    // Two lines start at the top of the box's inside, beside the dots: the first line ends before them, and a word too long for it moves under them.
-    const dots = chip.querySelector(":scope > span[aria-hidden]");
-    const inside = chip.getBoundingClientRect(), dotsRect = dots?.childElementCount ? dots.getBoundingClientRect() : null;
-    const dotsRoom = dotsRect ? Math.ceil(inside.right - parseFloat(box.borderRightWidth) - parseFloat(box.paddingRight) - dotsRect.left) + 2 : 0;
-    const dotsDown = dotsRect ? Math.ceil(dotsRect.bottom - inside.top - parseFloat(box.borderTopWidth) - parseFloat(box.paddingTop)) + 1 : 0;
-    const dotsSpace = (element: HTMLElement) => { element.style.setProperty("--dots", `${dotsRoom}px`); element.style.setProperty("--dots-h", `${dotsDown}px`); };
     if (!host) {
       host = document.createElement("div");
       host.className = chip.parentElement?.className ?? "";
@@ -125,54 +112,16 @@ function fitChipNames(board: HTMLElement, chips: Record<string, HTMLButtonElemen
     }
     const copy = chip.cloneNode(false) as HTMLElement, probe = label.cloneNode(false) as HTMLElement;
     copy.removeAttribute("aria-pressed");
-    // Laid out at the copy's own height, not stretched to the area's.
     Object.assign(copy.style, { width: `${chip.offsetWidth}px`, alignSelf: "start" });
     probe.removeAttribute("style");
-    Object.assign(probe.style, { width: `${room}px`, alignSelf: "start" });
-    dotsSpace(probe);
     copy.appendChild(probe);
     host.replaceChildren(copy);
-    // One line ends before the dots, as a ticker does (owner, Dec 14: OpenAI ran into them). Two lines break between words first ("keep").
-    const fits = (form: string, px: number, two: Two) => {
+    const fits = (form: string) => {
       probe.textContent = form;
-      probe.style.fontSize = `${px}px`;
-      if (two) probe.dataset.two = two; else delete probe.dataset.two;
       text.selectNodeContents(probe);
-      const rect = text.getBoundingClientRect(), left = probe.getBoundingClientRect().left;
-      return rect.right - left <= (two ? room : room - dotsRoom) + 0.25 && (!two || probe.getBoundingClientRect().height <= height + 0.25);
+      return text.getBoundingClientRect().width <= room + 0.25;
     };
-    // The largest size, in half pixels, at which a form fits a way of setting (0: none down to the smallest size). One line scales with the size.
-    const largest = (form: string, two: Two) => {
-      let px = two ? Math.min(TWO_LINE_MAX_PX, base) : base;
-      if (!two && !fits(form, px, two)) {
-        text.selectNodeContents(probe);
-        px = Math.min(px - 0.5, Math.floor(base * (room - dotsRoom) / Math.max(1, text.getBoundingClientRect().width) * 2) / 2);
-      }
-      while (px >= MIN_NAME_PX && !fits(form, px, two)) px -= 0.5;
-      return px >= MIN_NAME_PX ? px : 0;
-    };
-    // The largest size wins; at one size one line comes before two lines broken between words, before two lines broken anywhere, and the forms
-    // keep their order. The forms are tried at a readable size first, then with the first word alone (chainBoxWord) down to the smallest size.
-    const tries: [string, number, Two, number][] = [];
-    const all = word ? [...forms, word] : forms;
-    all.forEach((form, index) => tries.push([form, largest(form, ""), "", index]));
-    const best = () => {
-      for (const smallest of [READABLE_NAME_PX, MIN_NAME_PX]) {
-        const usable = tries.filter(([form, px]) => px >= smallest && (smallest === MIN_NAME_PX || forms.includes(form)));
-        if (usable.length) return usable.sort((x, y) => y[1] - x[1] || TWO_ORDER.indexOf(x[2]) - TWO_ORDER.indexOf(y[2]) || x[3] - y[3])[0];
-      }
-      return null;
-    };
-    // Two lines are tried only when no form fits one line above their largest size.
-    if (!tries.some(([form, px]) => px > TWO_LINE_MAX_PX && forms.includes(form)))
-      for (const two of ["keep", "any"] as const) all.forEach((form, index) => tries.push([form, largest(form, two), two, index]));
-    const pick = best();
-    const [form, px, two] = pick ?? [word ?? forms[forms.length - 1], MIN_NAME_PX, "any" as Two];
-    if (px !== base) label.style.fontSize = `${px}px`;
-    // A smaller name on one line keeps the line's height, so the box keeps its size and the label under it stays level with the other boxes'.
-    if (px !== base && !two) label.style.lineHeight = line;
-    if (two) { label.dataset.two = two; label.style.height = `${height}px`; dotsSpace(label); }
-    shown[id] = form;
+    shown[id] = forms.find(fits) ?? forms.reduce((short, form) => form.length < short.length ? form : short);
   }
   host?.remove();
   // A ticker that runs into the tone dots keeps the line every other box uses (owner, Dec 14: names line up across a row) and is set
@@ -278,8 +227,8 @@ export function StockChainMap({ data, lang, sample = false }: { data: ChainMapDa
   const chipOf = (company: ChainCompany) => {
     // SK hynix and Anthropic boxes show their symbols like the other boxes (owner, Dec 14); their cards keep the names. A long name shows the
     // first of its shorter forms that fits the box (fitChipNames).
-    const kinds = chainTags(data, company), { forms, word } = boxForms(company, lang), fitted = boxNames[company.id];
-    const label = fitted && (forms.includes(fitted) || fitted === word) ? fitted : forms[0];
+    const kinds = chainTags(data, company), forms = boxForms(company, lang), fitted = boxNames[company.id];
+    const label = fitted && forms.includes(fitted) ? fitted : forms[0];
     return <button type="button" key={company.id} ref={element => { chips.current[company.id] = element; }} className={`${styles.chip} ${related(company.id) ? styles.on : ""}`}
       data-tone={kinds[0]} onClick={() => select(company.id)} aria-pressed={sel === company.id}>
       <span className={styles.dots} aria-hidden="true">{kinds.map(kind => <i key={kind} data-tone={kind} />)}</span>
