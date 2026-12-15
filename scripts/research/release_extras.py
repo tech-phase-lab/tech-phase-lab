@@ -21,6 +21,8 @@ PER_SHARE = r'\$(\d+\.\d{2})\b'
 PRIOR_AMOUNT = r'(?:,? compared to (a (?:net )?loss of )?' + AMOUNT + r')?'
 PRIOR_SHARE = r'(?:,? compared (?:to|with) (a (?:net )?loss of )?' + PER_SHARE + r')?'
 GAP = r'[^$.;•]{0,120}?'
+# a growth rate stated right after the figure, year over year only (Salesforce, Dec 2: "$4.14, up 27% Y/Y")
+STATED_UP = r'(?:,? (up|down) \(?(\d+(?:\.\d+)?)%\)? (?:Y/Y|year[- ]over[- ]year))?'
 NOT_RANGE = r'(?!\s*(?:to|-|\u2013|and)\s*\$)'
 
 LABELS = {
@@ -40,7 +42,7 @@ LABELS = {
 SENTENCES = (
     # never a range: "Non-GAAP diluted net income per share of $4.05 to $4.35" is Lumentum's outlook, not its result (Nov 28)
     ('adjusted-eps', re.compile(r'(?i:non-GAAP (?:diluted )?(?:net income|earnings) per (?:diluted )?share)' + GAP + r' (?:was|of) '
-                                + PER_SHARE + NOT_RANGE + PRIOR_SHARE), 'share'),
+                                + PER_SHARE + NOT_RANGE + PRIOR_SHARE + STATED_UP), 'share'),
     # "record non-GAAP diluted EPS of $9.45" (Dell), "non-GAAP diluted EPS was $1.22" (KLA): the words right before the figure, so an
     # outlook ("non-GAAP diluted EPS guidance of $29.68") never matches
     ('adjusted-eps', re.compile(r'(?<![A-Za-z-])(?i:non-GAAP (?:fully )?diluted EPS) (?:was|of) ' + PER_SHARE + NOT_RANGE + PRIOR_SHARE), 'share'),
@@ -68,7 +70,7 @@ OUTLOOK_RANGE = re.compile(r'(?i:(?:total )?revenue) (?:is expected to be |expec
                            + AMOUNT.replace(r'\s?(billion|million)\b', r'\s?(billion|million)?') + r' (?:and|to|-) ' + AMOUNT)
 
 
-MAX_FACTS = 24  # lib/research/market-results.ts accepts the same number
+MAX_FACTS = 40  # lib/research/market-results.ts accepts the same number (Dec 15: every figure the release states)
 OUTLOOK_HEADING = re.compile(r'(?:Financial|Business) Outlook\b|\bOutlook(?=[A-Z•:])')
 
 
@@ -98,8 +100,9 @@ def sentence_facts(head):
             g = m.groups()
             if kind == 'share':
                 value = flash.per_share(Decimal(g[0]))
-                prior = None if g[2] is None else flash.per_share(-Decimal(g[2]) if g[1] else Decimal(g[2]))
-                rows.append((value, prior, None))
+                prior = None if len(g) < 3 or g[2] is None else flash.per_share(-Decimal(g[2]) if g[1] else Decimal(g[2]))
+                growth = (('+' if g[3] == 'up' else '-') + g[4] + '%') if len(g) > 4 and g[4] else None
+                rows.append((value, prior, growth))
             elif kind == 'amount' and key == 'data-center-revenue':
                 rows.append((flash.money_millions(millions(g[0], g[1])), None, ('+' + g[2] + '%') if g[2] else None))
             elif kind == 'amount':
@@ -113,7 +116,9 @@ def sentence_facts(head):
                 rows.append((g[0] + '%', (g[1] + '%') if g[1] else None, None))
         picked = one(rows) if rows else None
         if picked is None and rows and len({r[0] for r in rows}) == 1:
-            picked = (rows[0][0], None, None)  # the same figure, once with its comparison and once without: keep the figure only
+            # the same figure, once with its comparison and once without: keep the comparison only when no sentence states another
+            priors, growths = {r[1] for r in rows if r[1]}, {r[2] for r in rows if r[2]}
+            picked = (rows[0][0], priors.pop() if len(priors) == 1 else None, growths.pop() if len(growths) == 1 else None)
         if picked:
             found.append((key, *picked))
     arr = {(flash.money_millions(millions(m[2], m[3])), '+' + m[1] + '%') for m in ARR.finditer(head)}
@@ -396,13 +401,20 @@ def broadcom_highlights(flat):
             continue
         a, b = Decimal(r[3].replace(',', '')), Decimal(r[4].replace(',', ''))
         out.append((key, flash.per_share(a) if kind == 'share' else flash.money_millions(a), flash.per_share(b) if kind == 'share' else flash.money_millions(b), None))
-    seg = re.search(r'Net revenue by segment \(Dollars in millions\) Q\d \d\d Q\d \d\d Change Semiconductor solutions \$ ([\d,]+) \d+ % \$ ([\d,]+) \d+ % [+-]\d+ % '
-                    r'Infrastructure software ([\d,]+) \d+ ([\d,]+) \d+ [+-]\d+ % Total net revenue \$ ([\d,]+) 100 % \$ ([\d,]+) 100 %', flat)
+    seg = re.search(r'(?:Net r|R)evenue by segment \(Dollars in millions\) Q\d \d\d Q\d \d\d Change Semiconductor solutions \$ ([\d,]+) \d+ % \$ ([\d,]+) \d+ % [+-]\d+ % '
+                    r'Infrastructure software ([\d,]+) \d+ ([\d,]+) \d+ [+-]\d+ % Total (?:net )?revenue \$ ([\d,]+) 100 % \$ ([\d,]+) 100 %', flat)
     if seg:
         v = [Decimal(x.replace(',', '')) for x in seg.groups()]
         if v[0] + v[2] == v[4] and v[1] + v[3] == v[5]:  # the segments add up in both columns
             out += [('segment-semiconductor-revenue', flash.money_millions(v[0]), flash.money_millions(v[1]), None, ('半導体ソリューション', 'Semiconductor solutions')),
                     ('segment-software-revenue', flash.money_millions(v[2]), flash.money_millions(v[3]), None, ('インフラソフトウェア', 'Infrastructure software'))]
+    # Dec 15: the cash-flow table under the highlights ("Cash flow from operations $ 14,289 $ 7,703 +85 % Free cash flow $ 13,344 $ 7,466 +79 %")
+    cf = re.search(r'\(Dollars in millions\) Q(\d) (\d\d) Q\1 (\d\d) Change Cash flow from operations \$ ([\d,]+) \$ ([\d,]+) [+-]\d+ % '
+                   r'Free cash flow \$ ([\d,]+) \$ ([\d,]+) [+-]\d+ %', flat[m.start():m.end() + 1500])
+    if cf and int(cf[2]) - int(cf[3]) == 1:
+        v = [Decimal(x.replace(',', '')) for x in cf.groups()[3:]]
+        out += [('operating-cash-flow', flash.money_millions(v[0]), flash.money_millions(v[1]), None),
+                ('free-cash-flow', flash.money_millions(v[2]), flash.money_millions(v[3]), None)]
     return out
 
 
@@ -716,6 +728,232 @@ def release_points(flat):
     return points
 
 
+# ---- the GAAP-to-non-GAAP reconciliation tables (Dec 15, owner: 「取得の段階で全部とれるようにしなさい」) ---------------------------------
+# ORCL's card showed its adjusted EPS without the year-earlier figure, ADBE's none at all: both releases print them only in their
+# reconciliation table. A non-GAAP row is read only from a table whose GAAP row of the same measure gives exactly the GAAP figures the
+# table parser already read (this quarter and a year earlier), so the columns are known to be those two quarters.
+CELL_NUM = r'\$? ?(\(?[\d,]+(?:\.\d+)?\)?)'
+RECONCILED = (
+    # (non-GAAP key, GAAP key, GAAP row label, non-GAAP row label)
+    ('adjusted-eps', 'eps', r'GAAP diluted (?:net income|earnings) per (?:common )?share', r'Non-GAAP diluted (?:net income|earnings) per (?:common )?share'),
+    ('adjusted-operating-income', 'operating-income', r'GAAP (?:operating income|income from operations)',
+     r'Non-GAAP (?:operating income|income from operations)'),
+    ('adjusted-net-income', 'net-income', r'GAAP net income(?: attributable to [A-Za-z .,]{1,40}?)?', r'Non-GAAP net income(?: attributable to [A-Za-z .,]{1,40}?)?'),
+)
+
+
+def _cell(text, scale):
+    negative = text.startswith('(')
+    value = Decimal(text.strip('()').replace(',', '')) * scale
+    return -value if negative else value
+
+
+def reconciled_non_gaap(flat, facts):
+    """[(adjusted key, this quarter, a year earlier, None)] from a reconciliation table whose first two columns are this quarter and the
+    same quarter a year earlier (Adobe: 'Three Months Ended ... Twelve Months Ended'), proven by the GAAP row matching the parsed figures."""
+    known = {f[0]: f for f in facts}
+    out = []
+    for key, gaap_key, gaap_label, non_label in RECONCILED:
+        gaap = known.get(gaap_key)
+        if key in known or not gaap or len(gaap) < 3 or not gaap[2]:
+            continue
+        found = set()
+        # footnote marks after a label ("Non-GAAP net income (3) $ 1,039", ServiceNow) are skipped, never read as a figure
+        note = r'(?: ?\(\d\))*'
+        for m in re.finditer(r'(?<![A-Za-z-])' + gaap_label + note + r' ' + CELL_NUM + r' ' + CELL_NUM + r'(?= )', flat):
+            for scale in (Decimal(1), Decimal('0.001')):
+                fmt = (lambda v: flash.per_share(v)) if key == 'adjusted-eps' else (lambda v: flash.money_millions(v))
+                if key == 'adjusted-eps' and scale != 1:
+                    continue
+                try:
+                    now, ago = _cell(m[1], scale), _cell(m[2], scale)
+                except Exception:  # noqa: BLE001
+                    continue
+                if (fmt(now), fmt(ago)) != (gaap[1], gaap[2]):
+                    continue
+                r = re.compile(r'(?<![A-Za-z-])' + non_label + note + r' ' + CELL_NUM + r' ' + CELL_NUM + r'(?= )').search(flat, m.end(), m.end() + 2500)
+                if r:
+                    a, b = _cell(r[1], scale), _cell(r[2], scale)
+                    if key != 'adjusted-eps' or (a > 0 and b > 0):
+                        found.add((fmt(a), fmt(b)))
+        if len(found) == 1:
+            a, b = found.pop()
+            out.append((key, a, b, None))
+    return out
+
+
+def oracle_reconciliation(flat):
+    """Oracle's 'RECONCILIATION OF SELECTED GAAP MEASURES TO NON-GAAP MEASURES' (three months first): each row GAAP, Adj., Non-GAAP for
+    this year and then a year earlier. A row is taken only when GAAP + Adj. = Non-GAAP in both years; the non-GAAP EPS also has to be
+    the non-GAAP net income available to common shareholders over the diluted shares (to the cent)."""
+    m = re.search(r'RECONCILIATION OF SELECTED GAAP MEASURES TO NON-GAAP MEASURES ?\(1\) \(\$ in millions, except per share data\) Three Months Ended', flat)
+    if not m or 'Oracle' not in flat[:3000]:
+        return []
+    block = flat[m.end():m.end() + 3000]
+    n = r'\$? ?(\(?[\d,]+(?:\.\d+)?\s?\)?|—)'
+    def row(label, cells=6):
+        r = re.findall(label + ' ' + ' '.join([n] * cells) + '(?= )', block)
+        if len(r) != 1:
+            return None
+        try:
+            return [Decimal(0) if c == '—' else _cell(c.replace(' ', ''), Decimal(1)) for c in r[0]]
+        except Exception:  # noqa: BLE001
+            return None
+    out = []
+    adds = lambda v: abs(v[0] + v[1] - v[2]) <= 1 and abs(v[3] + v[4] - v[5]) <= 1
+    op = row('OPERATING INCOME')
+    if op and adds(op):
+        out.append(('adjusted-operating-income', flash.money_millions(op[2]), flash.money_millions(op[5]), None))
+    common = row('NET INCOME AVAILABLE TO COMMON SHAREHOLDERS')
+    if common and adds(common):
+        out.append(('adjusted-net-income', flash.money_millions(common[2]), flash.money_millions(common[5]), None))
+        eps = row('DILUTED EARNINGS PER SHARE ATTRIBUTABLE TO COMMON SHAREHOLDERS', 4)
+        shares = row('DILUTED WEIGHTED AVERAGE COMMON SHARES OUTSTANDING')
+        if eps and shares and shares[2] > 0 and shares[5] > 0 \
+                and abs(common[2] / shares[2] - eps[1]) <= Decimal('0.01') and abs(common[5] / shares[5] - eps[3]) <= Decimal('0.01'):
+            out.append(('adjusted-eps', flash.per_share(eps[1]), flash.per_share(eps[3]), None))
+    return out
+
+
+def oracle_outlook(flat, period):
+    """Oracle's 'Guidance for Q3 FY 2027' bullets (Dec 14: constant currency and USD stated apart) and 'Guidance for Full FY 2027'. The
+    USD figures are taken (the card's currency); a full-year floor ('above $90 billion') is kept as a floor ('>$90B')."""
+    want = following_quarter(period)
+    out = []
+    if not want or 'Oracle' not in flat[:3000]:
+        return out
+    m = re.search(r'forward-looking guidance for Q([1-4]) FY ?(20\d\d): ?(.{0,900}?)Guidance for Full FY ?(20\d\d)(.{0,400})', flat)
+    if not m or (int(m[1]), int(m[2])) != want:
+        return out
+    q, fy = m[3], m[5]
+    usd = r'(?:in constant currency and USD|in constant currency and between (\d+)% and (\d+)% in USD)'
+    g = re.search(r'Total revenues are expected to grow between (\d+)% and (\d+)% ' + usd, q)
+    if g:
+        lo, hi = (g[3], g[4]) if g[3] else (g[1], g[2])
+        if int(lo) < int(hi):
+            out.append(('guidance-revenue-growth', f'{lo}%-{hi}%', None, None, ('次四半期見通し 売上高の伸び（前年比・ドル建て）', 'Next-quarter guidance Revenue growth (USD)')))
+    e = re.search(r'Non-GAAP earnings per share ?\d? is expected to be between \$(\d+\.\d\d) and \$(\d+\.\d\d)(?: in constant currency and between \$(\d+\.\d\d) and \$(\d+\.\d\d))? in (?:constant currency and )?USD', q)
+    if e:
+        lo, hi = (e[3], e[4]) if e[3] else (e[1], e[2])
+        if Decimal(lo) < Decimal(hi):
+            out.append(('guidance-adjusted-eps', flash.per_share(Decimal(lo)) + '-' + flash.per_share(Decimal(hi)), None, None,
+                        ('次四半期見通し 調整後EPS', 'Next-quarter guidance Adjusted EPS')))
+    _nxt, fiscal = _release_horizons(period)
+    if int(m[4]) == fiscal:
+        floor = lambda word: '>' if word == 'above' else '>=' if 'least' in word else ''
+        r = re.search(r'expect total revenue (above|of at least|to be at least|of) \$(\d+(?:\.\d+)?) billion', fy)
+        if r:
+            out.append(('guidance-fy-revenue', floor(r[1]) + flash.money_millions(millions(r[2], 'billion')), None, None,
+                        ('通期見通し 売上高', 'Full-year guidance Revenue')))
+        r = re.search(r'non-GAAP earnings per share ?\d? (above|of at least|to be at least|of) \$(\d+\.\d\d)', fy)
+        if r:
+            out.append(('guidance-fy-adjusted-eps', floor(r[1]) + flash.per_share(Decimal(r[2])), None, None,
+                        ('通期見通し 調整後EPS', 'Full-year guidance Adjusted EPS')))
+    return out
+
+
+def eps_targets(flat, period):
+    """Per-share outlooks in two layouts (Dec 15):
+    - Adobe: "first quarter FY2027 targets: Total revenue $7.30 billion to $7.35 billion Earnings per share1 GAAP: $5.70 to $5.75 Non-GAAP:
+      $7.30 to $7.35 1Targets assume non-GAAP operating margin of ~46.5%" and the same for the fiscal year;
+    - Salesforce: "Q4 FY27 Guidance GAAP Non-GAAP(1) Revenue ... Diluted net income per share $1.42 - $1.44 $3.39 - $3.41" and
+      "Full Year FY27 Guidance GAAP Non-GAAP(1) ... Operating margin 20.0% 34.3% Diluted net income per share $10.63 - $10.65 $17.31 - $17.33".
+    Each horizon is the next quarter or the fiscal year in progress, named right before the figures."""
+    nxt, fiscal = _release_horizons(period)
+    out = []
+    if not nxt:
+        return out
+    def horizon(before):
+        found = list(HORIZON.finditer(before))
+        if not found:
+            return None
+        kind, when = _horizon(found[-1])
+        return 'quarter' if (kind, when) == nxt else 'year' if kind == 'year' and fiscal is not None and when == fiscal else None
+    rng = lambda a, b: flash.per_share(Decimal(a)) + '-' + flash.per_share(Decimal(b)) if Decimal(a) < Decimal(b) else (flash.per_share(Decimal(a)) if a == b else None)
+    seen = {}
+    def add(key, value, labels):
+        if value is None:
+            return
+        seen.setdefault(key, (set(), labels))[0].add(value)
+    for m in re.finditer(r'targets: Total revenue \$[\d.]+ billion to \$[\d.]+ billion Earnings per share ?\d? GAAP: \$(\d+\.\d\d) to \$(\d+\.\d\d) Non-GAAP: '
+                         r'\$(\d+\.\d\d) to \$(\d+\.\d\d)(?: ?\d?Targets assume non-GAAP operating margin of ~?(\d+(?:\.\d+)?)%)?', flat):
+        h = horizon(flat[max(0, m.start() - 120):m.start()])
+        if not h:
+            continue
+        p = '' if h == 'quarter' else 'fy-'
+        span = ('次四半期見通し', 'Next-quarter guidance') if h == 'quarter' else ('通期見通し', 'Full-year guidance')
+        add(f'guidance-{p}eps', rng(m[1], m[2]), (f'{span[0]} EPS', f'{span[1]} EPS'))
+        add(f'guidance-{p}adjusted-eps', rng(m[3], m[4]), (f'{span[0]} 調整後EPS', f'{span[1]} Adjusted EPS'))
+        if m[5]:
+            add(f'guidance-{p}adjusted-operating-margin', f'{m[5]}%', (f'{span[0]} 調整後営業利益率', f'{span[1]} Adjusted operating margin'))
+    for m in re.finditer(r'(Q[1-4] FY ?\d\d|Full Year FY ?\d\d) Guidance GAAP Non-GAAP ?(?:\(\d\))? (.{0,700}?)(?= Q[1-4] FY ?\d\d Guidance| Full Year FY ?\d\d Guidance| \(1\)|$)', flat):
+        h = horizon(m[1].replace('Full Year', 'fiscal year'))
+        if not h:
+            continue
+        p = '' if h == 'quarter' else 'fy-'
+        span = ('次四半期見通し', 'Next-quarter guidance') if h == 'quarter' else ('通期見通し', 'Full-year guidance')
+        e = re.search(r'Diluted net income per share \$(\d+\.\d\d) - \$(\d+\.\d\d) \$(\d+\.\d\d) - \$(\d+\.\d\d)', m[2])
+        if e:
+            add(f'guidance-{p}eps', rng(e[1], e[2]), (f'{span[0]} EPS', f'{span[1]} EPS'))
+            add(f'guidance-{p}adjusted-eps', rng(e[3], e[4]), (f'{span[0]} 調整後EPS', f'{span[1]} Adjusted EPS'))
+        o = re.search(r'(?<![A-Za-z-])Operating margin (\d+(?:\.\d+)?)% (\d+(?:\.\d+)?)%', m[2])
+        if o:
+            add(f'guidance-{p}operating-margin', f'{o[1]}%', (f'{span[0]} 営業利益率', f'{span[1]} Operating margin'))
+            add(f'guidance-{p}adjusted-operating-margin', f'{o[2]}%', (f'{span[0]} 調整後営業利益率', f'{span[1]} Adjusted operating margin'))
+    for key, (values, labels) in seen.items():
+        if len(values) == 1:
+            out.append((key, values.pop(), None, None, labels))
+    return out
+
+
+MARGIN_OUTLOOK = re.compile(r'(?<![A-Za-z-])(?:(?P<non>[Nn]on-GAAP) )?operating (?:margin(?: ?\(\d\))? of|income guidance of approximately) ~?(?P<v>\d+(?:\.\d+)?)(?:%| percent)(?! (?:to|-))')
+
+
+def margin_outlooks(flat, period):
+    """An operating-margin outlook stated as one rate (Dec 15): Snowflake's "For the fourth quarter of fiscal 2027, the company expects:
+    ... •Non-GAAP operating margin(2) of 15.5%" and Broadcom's "First quarter non-GAAP operating income guidance of approximately 66
+    percent of projected revenue". The last period phrase before the figure must name the next quarter or the fiscal year in progress,
+    with an outlook word between them; one value per horizon."""
+    nxt, fiscal = _release_horizons(period)
+    if not nxt:
+        return []
+    found = {}
+    for m in MARGIN_OUTLOOK.finditer(flat):
+        before = flat[max(0, m.start() - 600):m.start()]
+        horizons = list(HORIZON.finditer(before))
+        if not horizons or not OUTLOOK_WORD.search(before[horizons[-1].start():] + m[0]):
+            continue
+        if re.search(r'(?i)previous|prior|was\s*$|compared', flat[max(0, m.start() - 40):m.start()]):
+            continue
+        kind, when = _horizon(horizons[-1])
+        h = 'quarter' if (kind, when) == nxt else 'year' if kind == 'year' and fiscal is not None and when == fiscal else None
+        if not h:
+            continue
+        key = 'guidance-' + ('' if h == 'quarter' else 'fy-') + ('adjusted-' if m['non'] else '') + 'operating-margin'
+        found.setdefault(key, set()).add(m['v'] + '%')
+    out = []
+    for key, values in found.items():
+        if len(values) == 1:
+            span = ('次四半期見通し', 'Next-quarter guidance') if '-fy-' not in key else ('通期見通し', 'Full-year guidance')
+            name = ('調整後営業利益率', 'Adjusted operating margin') if 'adjusted' in key else ('営業利益率', 'Operating margin')
+            out.append((key, values.pop(), None, None, (f'{span[0]} {name[0]}', f'{span[1]} {name[1]}')))
+    return out
+
+
+def cash_flow_sentences(flat):
+    """Oracle (Dec 14): "Oracle generated Q2 operating cash flow of $6.4 billion" and "Free cash flow for the quarter was negative $24.4
+    billion" (a quarter's figures named as such; one value each)."""
+    out = []
+    ocf = {flash.money_millions(millions(m[1], m[2])) for m in re.finditer(r'\bQ[1-4] operating cash flow of ' + AMOUNT, flat)}
+    if len(ocf) == 1:
+        out.append(('operating-cash-flow', ocf.pop(), None, None))
+    fcf = {flash.money_millions((-1 if m[1] else 1) * millions(m[2], m[3]))
+           for m in re.finditer(r'(?i:free cash flow) for the quarter was (negative )?' + AMOUNT, flat)}
+    if len(fcf) == 1:
+        out.append(('free-cash-flow', fcf.pop(), None, None))
+    return out
+
+
 def supplement(text, parsed):
     """`parsed` with the extra figures appended (keys it already has are kept as they are). Never raises: on any error the
     table parser's result is returned unchanged."""
@@ -735,7 +973,10 @@ def supplement(text, parsed):
         stated = with_stated_ranges(stated, common_all)  # a midpoint never stands for a range the release states (VRT, Dec 10)
         common = [f for f in common_all
                   if not any(g[0].startswith('guidance-') and same_value(g[1], f[1]) for g in [*parsed['facts'], *stated])]
-        for fact in [(*f, None) if len(f) == 3 else f for f in parsed.get('tables', [])] + table_margins(flat) + nebius_statement(flat) + broadcom_highlights(flat) + tsmc_table(flat) + sentence_facts(head) + table_guidance(flat) + stated + common:
+        period = parsed.get('period')
+        more = oracle_reconciliation(flat) + reconciled_non_gaap(flat, parsed['facts']) + cash_flow_sentences(flat)
+        outlook_more = oracle_outlook(flat, period) + eps_targets(flat, period) + margin_outlooks(flat, period)
+        for fact in [(*f, None) if len(f) == 3 else f for f in parsed.get('tables', [])] + table_margins(flat) + nebius_statement(flat) + broadcom_highlights(flat) + tsmc_table(flat) + more + sentence_facts(head) + table_guidance(flat) + stated + common + outlook_more:
             if fact[0] in have:
                 # the same figure without its year-earlier value: a table that prints both fills it in (TSMC's gross margin)
                 i = next(i for i, f in enumerate(facts_now) if f[0] == fact[0])

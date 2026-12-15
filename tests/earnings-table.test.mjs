@@ -121,7 +121,7 @@ test('the issuer flash may carry up to 16 figures, new keys and a stated growth 
   const [parsed] = parseResultBriefs([brief]);
   assert.equal(parsed.facts.length, 13);
   assert.deepEqual(parsed.facts.find(x => x.key === 'arr').comparisons, { growth: '+25%' });
-  assert.throws(() => parseResultBriefs([{ ...brief, facts: [...crwd, ...crwd] }]));
+  assert.throws(() => parseResultBriefs([{ ...brief, facts: [...crwd, ...crwd, ...crwd, ...crwd] }]));  // over 40 (MAX_FACTS, Dec 15)
 });
 
 test('the results card has no per-card provider or disclaimer lines; the provider is credited once under the list', () => {

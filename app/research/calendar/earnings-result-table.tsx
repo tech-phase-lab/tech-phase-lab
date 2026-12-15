@@ -34,16 +34,56 @@ function useConsensus(ticker: string, at: string, facts: ResultFact[]): { consen
   return found.for === signature ? found : { consensus: null, key: null };
 }
 
+/** The quotes behind 「アフター」 / 「時間外」 (owner, Dec 15: the move appeared after the rest of the card). Every card of the list mounts in
+ * the same commit; each used to send its own request, so the move came last and, for a visitor who is not signed in, a list of
+ * cards could meet the per-address limit. The cards' tickers are now asked for together in one request (up to 100, the route's
+ * limit), and an answer is kept for this page, so a card opened, or drawn again (language, period), shows the move at once. */
+const QUOTE_TTL_MS = 60_000;
+const quoteCache = new Map<string, { at: number; quote: ReactionQuote | null }>();
+const quoteWaiters = new Map<string, ((quote: ReactionQuote | null) => void)[]>();
+let quoteBatch: Set<string> | null = null;
+function cachedQuote(ticker: string): ReactionQuote | null | undefined {
+  const hit = quoteCache.get(ticker);
+  return hit && Date.now() - hit.at < QUOTE_TTL_MS ? hit.quote : undefined;
+}
+function requestQuote(ticker: string, done: (quote: ReactionQuote | null) => void) {
+  const waiting = quoteWaiters.get(ticker);
+  if (waiting) { waiting.push(done); return; }
+  quoteWaiters.set(ticker, [done]);
+  if (!quoteBatch) {
+    const batch = quoteBatch = new Set<string>();
+    queueMicrotask(() => {
+      quoteBatch = null;
+      const tickers = [...batch];
+      for (let i = 0; i < tickers.length; i += 100) {
+        const part = tickers.slice(i, i + 100);
+        fetch(`/api/research/market/quotes?tickers=${part.map(encodeURIComponent).join(",")}`, { cache: "no-store" })
+          .then(r => r.ok ? r.json() : null).catch(() => null).then(body => {
+            for (const t of part) {
+              const quote = (body?.quotes?.[t] ?? null) as ReactionQuote | null;
+              if (body) quoteCache.set(t, { at: Date.now(), quote });
+              const listeners = quoteWaiters.get(t) ?? [];
+              quoteWaiters.delete(t);
+              for (const listener of listeners) listener(quote);
+            }
+          });
+      }
+    });
+  }
+  quoteBatch.add(ticker);
+}
+
 /** The move after the release, large at the top right (見本_決算カード.png): the extended session first (時間外 / プレマーケット), then the
  * regular session's (翌日 / 当日 / its date). 「取得中」 until a move stamped after the release exists. */
 function ReleaseMove({ ticker, releasedAt, lang }: { ticker: string; releasedAt: string; lang: "ja" | "en" }) {
   const ja = lang === "ja";
-  const [quote, setQuote] = useState<ReactionQuote | null>(null);
+  const [found, setFound] = useState<{ ticker: string; quote: ReactionQuote | null } | null>(null);
+  const quote = found?.ticker === ticker ? found.quote : cachedQuote(ticker) ?? null;
   useEffect(() => {
-    const controller = new AbortController();
-    fetch(`/api/research/market/quotes?tickers=${encodeURIComponent(ticker)}`, { signal: controller.signal, cache: "no-store" })
-      .then(r => r.ok ? r.json() : null).then(body => setQuote(body?.quotes?.[ticker] ?? null)).catch(() => {});
-    return () => controller.abort();
+    if (cachedQuote(ticker) !== undefined) return;
+    let live = true;
+    requestQuote(ticker, answer => { if (live) setFound({ ticker, quote: answer }); });
+    return () => { live = false; };
   }, [ticker]);
   const lines = reactionLines(quote, releasedAt);
   const regular = lines.find(line => line.label === "通常取引"), extended = lines.find(line => line !== regular);

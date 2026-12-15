@@ -67,6 +67,9 @@ const isPerShare = (key: string) => /(^|-)eps$/.test(key);  // eps, adjusted-eps
 /** An outlook exactly as the release writes it: "$3.9B ± 5%" -> 39.0億ドル ±5%; "$645M-$655M" -> 6.45〜6.55億ドル; "$1.47 ± $0.09" ->
  * 1.47ドル ±0.09; "65.0%-67.0%" -> 65.0〜67.0%. */
 export function outlookValue(key: string, value: string): Text | null {
+  // a floor (Oracle's full year, Dec 14: "total revenue above $90 billion" -> ">$90B" -> 900億ドル超; ">=" -> 以上)
+  const floor = /^(>=?)(.+)$/.exec(value);
+  if (floor) { const v = outlookValue(key, floor[2]); return v ? { ja: `${v.ja}${floor[1] === ">" ? "超" : "以上"}`, en: `${floor[1] === ">" ? "Above" : "At least"} ${v.en}` } : null; }
   const percent = /^(\d+(?:\.\d+)?)%(?:-(\d+(?:\.\d+)?)%)?$/.exec(value);
   if (percent) return percent[2] ? { ja: `${percent[1]}〜${percent[2]}%`, en: `${percent[1]}–${percent[2]}%` } : { ja: value, en: value };
   const pctBand = /^(.+?) ± (\d+(?:\.\d+)?%)$/.exec(value);
@@ -92,6 +95,7 @@ export function outlookValue(key: string, value: string): Text | null {
 }
 /** An outlook's midpoint, for comparing it with the expectation (§3: 見通しは中央値で比べる). */
 function outlookMid(value: string): number | null {
+  if (value.startsWith(">")) return null;  // a floor has no midpoint to compare
   const percent = /^(\d+(?:\.\d+)?)%(?:-(\d+(?:\.\d+)?)%)?$/.exec(value);
   if (percent) return (Number(percent[1]) + Number(percent[2] ?? percent[1])) / 2;
   const band = /^(.+?) ± /.exec(value);
@@ -250,7 +254,7 @@ export function earningsCard(facts: ResultFact[], points: ReleasePoint[] = [], e
     if (twin && !adjusted) drafts.others.push({ ...d, label: { ja: `見通し ${label.ja}`, en: `Outlook ${label.en}` } });
     else drafts.outlook.push(d);
   }
-  const rank = (key: string) => { const i = ["revenue", "gross-margin", "operating-margin", "operating-expenses", "eps"].indexOf(key.replace(/^guidance-(?:fy-)?(?:adjusted-)?/, "")); return (key.includes("-fy-") ? 10 : 0) + (i < 0 ? 5 : i); };
+  const rank = (key: string) => { const i = ["revenue", "revenue-growth", "gross-margin", "operating-margin", "operating-expenses", "eps"].indexOf(key.replace(/^guidance-(?:fy-)?(?:adjusted-)?/, "")); return (key.includes("-fy-") ? 10 : 0) + (i < 0 ? 6 : i); };
   drafts.outlook.sort((a, b) => rank(a.key) - rank(b.key));
   for (const key of ["operating-cash-flow", "capex", "free-cash-flow", "share-repurchases", "dividends", "cash", "cash-and-investments", "arr", "adjusted-ebitda"])
     add("others", key, LABEL[key], key === "adjusted-ebitda" ? ADJ : null);
