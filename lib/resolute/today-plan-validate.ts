@@ -106,8 +106,9 @@ export function parseTodayPlan(value: unknown): TodayPlan {
 export type ModelTodayOutput = {
   headline: Copy; body: { ja: string[]; en: string[] };
   checks: { id: string; label: Copy; rule: Copy; today: Copy }[];
-  /** The day's action rows, by candidate id (taskCandidates); checked by the job (today-plan-job.mjs pickTasks). */
-  tasks?: string[];
+  /** The day's action rows, by candidate id (taskCandidates), each with a one-line reason for the job's log; checked by the job
+   * (today-plan-job.mjs pickTasks). */
+  tasks?: { id: string; reason: string }[];
 };
 const copySchema = { type: "object", additionalProperties: false, properties: { ja: { type: "string" }, en: { type: "string" } }, required: ["ja", "en"] };
 export const TODAY_OUTPUT_SCHEMA = {
@@ -117,7 +118,7 @@ export const TODAY_OUTPUT_SCHEMA = {
     body: { type: "object", additionalProperties: false, required: ["ja", "en"], properties: { ja: { type: "array", items: { type: "string" } }, en: { type: "array", items: { type: "string" } } } },
     checks: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "label", "rule", "today"],
       properties: { id: { type: "string" }, label: copySchema, rule: copySchema, today: copySchema } } },
-    tasks: { type: "array", items: { type: "string" } },
+    tasks: { type: "array", items: { type: "object", additionalProperties: false, required: ["id", "reason"], properties: { id: { type: "string" }, reason: { type: "string" } } } },
   },
 } as const;
 

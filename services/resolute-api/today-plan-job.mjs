@@ -44,8 +44,10 @@ export const TODAY_INSTRUCTIONS='You write the 「今日やること」 (what to
  +'The first body line is shown alone on the member\'s home card under the headline, on a 360px phone: one complete sentence saying why today is this day for this member, Japanese at most 22 characters and English at most 44 characters, no brackets. '
  +'Write it in your own words for today and never repeat any of recentLines (this member\'s card lines of the last days). '
  +'checks: at most 3, chosen from checkCandidates by id, reached ones first; copy label, rule and today from the candidate exactly (the card shows the candidate\'s own words). Give no checks when there are no candidates. '
- +'tasks: the 3 actions from taskCandidates (by id) that best fit today\'s situation for this member, most important first: the day\'s headline (todayHeadline; dayTasks are its usual rows), '
- +'lines reached or close, the Shock Gauge stories and their stars, the market gauge, today\'s moves, and the member\'s own rules. Fewer only when there are fewer candidates; none when there are none. '
+ +'tasks: choose the 3 actions from taskCandidates (by id) most appropriate for this member today, most important first, judged from the facts: '
+ +'the Shock Gauge stories and their stars, each watched stock\'s distance to its buy-more line and its up target (watched, linesReached), the exit line and the estimate, '
+ +'the market gauge, today\'s moves, and taskSituation (cash cushion, per-stock cap, budget, the day\'s top story). The candidates are listed in no order of preference. '
+ +'Give each a one-line reason (English, internal only, never shown). Fewer only when there are fewer candidates; none when there are none. '
  +TODAY_WORDING_RULES+' '
  +'Numbers: use only numbers that appear in the input, written exactly as given. Never calculate a new number (no sums, differences, conversions or rounding) and never invent prices, percentages, dates or counts. '
  +'Advice: frame everything against the member\'s own saved rules. Never recommend buying or selling anything beyond what their rules say, and give no outlook or prediction. '
@@ -142,7 +144,7 @@ export async function generateTodayPlan(facts,plan,recentLines,model,{tasks=null
  const reasons=[],usage=[];
  if(!model)return {plan:fixed(),reasons:['model-not-configured'],usage};
  // The day's action rows (owner, Dec 14): the card's own candidates, by id; the model picks, pickTasks checks.
- const extra=tasks?{taskCandidates:tasks.candidates,dayTasks:tasks.day}:{};
+ const extra=tasks?{taskCandidates:tasks.candidates,...(tasks.situation?{taskSituation:tasks.situation}:{})}:{};
  let request={...input,...extra};
  for(let attempt=0;attempt<2;attempt++){
   let result,output;
@@ -158,7 +160,8 @@ export async function generateTodayPlan(facts,plan,recentLines,model,{tasks=null
   // plan's day from them (lib/resolute/today-tasks.ts todayViewWithAi), and the model may leave one out (owner, Dec 14).
   if(result.ok){
    const picked=tasks?pickTasks(output?.tasks,tasks.candidates.map(c=>c.id)):[];
-   return {plan:{...result.plan,headline:{ja:headline.ja,en:headline.en},checks:withReached(result.plan.checks,facts.checks),...(picked.length?{tasks:picked}:{})},reasons,usage};
+   return {plan:{...result.plan,headline:{ja:headline.ja,en:headline.en},checks:withReached(result.plan.checks,facts.checks),...(picked.length?{tasks:picked}:{})},reasons,usage,
+    taskReasons:tasks?taskReasons(output?.tasks,picked):[]};
   }
   reasons.push(TODAY_REJECTIONS.includes(result.reason)?result.reason:'shape');
   request={...input,...extra,previousAttemptRejected:result.reason};
@@ -166,21 +169,33 @@ export async function generateTodayPlan(facts,plan,recentLines,model,{tasks=null
  return {plan:fixed(),reasons,usage};
 }
 
-/** The model's choice of action rows → the stored ids, in its order: candidates only, each once, three at most. */
+const taskId=x=>typeof x==='string'?x:typeof x?.id==='string'?x.id:null;
+/** The model's choice of action rows ({id, reason} or a bare id) → the stored ids, in its order: candidates only, each once, three at most. */
 export function pickTasks(raw,candidateIds){
  const known=new Set(candidateIds);
- return [...new Set((Array.isArray(raw)?raw:[]).filter(x=>typeof x==='string'&&known.has(x)))].slice(0,3);
+ return [...new Set((Array.isArray(raw)?raw:[]).map(taskId).filter(x=>x!==null&&known.has(x)))].slice(0,3);
+}
+/** The model's one-line reason for each stored row, for the log only (never stored or shown): at most 100 characters, digits masked
+ * so no amount or price reaches the log. */
+export function taskReasons(raw,picked){
+ const list=Array.isArray(raw)?raw:[];
+ return picked.map(id=>{const r=list.find(x=>taskId(x)===id)?.reason;
+  return {id,reason:typeof r==='string'?r.replace(/\s+/g,' ').replace(/[0-9０-９]/g,'#').trim().slice(0,100):null};});
 }
 
-/** The card's candidate rows for the job's facts (the same list the card builds, lib/resolute/today-tasks.ts), day's own first. */
+/** The card's candidate rows for the job's facts (the same list the card builds, lib/resolute/today-tasks.ts), in the card's fixed id
+ * order with no preference for the day's own rows (owner, Dec 15: choose what fits the day, not the day's usual rows), and the member's
+ * situation the rows depend on (taskSituation). */
 export function taskChoices(facts,plan,shock){
  const top=shock.state==='ready'?shock.articles.filter(a=>a.stars!==null).sort((a,b)=>b.stars-a.stars)[0]:null;
  const input={...facts.todayInput,rules:{currency:plan.currency,buyLines:plan.buyLines,stopLossPct:plan.stopLossPct??null,reserveMonths:plan.reserveMonths>0?plan.reserveMonths:null,
   perStockCapPct:plan.perStockCapPct>0?plan.perStockCapPct:null,budgetSet:plan.buyBudgetPct!==null&&plan.buyBudgetPct>0},shares:null,topStory:top?{id:top.id,stars:top.stars}:null};
  const kind=todayKind(input),day=todayDayTaskIds(kind);
  const list=todayTaskCandidates(kind,input,buyHits(input));
- const ordered=[...list.filter(t=>day.includes(t.id)),...list.filter(t=>!day.includes(t.id))];
- return {kind,day:[...day].filter(id=>list.some(t=>t.id===id)),candidates:ordered.map(t=>({id:t.id,ja:t.text.ja,en:t.text.en}))};
+ const r=input.rules,est=facts.todayInput.estimate??null;
+ const situation={exitLinePct:r.stopLossPct,estimatedChangePct:est?est.estimatedChangePct:null,cashCushionMonths:r.reserveMonths,perStockCapPct:r.perStockCapPct,
+  monthlyBudgetSet:r.budgetSet,holdingShares:'unknown',topStoryStars:top?top.stars:null,buyLinesReached:buyHits(input).map(h=>h.symbol)};
+ return {kind,day:[...day].filter(id=>list.some(t=>t.id===id)),candidates:list.map(t=>({id:t.id,ja:t.text.ja,en:t.text.en})),situation};
 }
 
 /** The model's checks with every reached fact added (the facts' own words), reached ones first, three at most. */
@@ -302,7 +317,7 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
    .map(r=>{try{return cardLine(r.b)?.ja??null;}catch{return null;}}).filter(h=>typeof h==='string');
   // The day's action rows (owner, Dec 14): the card's own candidates; the model picks the three that fit the day best.
   const choices=taskChoices(facts,plan,shock);
-  const result=await generateTodayPlan(facts,plan,recent,model,{tasks:{candidates:choices.candidates,day:choices.day}}),stored=result.plan;
+  const result=await generateTodayPlan(facts,plan,recent,model,{tasks:{candidates:choices.candidates,situation:choices.situation}}),stored=result.plan;
   for(const u of result.usage){report.inputTokens+=u.input_tokens??0;report.outputTokens+=u.output_tokens??0;}
   for(const r of result.reasons)report.rejections[r]=(report.rejections[r]??0)+1;
   if(result.reasons.length&&result.plan.source==='ai')report.regenerated++;
@@ -319,6 +334,8 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
   // The day's headline as its code only (owner, Dec 14: the card shows the AI plan's day), never the words.
   const kind=Object.keys(TODAY_HEADLINES).find(k=>TODAY_HEADLINES[k].ja===stored.headline.ja)??'other';
   report.kinds[kind]=(report.kinds[kind]??0)+1;
+  // The chosen rows as fixed ids (read-only check of what the card shows; owner, Dec 15), with the model's masked reasons.
+  log({event:'RESOLUTE_TODAY_PLAN_TASKS',session,member:userHash(id),kind,source:stored.source,tasks:stored.tasks??[],candidates:choices.candidates.length,reasons:result.taskReasons??[]});
   report[stored.source==='ai'?'ai':'fixed']++;
  };
  const workers=Array.from({length:Math.max(1,Math.min(concurrency,8))},async()=>{for(let row;(row=queue.shift());){try{await one(row);}catch{report.errors++;}}});
