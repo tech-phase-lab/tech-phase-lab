@@ -57,8 +57,9 @@ test("no 1–3 character last line: weekly titles, the company introduction's ca
   assert.match(read("app/research/weekly/issues.module.css"), /\.part h3>span:first-child\{flex:none;font:600 15px ui-monospace,monospace;color:#d8b36a\}/);
   assert.match(read("app/research/stocks/company-introduction.tsx"), /<dd>\{keepProse\(introduction\[lang\]\[field\], lang === "en"\)\}<\/dd>/);
   const dive = read("app/research/companies/earnings-dive.module.css");
-  assert.match(dive, /\.tiles em\{font-style:normal;font-size:12\.5px;color:#8c98ab;margin-right:-10px\}/);
-  assert.match(dive, /@media\(max-width:380px\)\{\.tiles>div\{padding:0 6px\}\.tiles em\{margin-right:-6px\}/);
+  // Owner, Dec 15 (later): the notes left the columns for one full-width line under the tiles (tests/earnings-pages-1214.test.mjs).
+  assert.match(dive, /\.tileNotes\{margin:10px 0 0;font-size:12\.5px;line-height:1\.6;color:#8c98ab\}\.tileNotes span\{display:block;white-space:nowrap\}/);
+  assert.doesNotMatch(dive, /\.tiles em\{/);
 });
 
 test("the Theme Ranking sample ends like the real screen: the update line and 「提供：Twelve Data」, no 「強い順に、上から並びます。」", () => {
