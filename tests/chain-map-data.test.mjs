@@ -4,6 +4,7 @@ import { readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
 import * as chain from '../lib/research/chain-map-data.ts';
+import * as chainBoxNamesModule from '../lib/research/chain-box-names.ts';
 import { companyNetworkFor } from '../lib/research/chain-network.server.ts';
 import * as sourceLabel from '../lib/research/source-label.ts';
 
@@ -130,7 +131,7 @@ function compile(file, extra) {
 }
 const SOURCE_LIST_DEPS = { '@/lib/research/map-access': { FREE_SAMPLE_TICKER: 'NVDA' }, '@/lib/research/source-label': sourceLabel, '../member-display-provider': { useMemberDisplay: () => 'pro', useOwnerAccount: () => false, useResearchOwner: () => false } };
 const sourceList = compile('source-list', SOURCE_LIST_DEPS);
-const { StockChainMap, chainSourceBlocks } = compile('stock-chain-map', { '@/lib/research/chain-map-core': chain, './source-list': sourceList, '../../keep-tail': compile('../../keep-tail', {}) });
+const { StockChainMap, chainSourceBlocks } = compile('stock-chain-map', { '@/lib/research/chain-map-core': chain, '@/lib/research/chain-box-names': chainBoxNamesModule, './source-list': sourceList, '../../keep-tail': compile('../../keep-tail', {}) });
 const { renderToStaticMarkup } = require('react-dom/server');
 const { createElement } = require('react');
 

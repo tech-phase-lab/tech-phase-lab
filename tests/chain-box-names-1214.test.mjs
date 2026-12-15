@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { chainBoxInitials, chainBoxNames, chainBoxWord, chainDataFor, chainTickers, chainWithListing, chainNodeLabel } from "../lib/research/chain-map-data.ts";
+import { chainBoxInitials, chainBoxNames, chainBoxWord } from "../lib/research/chain-box-names.ts";
+import { chainDataFor, chainTickers, chainWithListing, chainNodeLabel } from "../lib/research/chain-map-data.ts";
 import { isUsListedTicker } from "../lib/research/us-listed-tickers.ts";
 
 // Owner, Dec 14 (iPhone: IREN, CRC, CRDO maps): 「Lenovo Group」「Gigabyte Technology」「エアラ・エナジー」「ベリー・コーポレーション」「京元電子(KYEC)」

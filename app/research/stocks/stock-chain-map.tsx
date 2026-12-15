@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
-import { CHAIN_TAGS, chainAbove, chainBoxInitials, chainBoxNames, chainBoxWord, chainCounts, chainLabel, chainNodeLabel, chainTag, chainTagGroup, chainTags, chainText } from "@/lib/research/chain-map-core";
+import { chainBoxInitials, chainBoxNames, chainBoxWord } from "@/lib/research/chain-box-names";
+import { CHAIN_TAGS, chainAbove, chainCounts, chainLabel, chainNodeLabel, chainTag, chainTagGroup, chainTags, chainText } from "@/lib/research/chain-map-core";
 import type { ChainCompany, ChainMapData, ChainSource, ChainTag, ChainTone } from "@/lib/research/chain-map-core";
 import { groupSources, needsPressMark, SourceList, useSourcesSlot } from "./source-list";
 import type { SourceBlock, SourceInput, SourceRow } from "./source-list";
