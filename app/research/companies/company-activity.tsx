@@ -19,6 +19,7 @@ import { useMemberDisplay, useOwnerAccount, useResearchOwner } from "../member-d
 import styles from "./company-activity.module.css";
 import StockNewsBell from "./stock-news-bell";
 import { dayLabel, displayClock, displayDayKey, zoneLabel } from "@/lib/research/display-time";
+import Phrases from "../phrases";
 
 type Tag = "flash" | "analyst" | "news";
 type Row = {
@@ -166,7 +167,7 @@ export default function CompanyActivity({ ticker, lang, sample, openOnComputer =
     <div className={styles.entry}>
       <div className={styles.meta}><span className={`${styles.tag} ${styles[row.tag]}`}>{tagText[row.tag]}</span></div>
       {row.wire
-        ? <><p className={styles.headline} lang={lang}>{full ? <a href={row.wire.url} target="_blank" rel="noopener noreferrer nofollow">{row.title}</a> : row.title}</p><p className={styles.src}>{wireLabel(row.wire)}</p></>
+        ? <><p className={styles.headline} lang={lang}>{full ? <a href={row.wire.url} target="_blank" rel="noopener noreferrer nofollow"><Phrases text={row.title} /></a> : <Phrases text={row.title} />}</p><p className={styles.src}>{wireLabel(row.wire)}</p></>
         : <NewsStory lang={lang} label={row.label ?? ""} title={row.title} body={row.body} publication={detected(row, ja)}/>}
     </div>
   </article>;

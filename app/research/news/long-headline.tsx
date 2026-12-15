@@ -4,6 +4,7 @@ import type { Language } from "@/lib/research/data";
 import { summaryToggle } from "@/lib/research/topics";
 import styles from "./general-news.module.css";
 import fold from "./long-headline.module.css";
+import Phrases from "../phrases";
 
 /** Owner, Dec 13 (wire-long-1213): a 速報 headline of five lines or more at the card's width is folded. Closed, the row shows the
  * company headline's one-line version when there is one, or else the first three lines fading out (no trailing dots, never smaller
@@ -39,9 +40,9 @@ export default function LongHeadline({ title, short, summary, detail, fallback, 
     observer.observe(element);
     return () => observer.disconnect();
   }, [copy, title]);
-  const measurer = copy ? <span ref={measure} className={`${styles.headline} ${fold.measure}`} aria-hidden="true">{title}</span> : null;
+  const measurer = copy ? <span ref={measure} className={`${styles.headline} ${fold.measure}`} aria-hidden="true"><Phrases text={title} /></span> : null;
   if (!long) return fallback !== undefined ? <div className={fold.fold}>{measurer}{fallback}</div>
-    : <div className={styles.shortStory}><span ref={shown} className={styles.headline} lang={lang}>{title}</span></div>;
+    : <div className={styles.shortStory}><span ref={shown} className={styles.headline} lang={lang}><Phrases text={title} /></span></div>;
   const toggle = summaryToggle(open, ja);
   const panel = `${id}-full`;
   const replaced = open && !!detail?.replaces;
@@ -50,11 +51,11 @@ export default function LongHeadline({ title, short, summary, detail, fallback, 
     {measurer}
     <div className={fold.row}>
       {top === null ? <span className={`${styles.headline} ${fold.detail}`} lang={lang}>{detail!.opened}</span>
-        : <span className={`${styles.headline} ${short ? fold.short : !open ? fold.cut : ""}`} lang={lang}>{top}</span>}
+        : <span className={`${styles.headline} ${short ? fold.short : !open ? fold.cut : ""}`} lang={lang}><Phrases text={top} /></span>}
       <button type="button" className={styles.topicMore} aria-expanded={open} aria-controls={panel} aria-label={toggle.label} onClick={() => setOpen(!open)}>{toggle.text}</button>
     </div>
     {open && <div id={panel} className={fold.opened}>
-      {short && !replaced && <span className={`${styles.headline} ${fold.full}`} lang={lang}>{title}</span>}
+      {short && !replaced && <span className={`${styles.headline} ${fold.full}`} lang={lang}><Phrases text={title} /></span>}
       {detail && top !== null && <span className={`${styles.headline} ${fold.detail}`} lang={lang}>{detail.opened}</span>}
       {summary && <p className={styles.topicSummary} lang={lang}>{summary}</p>}
     </div>}

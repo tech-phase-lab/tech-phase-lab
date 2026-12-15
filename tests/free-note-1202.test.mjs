@@ -21,7 +21,7 @@ const read = path => readFileSync(new URL(path, import.meta.url), "utf8");
 function load(path, stubs = {}) {
   const out = ts.transpileModule(read(path), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
   const mod = { exports: {} };
-  new Function("require", "module", "exports", out)(id => id.endsWith(".module.css") ? { default: new Proxy({}, { get: (_, key) => String(key) }) } : id in stubs ? stubs[id] : require(id), mod, mod.exports);
+  new Function("require", "module", "exports", out)(id => id === "../phrases" ? { default: ({ text }) => text } : id.endsWith(".module.css") ? { default: new Proxy({}, { get: (_, key) => String(key) }) } : id in stubs ? stubs[id] : require(id), mod, mod.exports);
   return mod.exports;
 }
 async function mount(element) {

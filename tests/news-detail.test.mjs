@@ -18,7 +18,7 @@ import { publishNews, newsSnapshot } from '../lib/research/news-snapshot.ts';
 import { buildPublicNews } from '../lib/research/public-news-response.ts';
 
 const require=createRequire(import.meta.url);
-const source=(await readFile(new URL('../app/research/news/news-story.tsx',import.meta.url),'utf8'))
+const source=(await readFile(new URL('../app/research/news/news-story.tsx',import.meta.url),'utf8')).replace('import Phrases from "../phrases";', 'const Phrases=({text})=>text;')
   .replace('import { additionalNewsDetail } from "@/lib/research/news-detail";', `import { additionalNewsDetail } from ${JSON.stringify(new URL('../lib/research/news-detail.ts', import.meta.url).href)};`)
   .replace('import styles from "./general-news.module.css";', 'const styles={story:"story",shortStory:"shortStory",tickers:"tickers",headline:"headline",note:"note",expand:"expand",body:"body",source:"source",srOnly:"srOnly",closedOnly:"closedOnly",replaces:"replaces"};');
 const compiled=ts.transpileModule(source,{compilerOptions:{jsx:ts.JsxEmit.ReactJSX,module:ts.ModuleKind.ESNext}}).outputText
