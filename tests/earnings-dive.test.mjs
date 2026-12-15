@@ -63,7 +63,7 @@ test("the EPS card appears only when an estimate was read, with its 'what is EPS
   assert.match(t, /EPS 予想との差 調整後EPSは、予想を上回りました/);
   assert.match(t, /予想\(アナリスト平均\) 11\.80ドル/);
   assert.match(t, /\+5\.9% 上回る/);
-  assert.match(t, /売上高 前期比 \+30\.8% ・ 調整後EPS 予想比 \+5\.9%/);
+  assert.match(t, /売上高 前期比 \+30\.8% 調整後EPS 予想比 \+5\.9%/);
   assert.match(t, /EPSとは/);
   assert.doesNotMatch(html, /<details[^>]* open/);
 });
@@ -99,7 +99,7 @@ test("a narrow outlook range never reads as one number, and sub-billion ranges s
   assert.match(en({ low: 2650, high: 2750, grossMarginPercent: null }), /Next quarter \$2\.65–2\.75B/);
   // A quarter Tech Phase derived from the full-year guidance is not called the company's own outlook.
   const implied = text(render({ lang: "en", outlookNote: { ja: "通期予想から算出", en: "Derived from full-year guidance" }, live: live({ numbers, summary, summaryAt: "2026-09-30T13:58:00Z", failed: false }) }));
-  assert.match(implied, /Next quarter \$60–63B Revenue \+30\.8% QoQ · Next quarter Derived from full-year guidance/);
+  assert.match(implied, /Next quarter \$60–63B Revenue \+30\.8% QoQ Next quarter Derived from full-year guidance/);
   assert.doesNotMatch(implied, /Company outlook/);
 });
 

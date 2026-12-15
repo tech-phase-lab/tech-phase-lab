@@ -39,11 +39,11 @@ function TileValue({ value, unit }: { value: string; unit: string }) {
 const pieceEm = (text: string) => [...text].reduce((sum, char) => sum + (/[,.]/.test(char) ? .28 : char === "〜" ? 1 : /[ -~]/.test(char) ? .64 : .62), 0);
 const tileChars = (value: string, unit = "") => { const pieces = tilePieces(value); return Math.max(...pieces.map((piece, i) => pieceEm(piece + (i === pieces.length - 1 ? unit : "")))) / .62; };
 /** The tiles' notes (「前期比 +12.4%」「予想比 +5.7%」) in one full-width line under the three tiles, each named by its tile and never broken
- * inside (owner, Dec 15: a note wrapped in its narrow column); the line breaks only between notes. */
-function TileNotes({ tiles, toned, lang }: { tiles: { label: string; note: string; tone?: string }[]; toned: boolean; lang: Lang }) {
+ * inside (owner, Dec 15: a note wrapped in its narrow column); each note on its own line, with no separator. */
+function TileNotes({ tiles, toned }: { tiles: { label: string; note: string; tone?: string }[]; toned: boolean }) {
   const shown = tiles.filter(tile => tile.note);
   if (!shown.length) return null;
-  return <p className={styles.tileNotes}>{shown.map((tile, i) => <Fragment key={tile.label}>{i > 0 && (lang === "ja" ? "・" : " · ")}<span className={toned && tile.tone ? styles[`t_${tile.tone}`] : undefined}>{tile.label} {tile.note}</span></Fragment>)}</p>;
+  return <p className={styles.tileNotes}>{shown.map(tile => <span key={tile.label} className={toned && tile.tone ? styles[`t_${tile.tone}`] : undefined}>{tile.label} {tile.note}</span>)}</p>;
 }
 const pctText = (value: number) => `${value > 0 ? "+" : value < 0 ? "−" : ""}${Math.abs(value).toFixed(1)}%`;
 const LABELS: Record<DiveSection["key"], Copy> = {
@@ -230,10 +230,10 @@ export default function EarningsDive({ lang, name, ticker, live, unlocked, histo
       <p className={styles.cardNo} id="dive-takeaway">{ja ? "結論" : "Takeaway"}</p>
       {summary.conclusion.map((paragraph, i) => <p key={i} className={styles.conclusion}>{keepProse(paragraph[lang], lang === "en")}</p>)}
       <div className={styles.tiles} style={tilesStyle}>{tiles.map(tile => <div key={tile.label} style={tileStyle(tile)}><span>{tile.label}</span><strong><TileValue value={tile.value} unit={tile.unit} /></strong></div>)}</div>
-      <TileNotes tiles={tiles} toned lang={lang} />
+      <TileNotes tiles={tiles} toned />
     </section>}
     {!summary && <div className={styles.tiles} style={tilesStyle}>{tiles.map(tile => <div key={tile.label} style={tileStyle(tile)}><span>{tile.label}</span><strong><TileValue value={tile.value} unit={tile.unit} /></strong></div>)}</div>}
-    {!summary && <TileNotes tiles={tiles} toned={false} lang={lang} />}
+    {!summary && <TileNotes tiles={tiles} toned={false} />}
     <EpsCard numbers={numbers} currency={currency} lang={lang} />
     {summary?.cards.growth && <Growth card={summary.cards.growth} numbers={numbers} currency={currency} lang={lang} />}
     {summary?.cards.change && <Change card={summary.cards.change} numbers={numbers} history={history} periodQuarter={lastQuarter} currency={currency} lang={lang} />}

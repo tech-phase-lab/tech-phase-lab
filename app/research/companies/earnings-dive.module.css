@@ -33,7 +33,7 @@
 /* The unit on the figure's line, at its usual size and weight (owner, Dec 15). */
 .tiles strong small{font-weight:400;margin-left:1px}
 /* The notes under the three tiles, in one full-width line, same size and colour as before; a note never breaks inside (owner, Dec 15). */
-.tileNotes{margin:10px 0 0;font-size:12.5px;line-height:1.6;color:#8c98ab}.tileNotes span{white-space:nowrap}
+.tileNotes{margin:10px 0 0;font-size:12.5px;line-height:1.6;color:#8c98ab}.tileNotes span{display:block;white-space:nowrap}
 .t_up{color:#4fe0a8!important}.t_down{color:#f0a98a!important}
 .barRow{margin:0 0 12px}
 .barHead{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:14px;color:#8c98ab}

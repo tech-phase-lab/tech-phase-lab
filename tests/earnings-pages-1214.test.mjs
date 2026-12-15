@@ -169,15 +169,15 @@ test("Dec 15: the deep dive's own figures stay under 結論 with their units att
   const dive = read("app/research/companies/earnings-dive.tsx");
   const take = dive.slice(dive.indexOf('id="dive-takeaway"'), dive.indexOf("</section>}", dive.indexOf('id="dive-takeaway"')));
   assert.match(take, /<div className=\{styles\.tiles\} style=\{tilesStyle\}>/);
-  assert.match(take, /<strong><TileValue value=\{tile\.value\} unit=\{tile\.unit\} \/><\/strong><\/div>\)\}<\/div>\n      <TileNotes tiles=\{tiles\} toned lang=\{lang\} \/>/);
+  assert.match(take, /<strong><TileValue value=\{tile\.value\} unit=\{tile\.unit\} \/><\/strong><\/div>\)\}<\/div>\n      <TileNotes tiles=\{tiles\} toned \/>/);
   assert.match(dive, /<b>\{piece\}\{index === pieces\.length - 1 && unit && <small>\{unit\}<\/small>\}<\/b>/);
   assert.match(dive, /range && index === pieces\.length - 1 \? <br \/> : <wbr \/>/);
   assert.match(read("app/research/companies/earnings-dive.module.css"), /\.barHead b\{font:700 15px var\(--font-geist-mono\)/);
 });
 
-test("Dec 15: the tile notes stand in one full-width line under the tiles, each whole and named by its tile", () => {
+test("Dec 15: the tile notes stand under the tiles, each on its own line, whole and named by its tile, with no separator", () => {
   const dive = read("app/research/companies/earnings-dive.tsx");
-  assert.match(dive, /<span className=\{toned && tile\.tone \? styles\[`t_\$\{tile\.tone\}`\] : undefined\}>\{tile\.label\} \{tile\.note\}<\/span>/);
+  assert.match(dive, /\{shown\.map\(tile => <span key=\{tile\.label\} className=\{toned && tile\.tone \? styles\[`t_\$\{tile\.tone\}`\] : undefined\}>\{tile\.label\} \{tile\.note\}<\/span>\)\}<\/p>/);
   assert.doesNotMatch(dive, /<em/);
-  assert.match(read("app/research/companies/earnings-dive.module.css"), /\.tileNotes span\{white-space:nowrap\}/);
+  assert.match(read("app/research/companies/earnings-dive.module.css"), /\.tileNotes span\{display:block;white-space:nowrap\}/);
 });

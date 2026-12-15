@@ -58,7 +58,7 @@ test("no 1–3 character last line: weekly titles, the company introduction's ca
   assert.match(read("app/research/stocks/company-introduction.tsx"), /<dd>\{keepProse\(introduction\[lang\]\[field\], lang === "en"\)\}<\/dd>/);
   const dive = read("app/research/companies/earnings-dive.module.css");
   // Owner, Dec 15 (later): the notes left the columns for one full-width line under the tiles (tests/earnings-pages-1214.test.mjs).
-  assert.match(dive, /\.tileNotes\{margin:10px 0 0;font-size:12\.5px;line-height:1\.6;color:#8c98ab\}\.tileNotes span\{white-space:nowrap\}/);
+  assert.match(dive, /\.tileNotes\{margin:10px 0 0;font-size:12\.5px;line-height:1\.6;color:#8c98ab\}\.tileNotes span\{display:block;white-space:nowrap\}/);
   assert.doesNotMatch(dive, /\.tiles em\{/);
 });
 
