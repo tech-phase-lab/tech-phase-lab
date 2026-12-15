@@ -61,6 +61,18 @@ export function parseQuote(raw: unknown, ticker: string): MarketQuote | null {
     lastTradeAt: lastTrade !== null && lastTrade > 0 ? new Date(lastTrade * 1000).toISOString() : null,
   };
 }
+const easternDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" });
+/** Owner, Dec 15 23:30 (「市場が開いたらまず反映させるのが当たり前じゃない？」): for about a minute after the open the provider's quote is still the previous
+ * session's (SPY −1.11% at 23:30:29 JST was Monday's move, while Tuesday opened +0.5%). During the regular session a quote whose session date is
+ * before today's in New York is read as the close it is: the latest trade (the extended price the provider stamps after that close) against that
+ * close, or no change at all when there is none, never the previous day's move. Any other quote is returned unchanged. */
+export function openingQuote<Q extends Pick<MarketQuote, "price" | "change" | "percentChange" | "extended" | "session">>(quote: Q, now = Date.now()): Q {
+  if (!quote.session || marketPhase(new Date(now)) !== "regular" || quote.session >= easternDate.format(new Date(now))) return quote;
+  const close = quote.price, latest = quote.extended?.price ?? null;
+  if (latest === null) return { ...quote, change: null, percentChange: null };
+  const change = Math.round((latest - close) * 10000) / 10000;
+  return { ...quote, price: latest, change, percentChange: Math.round((change / close) * 1e6) / 1e4, extended: null };
+}
 /** A multi-symbol /quote answer is keyed by symbol; a single-symbol answer is the quote itself. */
 export function parseQuotes(raw: unknown, tickers: readonly string[]): Record<string, MarketQuote> {
   const body = obj(raw), out: Record<string, MarketQuote> = {};

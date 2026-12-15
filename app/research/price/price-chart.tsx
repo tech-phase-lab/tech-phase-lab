@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { movingAverages, plain, compact, easternToIso, type Bar } from "@/lib/research/market-quote";
-import { MIN_BODY, axisFormatter, bandSlots, initialWindow, liveBand, preBand, sessionTicks, spacedTicks, volumeBars } from "@/lib/research/market-board-periods";
+import { MIN_BODY, axisFormatter, bandSlots, initialWindow, liveBand, sessionTicks, spacedTicks, volumeBars } from "@/lib/research/market-board-periods";
 import { displayParts } from "@/lib/research/display-time";
 import styles from "./chart.module.css";
 
@@ -48,10 +48,8 @@ export default function PriceChart(props: ChartProps) {
     const last = place.length ? place[place.length - 1] : -1, toNow = start + len === total ? view.from + timed.now - shift : -1;
     clock = { place, slots: Math.max(last, toNow) + 1 };
   }
-  // Today's pre-market once the session has opened: its own band and word, like the after-hours band (prod check, Dec 15), on the part in view.
-  const pre = props.live ? preBand(bars, props.live.phase, props.ja) : null;
-  const preView = pre && pre.to > start && pre.from < start + len ? { from: Math.max(0, pre.from - start), to: Math.min(len, pre.to - start), label: pre.label } : null;
-  return <ChartBody {...props} band={view} preBand={preView} clock={clock} bars={bars.slice(start, start + len)} before={[...before, ...bars.slice(0, start)]} zoomed={zoomed} onZoom={zoom} onReset={() => setWin({ start: 0, len: total })} />;
+  // Owner, Dec 15 23:30 (「プレが続いてる感じに見えるからプレ終わった瞬間に消すべき」): once pre-market ends, its band and 「プレ」 are gone.
+  return <ChartBody {...props} band={view} clock={clock} bars={bars.slice(start, start + len)} before={[...before, ...bars.slice(0, start)]} zoomed={zoomed} onZoom={zoom} onReset={() => setWin({ start: 0, len: total })} />;
 }
 type ChartProps = {
   bars: Bar[]; before?: Bar[]; mode: "candles" | "line"; interval: "intraday" | "daily" | "weekly"; variant?: "detail" | "market" | "board"; ja: boolean;
@@ -63,8 +61,8 @@ type ChartProps = {
    * Axis numbers it would cover are hidden. */
   tag?: { price: number; text?: string; tone: "up" | "down" | "flat" };
   /** The current market phase (market board and stock pages, intraday charts). Only while it is "pre" or "post" the extended-hours part on the right gets a
-   * mint band and one word; there is no band per pre-market / after-hours run and no dotted line at their edges (owner, Nov 14 / Nov 15). Since Dec 15
-   * (「プレの範囲おかしくない？」) today's pre-market also keeps its band and 「プレ」 during the session and after-hours (preBand). */
+   * mint band and one word; there is no band per pre-market / after-hours run and no dotted line at their edges (owner, Nov 14 / Nov 15). Once
+   * pre-market ends its band is gone (owner, Dec 15 23:30). */
   live?: { phase: string; at?: number; barMinutes?: number | null };
   /** Axis times only where pre-market, the session and after-hours begin (the board's 15-minute chart). */
   sessionTicks?: boolean;
