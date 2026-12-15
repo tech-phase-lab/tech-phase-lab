@@ -44,8 +44,10 @@ export const TODAY_INSTRUCTIONS='You write the 「今日やること」 (what to
  +'The first body line is shown alone on the member\'s home card under the headline, on a 360px phone: one complete sentence saying why today is this day for this member, Japanese at most 22 characters and English at most 44 characters, no brackets. '
  +'Write it in your own words for today and never repeat any of recentLines (this member\'s card lines of the last days). '
  +'checks: at most 3, chosen from checkCandidates by id, reached ones first; copy label, rule and today from the candidate exactly (the card shows the candidate\'s own words). Give no checks when there are no candidates. '
- +'tasks: the 3 actions from taskCandidates (by id) that best fit today\'s situation for this member, most important first: the day\'s headline (todayHeadline; dayTasks are its usual rows), '
- +'lines reached or close, the Shock Gauge stories and their stars, the market gauge, today\'s moves, and the member\'s own rules. Fewer only when there are fewer candidates; none when there are none. '
+ +'tasks: the 3 actions from taskCandidates (by id) that best fit today\'s situation for this member, most important first, judged from '
+ +'lines reached or close, the Shock Gauge stories and their stars, the market gauge, today\'s moves, and the member\'s own rules. dayTasks are only the rows shown when nothing is chosen, not a default. '
+ +'recentTasks are the rows the member\'s card showed on their last day: never choose the same set again; at least one of the 3 must be a candidate not in recentTasks whenever one exists. '
+ +'Fewer only when there are fewer candidates; none when there are none. '
  +TODAY_WORDING_RULES+' '
  +'Numbers: use only numbers that appear in the input, written exactly as given. Never calculate a new number (no sums, differences, conversions or rounding) and never invent prices, percentages, dates or counts. '
  +'Advice: frame everything against the member\'s own saved rules. Never recommend buying or selling anything beyond what their rules say, and give no outlook or prediction. '
@@ -142,7 +144,7 @@ export async function generateTodayPlan(facts,plan,recentLines,model,{tasks=null
  const reasons=[],usage=[];
  if(!model)return {plan:fixed(),reasons:['model-not-configured'],usage};
  // The day's action rows (owner, Dec 14): the card's own candidates, by id; the model picks, pickTasks checks.
- const extra=tasks?{taskCandidates:tasks.candidates,dayTasks:tasks.day}:{};
+ const extra=tasks?{taskCandidates:tasks.candidates,dayTasks:tasks.day,recentTasks:tasks.recent??[]}:{};
  let request={...input,...extra};
  for(let attempt=0;attempt<2;attempt++){
   let result,output;
@@ -157,7 +159,9 @@ export async function generateTodayPlan(facts,plan,recentLines,model,{tasks=null
   // Every line the facts say was reached is among the stored checks (reached first, three at most): the home card builds the
   // plan's day from them (lib/resolute/today-tasks.ts todayViewWithAi), and the model may leave one out (owner, Dec 14).
   if(result.ok){
-   const picked=tasks?pickTasks(output?.tasks,tasks.candidates.map(c=>c.id)):[];
+   const ids=tasks?tasks.candidates.map(c=>c.id):[];
+   // Owner, Dec 15 「今日やること 何も変わってないけど？」: the model kept the day's usual rows, the same as the last day's card.
+   const picked=tasks?varyTasks(pickTasks(output?.tasks,ids),{candidateIds:ids,day:tasks.day,recent:tasks.recent??[]}):[];
    return {plan:{...result.plan,headline:{ja:headline.ja,en:headline.en},checks:withReached(result.plan.checks,facts.checks),...(picked.length?{tasks:picked}:{})},reasons,usage};
   }
   reasons.push(TODAY_REJECTIONS.includes(result.reason)?result.reason:'shape');
@@ -170,6 +174,24 @@ export async function generateTodayPlan(facts,plan,recentLines,model,{tasks=null
 export function pickTasks(raw,candidateIds){
  const known=new Set(candidateIds);
  return [...new Set((Array.isArray(raw)?raw:[]).filter(x=>typeof x==='string'&&known.has(x)))].slice(0,3);
+}
+
+/** The rows the card will show for `picked` (lib/resolute/today-tasks.ts todayViewWithAi: the chosen ones, then the day's own rows,
+ * three at most). When that is the same set as the last day's card (`recent`) and another candidate exists, the first candidate the last day did not show, so the card never repeats yesterday's three rows (owner, Dec 15). */
+export function varyTasks(picked,{candidateIds,day=[],recent=[]}){
+ const known=new Set(candidateIds);
+ const shown=[...new Set([...picked,...day.filter(id=>known.has(id))])].slice(0,3);
+ const last=new Set(recent);
+ if(!shown.length||!last.size||!shown.every(id=>last.has(id)))return picked;
+ const fresh=candidateIds.find(id=>!last.has(id)&&!shown.includes(id));
+ if(!fresh)return picked;
+ return shown.length<3?[...shown,fresh]:[...shown.slice(0,-1),fresh];
+}
+/** The rows the member's card showed for a stored plan: its chosen ids, else the day's own rows (by its headline). */
+export function shownTasks(plan){
+ if(Array.isArray(plan?.tasks)&&plan.tasks.length)return plan.tasks.filter(x=>typeof x==='string').slice(0,3);
+ const kind=Object.keys(TODAY_HEADLINES).find(k=>TODAY_HEADLINES[k].ja===plan?.headline?.ja);
+ return kind?[...todayDayTaskIds(kind)]:[];
 }
 
 /** The card's candidate rows for the job's facts (the same list the card builds, lib/resolute/today-tasks.ts), day's own first. */
@@ -302,7 +324,10 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
    .map(r=>{try{return cardLine(r.b)?.ja??null;}catch{return null;}}).filter(h=>typeof h==='string');
   // The day's action rows (owner, Dec 14): the card's own candidates; the model picks the three that fit the day best.
   const choices=taskChoices(facts,plan,shock);
-  const result=await generateTodayPlan(facts,plan,recent,model,{tasks:{candidates:choices.candidates,day:choices.day}}),stored=result.plan;
+  // The rows the card showed on the member's last day, so today's differ (owner, Dec 15).
+  const lastRow=(await pool.query('SELECT plan FROM resolute.today_plans WHERE clerk_user_id=$1 AND market_date<$2 ORDER BY market_date DESC LIMIT 1',[id,session])).rows[0];
+  const recentTasks=lastRow?shownTasks(lastRow.plan):[];
+  const result=await generateTodayPlan(facts,plan,recent,model,{tasks:{candidates:choices.candidates,day:choices.day,recent:recentTasks}}),stored=result.plan;
   for(const u of result.usage){report.inputTokens+=u.input_tokens??0;report.outputTokens+=u.output_tokens??0;}
   for(const r of result.reasons)report.rejections[r]=(report.rejections[r]??0)+1;
   if(result.reasons.length&&result.plan.source==='ai')report.regenerated++;
@@ -319,6 +344,8 @@ export async function runTodayPlanJob({pool,now=new Date(),model=null,bars=creat
   // The day's headline as its code only (owner, Dec 14: the card shows the AI plan's day), never the words.
   const kind=Object.keys(TODAY_HEADLINES).find(k=>TODAY_HEADLINES[k].ja===stored.headline.ja)??'other';
   report.kinds[kind]=(report.kinds[kind]??0)+1;
+  // The chosen rows as fixed ids only (read-only check that the card changes from the last day; owner, Dec 15).
+  log({event:'RESOLUTE_TODAY_PLAN_TASKS',session,member:userHash(id),kind,source:stored.source,tasks:stored.tasks??[],recent:recentTasks,candidates:choices.candidates.length});
   report[stored.source==='ai'?'ai':'fixed']++;
  };
  const workers=Array.from({length:Math.max(1,Math.min(concurrency,8))},async()=>{for(let row;(row=queue.shift());){try{await one(row);}catch{report.errors++;}}});
