@@ -56,7 +56,8 @@
 .chip[data-tone="finance"] { background: #221e10; } .chip[data-tone="investor"] { background: #251420; } .chip[data-tone="borrower"] { background: #1a2110; }
 .dots { position: absolute; top: 5px; right: 6px; display: flex; gap: 3px; }
 .dots i { width: 5px; height: 5px; border-radius: 50%; display: block; background: var(--tone); }
-.root { border: 2px solid var(--gold); background: #2a2415; padding: 8px 22px; text-align: center; }
+/* The stock itself: a little smaller than before (owner, Dec 15: 「ちょいデカすぎかな」); the ticker and name keep their sizes. */
+.root { border: 2px solid var(--gold); background: #2a2415; padding: 4px 14px; text-align: center; }
 .root b { font-size: 17px; color: var(--gold); }
 .hasSel .chip { opacity: .4; } .hasSel .chip.on, .hasSel .root { opacity: 1; }
 .on { background-image: linear-gradient(rgba(255,255,255,.07), rgba(255,255,255,.07)); }
