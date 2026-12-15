@@ -44,6 +44,6 @@ test("SK hynix's box shows 「SKHY」 like the other boxes; its card keeps the n
     assert.doesNotMatch(html, /<b[^>]*>(SKハイニックス|SK hynix)<\/b><small/, lang);
     assert.match(html, lang === "ja" ? /SKハイニックス/ : /SK hynix/);
     // Owner, Dec 15: Samsung's box shows 「SSNLF」 at the usual size and its kind of business, not its name twice.
-    assert.match(html, /<b>SSNLF<\/b><small[^>]*>(メモリ|Memory)<\/small>/, lang);
+    assert.match(html, /<b data-as-name="true">SSNLF<\/b><small[^>]*>(メモリ|Memory)<\/small>/, lang);
   }
 });
