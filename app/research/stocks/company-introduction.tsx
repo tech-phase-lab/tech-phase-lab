@@ -2,7 +2,7 @@ import type { CompanyIntroduction, CompanyIntroductionField } from "@/lib/resear
 import type { CompanyNetwork } from "@/lib/research/company-network";
 import { CompanyNetworkMap } from "./chain-map";
 import { MergedSources } from "./source-list";
-import { prose } from "../../keep-tail";
+import { keepProse, prose } from "../../keep-tail";
 import styles from "./company-introduction.module.css";
 
 const headings: [CompanyIntroductionField, string, string][] = [
@@ -40,7 +40,8 @@ export function CompanyIntroductionPanel({ introduction, network, lang, note = t
     <dl className={styles.grid}>
       {headings.map(([field, ja, en], index) => <div key={field} className={styles.card} data-topic={field}>
         <dt><span aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>{lang === "ja" ? ja : en}</dt>
-        <dd>{introduction[lang][field]}</dd>
+        {/* Prod check, Dec 15 (CRDO 「…提供す／る。」): the light keep-tail (last four characters together), never an extra line. */}
+        <dd>{keepProse(introduction[lang][field], lang === "en")}</dd>
       </div>)}
     </dl>
     {/* One 「出典」 for the whole profile: the relationship map's sources and the profile's own, with its 確認日 (owner, Nov 25). */}

@@ -45,6 +45,25 @@ class TranslationHealthTests(unittest.TestCase):
         self.assertEqual(rates['pulse']['failed'], 46)
         self.assertEqual(rates['x']['calls'], 4)
 
+    def test_dec_14_note_article_drafts_are_not_counted_as_headline_translations(self):
+        """Dec 14: 60 Research Note article calls (nearly all rejected by the article checks) and the relevance judgements share the
+        ledger; counted as 'headline' they made it read 75-79% failed and pushed 「速報の翻訳の過半が失敗」 while every headline was
+        translated. They are lanes of their own, never judged here."""
+        self.calls('primary-ir-NVDA', 13, 1)
+        self.calls('note-article:ir-result-5477', 6, 54)
+        self.calls('relevance:primary-ir-nvidia', 5, 3)
+        with headline_translation.connect(self.path) as db:
+            rates = translation_health.status(db, NOW)['lanes']
+        self.assertEqual(rates['headline'], {'calls': 14, 'failed': 1, 'rate': 0.0714})
+        self.assertEqual(rates['note-article'], {'calls': 60, 'failed': 54, 'rate': 0.9})
+        self.assertEqual(rates['relevance']['calls'], 8)
+        self.assertEqual(self.sync(NOW), (None, []))
+        self.assertEqual(self.sync(NOW + 3600), (None, []), 'the article lane alone never opens the translation alert')
+        self.calls('primary-ir-AMD', 2, 20)  # real headline failures still alert: 21 of 36
+        self.sync(NOW + 3600)
+        issue, [incident] = self.sync(NOW + 7200)
+        self.assertEqual((issue, incident['errorCode']), ('translation-failure-rate', 'translation-failure-rate:headline:58'))
+
     def test_a_lane_over_20_percent_for_an_hour_alerts_once_and_names_it(self):
         self.calls('research:1', 34, 12)
         self.calls('x-wallstengine', 3, 1)  # 25%, but four calls are not judged

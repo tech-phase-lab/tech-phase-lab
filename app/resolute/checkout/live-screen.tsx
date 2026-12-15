@@ -327,10 +327,10 @@ function LaunchPrice({en}:{en:boolean}) {
  </div>;
 }
 /** Under the price: the payment method only (owner, Dec 2: no 「自動更新」/「止め方」 rows and no refund line here; they are in
- * the terms the buyer agrees to with the tick). 「PayPal」 on the first line and the card / bank line smaller under it, so the row
- * never breaks mid-phrase at 390px. */
+ * the terms the buyer agrees to with the tick). Owner, Dec 15: one line naming the methods the payment sheet offers
+ * (card, PayPal and, in Japanese, bank transfer), so it does not read as PayPal only. */
 function PaymentRows({en}:{en:boolean}) {
  return <dl className={styles.rows} data-buy-lines="">
-  <div><dt>{en?"Payment":"お支払い"}</dt><dd className={styles.method}>PayPal<small>{en?"Credit card or bank account":"クレジットカード・銀行口座払い"}</small></dd></div>
+  <div><dt>{en?"Payment":"お支払い"}</dt><dd className={styles.method}>{en?"Card · PayPal":"カード・PayPal・銀行振込"}</dd></div>
  </dl>;
 }

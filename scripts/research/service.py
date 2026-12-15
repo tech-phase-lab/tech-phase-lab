@@ -174,6 +174,20 @@ def schema_preparation(*schemas):
     return prepare
 
 
+def prepare_official_updates(path):
+    """A snapshot_read prepare step: the writes signals.public_official_updates makes before it reads (its schema and the release
+    bridge's INSERT OR IGNORE), under the shared lock, so the read on the snapshot can pass read_only=True.
+
+    Dec 14: the headline-translation and deep-analysis incident reads and the /health diagnostics (state-detail) called
+    public_official_updates without read_only. Whenever a release from the last seven days was on record the bridge's INSERT was refused
+    on the snapshot, each of the three fell back to reading under the lock (snapshot-read-fallback, about 70 each per 12 hours since
+    Dec 10), and the state-detail fallback alone held the lock about 20% of the time (db-lock-slow locked, holds of 4-35 s). The
+    push worker waited 10-30 s for the lock (web-push-slow) and web-push-stale opened and resolved every 10-20 minutes."""
+    db = monitor.connect(path)
+    signals.prepare_official_updates(db)
+    return db
+
+
 # Dec 10: the schemas the push poll's reads use, prepared under the shared lock before its snapshot (snapshot_read).
 WEB_PUSH_SCHEMAS = (monitor.connect, stock_news.connect, editorial_posts.connect, weekly_issues.connect, questions.connect,
                     event_results.connect, schema_preparation(market_results.schema))
@@ -2722,14 +2736,15 @@ class AutomaticMonitor:
         resolves the module's incident from it under the lock; prepare runs under the lock before the snapshot."""
         reference = datetime.fromtimestamp(now, timezone.utc)
         checks = [
-            ("headline-translation", lambda db: headline_translation.diagnostics(db, env=None, now=now),
+            ("headline-translation", lambda db: headline_translation.diagnostics(db, env=None, now=now, read_only=True),
              lambda db, state: headline_translation.sync_incident(db, now=now, state=state),
-             (schema_preparation(headline_translation.schema),)),
+             (schema_preparation(headline_translation.schema), prepare_official_updates)),
             ("official-research", lambda db: official_research.incident_delivery(db, reference, read_only=True),
              lambda db, delivery: official_research.sync_incident(db, reference=reference, delivery=delivery),
              (lambda path: self.prepare_official_research_incident(path, reference),)),
-            ("deep-analysis", lambda db: deep_analysis.overdue(db, now, None),
-             lambda db, items: deep_analysis.sync_incident(db, now=now, items=items), (schema_preparation(deep_analysis.schema),)),
+            ("deep-analysis", lambda db: deep_analysis.overdue(db, now, None, read_only=True),
+             lambda db, items: deep_analysis.sync_incident(db, now=now, items=items),
+             (schema_preparation(deep_analysis.schema, official_research.schema), prepare_official_updates)),
             # Owner, Nov 29: a results release still without figures three minutes after detection pushes an alert at once.
             ("generic-results", lambda db: generic_results.incident_reading(db, reference),
              lambda db, reading: generic_results.sync_incident(db, reference=reference, reading=reading), ()),
@@ -3001,8 +3016,10 @@ class AutomaticMonitor:
         # on one snapshot off the lock now (snapshot_read), the database as it was when the build took the lock. A part that turns
         # out to write is read again the way it was before.
         try:
-            return snapshot_read.read(self.db_path, self.db_lock, lambda snap: self.public_state_detail_parts(lambda read: read(snap)),
-                                      prepare=(monitor.connect, schema_preparation(mu_earnings_measurement.schema)),
+            return snapshot_read.read(self.db_path, self.db_lock,
+                                      lambda snap: self.public_state_detail_parts(lambda read: read(snap), read_only=True),
+                                      prepare=(monitor.connect, schema_preparation(mu_earnings_measurement.schema, official_research.schema),
+                                               prepare_official_updates),
                                       label="state-detail")
         except snapshot_read.WriteRefused:
             pass
@@ -3012,7 +3029,8 @@ class AutomaticMonitor:
                 return read(part)
         return self.public_state_detail_parts(locked)
 
-    def public_state_detail_parts(self, locked):
+    def public_state_detail_parts(self, locked, read_only=False):
+        """read_only=True on a snapshot after prepare_official_updates: the published-updates reads then make no writes."""
         now = lambda: datetime.now(timezone.utc)  # noqa: E731
         # Dec 10: three holds, not one per diagnostic. With one hold each (#1311) a rebuild queued 17 times behind the other workers
         # (6-10 waiters, 3-8 s holds after the 23:32 UTC deploy) and took about two minutes; three holds of a few seconds each let
@@ -3036,9 +3054,9 @@ class AutomaticMonitor:
 
         def third(db):
             intake["businessNews"] = general_source_news.diagnostics(db, now())
-            intake["headlineTranslation"] = headline_translation.diagnostics(db, env=os.environ)
+            intake["headlineTranslation"] = headline_translation.diagnostics(db, env=os.environ, read_only=read_only)
             intake["resultPublication"] = market_results.diagnostics(db)
-            intake["officialResearch"] = official_research.diagnostics(db)
+            intake["officialResearch"] = official_research.diagnostics(db, read_only=read_only)
             intake["issuerSyndication"] = issuer_syndication.diagnostics(db)
             intake["issuerBusinessNews"] = issuer_business_news.diagnostics(db, now())
             try:

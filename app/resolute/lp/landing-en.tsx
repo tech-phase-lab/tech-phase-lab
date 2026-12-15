@@ -7,7 +7,7 @@ import TechPhaseBack from "./tech-phase-back";
 import OwnedRedirect from "./owned-redirect";
 import { Anchor, Feature, PcBar, stars } from "./parts";
 import s from "./lp.module.css";
-import { phraseTree } from "../../keep-tail";
+import { keepEnds } from "../../keep-tail";
 import Disclaimer from "../disclaimer";
 import BuyButton from "./buy-button";
 import LegalLink from "../../legal/legal-link";
@@ -48,7 +48,7 @@ export default function LandingEn({ embedded = false }: { embedded?: boolean }) 
   <TechPhaseBack en={true} />
   {embedded ? null : <><script dangerouslySetInnerHTML={{ __html: ownedGuardScript(BAR_STATE_KEY) }} /><OwnedRedirect /></>}
   <PcBar en={true} embedded={embedded} />
-  <main className={s.lp}>{phraseTree(<>
+  <main className={s.lp}>{keepEnds(<>
    {/* 1 Hero */}
    <section className={s.hero} id="top">
     <div className={s.mark}><Anchor className={s.anchor} /><span className={s.wordmark}>RESOLUTE</span></div>

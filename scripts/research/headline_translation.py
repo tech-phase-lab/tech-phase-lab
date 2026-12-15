@@ -203,8 +203,12 @@ def connect(path):
     return db
 
 
-def diagnostics(db, env=None, now=None, sources=signals.SOURCES):
-    """Return bounded aggregate state without titles, URLs, IDs, models or errors."""
+def diagnostics(db, env=None, now=None, sources=signals.SOURCES, *, read_only=False):
+    """Return bounded aggregate state without titles, URLs, IDs, models or errors.
+
+    read_only=True after signals.prepare_official_updates(db, reference) (the writes the published-updates read makes first), for a
+    read on a snapshot off the shared lock (snapshot_read). Dec 14: without it the release bridge's INSERT OR IGNORE was refused on
+    the snapshot every time, so this read and the /health diagnostics went back to holding the lock (snapshot-read-fallback)."""
     env = os.environ if env is None else env
     now = time.time() if now is None else now
     schema(db)
@@ -227,7 +231,8 @@ def diagnostics(db, env=None, now=None, sources=signals.SOURCES):
     next_retry = None
     failure_kinds = {}
     pending_items = []
-    for item in signals.public_official_updates(db, sources=sources, reference=reference, limit=500, include_bodies=False):
+    for item in signals.public_official_updates(db, sources=sources, reference=reference, limit=500, include_bodies=False,
+                                                read_only=read_only):
         row = db.execute("SELECT * FROM signal_events WHERE id=?", (item["id"],)).fetchone()
         if not row or re.fullmatch(r"https?://\S+", row["title"].strip(), re.I):
             continue

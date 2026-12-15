@@ -76,7 +76,7 @@ test("the book ends at page 05: no blank page turns after it (JA and EN)", () =>
 test("checkout: no 自動更新 / 止め方 rows or refund line; PayPal on its own line; way-out links only off the normal screen", () => {
   const live = read("../app/resolute/checkout/live-screen.tsx"), styles = read("../app/resolute/checkout/styles.module.css");
   assert.doesNotMatch(live.slice(0, live.indexOf("/** Under the price")), /止め方|How to stop|"Auto-renewal"|自動更新"|styles\.refund|resoluteBuyLines|CheckoutLines/);
-  assert.match(live, /<dd className=\{styles\.method\}>PayPal<small>\{en\?"Credit card or bank account":"クレジットカード・銀行口座払い"\}<\/small><\/dd>/);
+  assert.match(live, /<dd className=\{styles\.method\}>\{en\?"Card · PayPal":"カード・PayPal・銀行振込"\}<\/dd>/);
   assert.match(styles, /\.rows \.method small\{display:block;[^}]*white-space:nowrap\}/);
   assert.match(live, /const wayOut=Boolean\(error \|\| cancelled \|\| !salesEnabled \|\| id\);/);
   assert.match(live, /\{wayOut && <>.*新しい注文へ.*RESOLUTEへ戻る.*<\/>\}/);

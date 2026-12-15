@@ -6,6 +6,10 @@
 .empty{position:absolute;inset:0;display:grid;place-items:center;color:#8c98ab;font-size:13px}
 .legend{display:flex;flex-wrap:wrap;align-items:center;gap:2px 14px;margin:0 0 8px;padding:0 18px;font:11.5px "IBM Plex Mono",ui-monospace,monospace}
 .legendEnd{margin-left:auto;display:flex}
+/* The moving averages beside the switch (stock pages): they take the rest of the row, so the switch never drops to its own line. */
+.legendItems{flex:1 1 0;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:2px 10px}
+.legend:has(.legendItems){flex-wrap:nowrap;column-gap:8px}
+.legendItems>span{white-space:nowrap}
 /* PC: the switch sits by the period buttons instead, so a row holding only it (line mode) is not drawn. */
 @media (min-width:1024px){.legend[data-end-only]{display:none}}
 .legendName,.jp{font-family:"Zen Kaku Gothic New",sans-serif}

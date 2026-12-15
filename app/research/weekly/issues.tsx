@@ -8,7 +8,7 @@ import { useIdentityRefresh } from "../identity-provider";
 import WeeklyDraftWriter, { WeeklyDraftWriterSlot } from "./draft-writer";
 import { arrangeDrafts, barHeights, cardBadge, fiscalLabel, formatNumber, groupNotes, moveWidths, scheduleDate, scheduleDay, shortDate, signedPercent, type WeeklyCard } from "@/lib/research/weekly-format";
 import { companyPhotos } from "@/lib/research/company-photos";
-import { keepTail } from "../../keep-tail";
+import { keepTail, prose } from "../../keep-tail";
 import styles from "./issues.module.css";
 import { ownerState, type OwnerState } from "./owner-state";
 
@@ -227,7 +227,8 @@ export function IssueView({ issue: original, lang = "ja", format = plain }: { is
     {japaneseShown && <p className={styles.langNote} role="note">The English edition of this issue isn&apos;t ready yet, so it&apos;s shown in the original Japanese.</p>}
     <section className={styles.hitokoto}>
       <small>{ja ? "今週のひとこと" : "This week's note"} · {shortDate(issue.date)}</small>
-      <h2>{issue.headline}</h2>
+      {/* Prod check, Dec 15 (「…でし／た」「…下がりまし／た」 at 390px): the title and the parts' titles keep their last characters together (prose). */}
+      <h2>{prose(issue.headline)}</h2>
       <p>{format === plain ? flowing(issue.lead) : format(issue.lead)}</p>
     </section>
     {numbered.map(({ part, label }, index) => {
@@ -236,7 +237,7 @@ export function IssueView({ issue: original, lang = "ja", format = plain }: { is
       return <div key={index} className={styles.slot}>{group}{part.type === "highlight"
         // A "\n" in the big line is an explicit break (owner, Nov 23: 「数字が良くても、株価は」⏎「次の見通しで動きます。」).
         ? <blockquote className={styles.highlight}>{part.text.split("\n").map((line, at) => <Fragment key={at}>{at > 0 && <br />}{format(line)}</Fragment>)}</blockquote>
-        : <section className={styles.part}><h3><span>{label}</span>{part.heading}</h3><Body part={part} ja={ja} format={format} /></section>}</div>;
+        : <section className={styles.part}><h3><span>{label}</span><span className={styles.partTitle}>{prose(part.heading)}</span></h3><Body part={part} ja={ja} format={format} /></section>}</div>;
     })}
   </article>;
 }
