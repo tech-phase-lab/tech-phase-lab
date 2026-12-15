@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { renewIdentityWhenReady, waitForIdentity } from "@/lib/research/member-recovery";
 import { preferencesFailure, preferencesNextStep, PREFERENCES_RETRY_MS, type PreferencesFailure } from "@/lib/research/preferences-load";
 import { useIdentityRefresh } from "./identity-provider";
+import { healDue, settledDeviceState } from "@/lib/research/device-settle";
 import type { Language } from "@/lib/research/data";
 import styles from "./price-targets-panel.module.css";
 import { useOwnerAccount, useOwnerMode } from "./member-display-provider";
@@ -313,8 +314,17 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
       });
     } finally { operation.current = false; setBusy(false); if (pendingInspection.current) setRefresh(value => value + 1); }
   }
-  const label = { "sign-in": t("通知を利用するにはログインしてください", "Sign in to use notifications"), "pro-required": resoluteScope ? t("スマホ通知は、終値アラートを使える期間に利用できます", "Phone notifications are available while your closing-price alerts are active") : t("スマホ通知はPRO会員向けです", "Phone notifications are available with PRO"), checking: t("確認中…", "Checking…"), off: t("この端末：通知オフ", "This device: off"), on: t("この端末：通知オン", "This device: on"), unknown: t("この端末：登録状態を確認", "This device: verify registration"), blocked: t("この端末：通知が許可されていません", "This device: permission blocked"), unsupported: t("このブラウザでは通知を利用できません", "Notifications unavailable in this browser"), unavailable: t("通知サービスに接続できません", "Notification service unavailable") }[state];
-  const usable = ["off", "on", "unknown"].includes(state);
+  // iPhone's home-screen app sometimes drops the device's push registration on its own; the quiet re-registration below then runs.
+  // Until it has run, "off" is not this device's settled state: the card, onState (RESOLUTE's 「スマホ通知がオフです」 banner) and the
+  // remembered state see "checking", so "off" never flashes before the device turns back on (owner, Dec 15).
+  const wasOn = useRef<boolean | null>(null);
+  if (wasOn.current === null) wasOn.current = typeof window !== "undefined" && readDeviceState() === "on";
+  const healed = useRef(false);
+  const [healing, setHealing] = useState(false);
+  const healPending = healDue({ state, key, wasOn: wasOn.current, healed: healed.current, permission: typeof Notification === "undefined" ? undefined : Notification.permission });
+  const view: State = settledDeviceState(state, healPending || healing);
+  const label = { "sign-in": t("通知を利用するにはログインしてください", "Sign in to use notifications"), "pro-required": resoluteScope ? t("スマホ通知は、終値アラートを使える期間に利用できます", "Phone notifications are available while your closing-price alerts are active") : t("スマホ通知はPRO会員向けです", "Phone notifications are available with PRO"), checking: t("確認中…", "Checking…"), off: t("この端末：通知オフ", "This device: off"), on: t("この端末：通知オン", "This device: on"), unknown: t("この端末：登録状態を確認", "This device: verify registration"), blocked: t("この端末：通知が許可されていません", "This device: permission blocked"), unsupported: t("このブラウザでは通知を利用できません", "Notifications unavailable in this browser"), unavailable: t("通知サービスに接続できません", "Notification service unavailable") }[view];
+  const usable = ["off", "on", "unknown"].includes(view);
   // Saves run one at a time. A failed save returns to the last value the server confirmed.
   function savePreferences(patch: Partial<Preferences>) {
     if (!prefs || prefsState !== "ready") return;
@@ -338,12 +348,12 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
     });
   }
   // While the check runs the card keeps showing the remembered state (off on a first visit).
-  const shownState: State = state === "checking" ? remembered === "on" ? "on" : "off" : state;
+  const shownState: State = view === "checking" ? remembered === "on" ? "on" : "off" : view;
   useEffect(() => {
-    if (state === "on" || state === "off") { try { localStorage.setItem(DEVICE_KEY, state); } catch { /* storage may be blocked */ } }
+    if (view === "on" || view === "off") { try { localStorage.setItem(DEVICE_KEY, view); } catch { /* storage may be blocked */ } }
     // Off: the cookie says so (no settings to draw). On: written with the settings below, once they have come.
-    if (page && state === "off") { try { document.cookie = deviceViewCookie({ state: "off", access }); } catch { /* cookies blocked */ } }
-  }, [state, page, access]);
+    if (page && view === "off") { try { document.cookie = deviceViewCookie({ state: "off", access }); } catch { /* cookies blocked */ } }
+  }, [view, page, access]);
   // The page (speed, Dec 9: the screen visibly switched while opening): the server's HTML cannot know this device, so the settings are
   // drawn only in the browser, and only once they are final: at once from this device's last view (remembered on/off, settings and
   // rows), otherwise when the check has answered, or after SETTLE_WAIT_MS at the latest.
@@ -358,26 +368,23 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
     try { localStorage.setItem(VIEW_KEY, JSON.stringify({ prefs, access })); } catch { /* storage may be blocked */ }
     try { document.cookie = deviceViewCookie({ state: "on", prefs, access }); } catch { /* cookies blocked: the next open waits for the script as before */ }
   }, [page, state, prefsState, prefs, access]);
-  const checking = state === "checking" || (state === "on" && (prefsState === "idle" || prefsState === "loading") && !prefs);
+  const checking = view === "checking" || (view === "on" && (prefsState === "idle" || prefsState === "loading") && !prefs);
   const keptPrefs = !prefs && checking && shownState === "on" && kept?.prefs ? kept.prefs : null;
   // While checking: this device's last view (on, from localStorage), else the page's cookie (on or off), so an off device's RESOLUTE row is
   // in the first paint instead of being inserted once the check answers (production check, Dec 10).
-  const shownAccess = state === "checking" ? kept?.access ?? serverDevice?.access ?? access : access;
+  const shownAccess = view === "checking" ? kept?.access ?? serverDevice?.access ?? access : access;
   const settledView = !checking || remembered === "off" || !!keptPrefs;
   // Without the page's cookie the server cannot know this device, so its HTML keeps the settings back until the browser has its own copy;
   // with the cookie (a settled view: off, or on with its settings) the first HTML is already the final view (speed, Dec 10).
   const pending = (!inBrowser && !serverDevice) || (!settledView && !waited);
   // iPhone's home-screen app sometimes drops the device's push registration on its own. If this device was on, the permission is still
   // granted and the check now says off, register it again quietly (once per visit) instead of leaving it off until a person notices.
-  const wasOn = useRef<boolean | null>(null);
-  if (wasOn.current === null) wasOn.current = typeof window !== "undefined" && readDeviceState() === "on";
-  const healed = useRef(false);
   useEffect(() => {
-    if (state !== "off" || !key || !wasOn.current || healed.current || busy || typeof Notification === "undefined" || Notification.permission !== "granted") return;
-    healed.current = true;
-    void run("enable").then(() => setMessage(""));
+    if (!healPending || busy) return;
+    healed.current = true; setHealing(true);
+    void run("enable").then(() => { setMessage(""); setHealing(false); });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state, key, busy]);
+  }, [healPending, busy]);
   // A press made before the check finished waits for it, then turns notifications on.
   useEffect(() => {
     if (!starting || state === "checking") return;
@@ -385,14 +392,14 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
     return () => clearTimeout(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [starting, state]);
-  const toggle = () => { if (state === "checking" && shownState === "off") { setStarting(true); return; } void run(shownState === "on" ? "disable" : "enable"); };
-  useEffect(() => { if (state !== "checking") onState?.(state); }, [state, onState]);
+  const toggle = () => { if (view === "checking" && shownState === "off") { setStarting(true); return; } void run(shownState === "on" ? "disable" : "enable"); };
+  useEffect(() => { if (view !== "checking") onState?.(view); }, [view, onState]);
   useEffect(() => {
     if (!enableRef) return;
     enableRef.current = () => { if (state === "checking") setStarting(true); else if (state === "off" || state === "unknown") void run("enable"); };
     return () => { enableRef.current = null; };
   });
-  if (page) return <NotificationPageView owner={ownerMode} access={shownAccess} lang={lang} state={shownState} label={label} busy={busy} starting={starting} usable={usable || state === "checking"} hasSubscription={hasSubscription} message={message} testSent={testSent} received={received}
+  if (page) return <NotificationPageView owner={ownerMode} access={shownAccess} lang={lang} state={shownState} label={label} busy={busy} starting={starting} usable={usable || view === "checking"} hasSubscription={hasSubscription} message={message} testSent={testSent} received={received}
     pending={pending} prefs={prefs ?? keptPrefs} prefsState={prefsState} prefsMessage={prefsMessage} onPrefs={savePreferences}
     diagnostic={ownerAccount ? <PushDiagnosticPanel lang={lang} onReinstall={key ? reinstall : undefined} /> : null}
     onToggle={toggle} onDisable={() => void run("disable")} onTest={() => void run("test")} onRetry={() => setRefresh(value => value + 1)} onStatus={() => void run("status")} onReceived={() => { setReceived(true); setMessage(""); }} />;
@@ -401,21 +408,21 @@ export default function NotificationSettings({ lang, initiallyOpen = false, page
     {open && <div id="price-target-notifications" className={styles.notificationBody}>
       <strong className={styles.notificationTitle}>{resoluteScope ? t("RESOLUTEのスマホ通知", "RESOLUTE phone notifications") : t("目標株価・決算速報のスマホ通知", "Price target and earnings phone alerts")}</strong>
       <p role="status">{label}</p>
-      {(state === "unavailable" || state === "checking") && <button type="button" disabled={busy} onClick={() => setRefresh(value => value + 1)}>{t("再確認", "Try again")}</button>}
+      {(view === "unavailable" || view === "checking") && <button type="button" disabled={busy} onClick={() => setRefresh(value => value + 1)}>{t("再確認", "Try again")}</button>}
       {/* audit-fixes-1208 B14: "Sign in" goes to the account page; "View plans" is its own link to /research/pro. */}
-      {(state === "sign-in" || (state === "pro-required" && !resoluteScope && lang === "ja")) && <Link href="/research/account">{t("ログイン・会員情報", "Sign in")}</Link>}
-      {(state === "sign-in" || (state === "pro-required" && !resoluteScope)) && lang !== "ja" && <Link href="/research/pro">View plans</Link>}
+      {(view === "sign-in" || (view === "pro-required" && !resoluteScope && lang === "ja")) && <Link href="/research/account">{t("ログイン・会員情報", "Sign in")}</Link>}
+      {(view === "sign-in" || (view === "pro-required" && !resoluteScope)) && lang !== "ja" && <Link href="/research/pro">View plans</Link>}
       {!usable && hasSubscription && <button type="button" disabled={busy} onClick={() => void run("disable")}>{t("この端末の通知をオフ", "Turn off on this device")}</button>}
-      {state === "unsupported" && <p>{t("iPhoneではSafariの共有メニューからホーム画面に追加し、そのアイコンから開いてください。", "On iPhone, add this site to your Home Screen using Safari’s Share menu, then open that icon.")}</p>}
-      {state === "blocked" && <p>{t("端末またはブラウザの設定で、Tech Phaseの通知を許可してください。", "Allow Tech Phase notifications in your device or browser settings.")}</p>}
+      {view === "unsupported" && <p>{t("iPhoneではSafariの共有メニューからホーム画面に追加し、そのアイコンから開いてください。", "On iPhone, add this site to your Home Screen using Safari’s Share menu, then open that icon.")}</p>}
+      {view === "blocked" && <p>{t("端末またはブラウザの設定で、Tech Phaseの通知を許可してください。", "Allow Tech Phase notifications in your device or browser settings.")}</p>}
       {usable && <>
         <div className={styles.notificationActions}>
-          <button type="button" disabled={busy} onClick={() => void run(state === "on" ? "disable" : "enable")}>{state === "on" ? t("この端末の通知をオフ", "Turn off on this device") : resoluteScope ? t("この端末で受け取る", "Get them on this device") : t("通知をオンにする", "Turn on notifications")}</button>
-          {state === "unknown" && <><button type="button" disabled={busy} onClick={() => void run("status")}>{t("登録状態を確認", "Check registration")}</button><button type="button" disabled={busy} onClick={() => void run("disable")}>{t("この端末の通知をオフ", "Turn off on this device")}</button></>}
-          {state === "on" && <button type="button" disabled={busy} onClick={() => void run("test")}>{t("テスト通知を送る", "Send test notification")}</button>}
+          <button type="button" disabled={busy} onClick={() => void run(view === "on" ? "disable" : "enable")}>{view === "on" ? t("この端末の通知をオフ", "Turn off on this device") : resoluteScope ? t("この端末で受け取る", "Get them on this device") : t("通知をオンにする", "Turn on notifications")}</button>
+          {view === "unknown" && <><button type="button" disabled={busy} onClick={() => void run("status")}>{t("登録状態を確認", "Check registration")}</button><button type="button" disabled={busy} onClick={() => void run("disable")}>{t("この端末の通知をオフ", "Turn off on this device")}</button></>}
+          {view === "on" && <button type="button" disabled={busy} onClick={() => void run("test")}>{t("テスト通知を送る", "Send test notification")}</button>}
         </div>
-        {state === "on" && <p><Link href="/research/notifications">{t("届く内容を選ぶ", "Choose what you receive")}</Link></p>}
-        {state !== "on" && <p>{resoluteScope ? t("オンにすると、この端末にスマホ通知で届きます。", "Turn this on to get them as phone notifications on this device.") : t("通知をオンにすると、この設定で届きます。", "This applies once notifications are on.")}</p>}
+        {view === "on" && <p><Link href="/research/notifications">{t("届く内容を選ぶ", "Choose what you receive")}</Link></p>}
+        {view !== "on" && <p>{resoluteScope ? t("オンにすると、この端末にスマホ通知で届きます。", "Turn this on to get them as phone notifications on this device.") : t("通知をオンにすると、この設定で届きます。", "This applies once notifications are on.")}</p>}
       </>}
       {busy && <p role="status">{t("処理中…", "Working…")}</p>}
       {message && <p role="status">{message}</p>}

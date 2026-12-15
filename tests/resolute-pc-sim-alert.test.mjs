@@ -147,7 +147,7 @@ test("phone (resolute-mobile-all-1125 06–09): the same screens in one column, 
   assert.match(alerts, /オンにすると、ラインに届いた朝にこのスマホへ届きます/);
   assert.match(alerts, /onClick=\{\(\)=>enableDevice\.current\?\.\(\)\}>\{t\("オンにする"/);
   const device = read("../app/research/notification-settings.tsx");
-  assert.match(device, /useEffect\(\(\) => \{ if \(state !== "checking"\) onState\?\.\(state\); \}, \[state, onState\]\);/);
+  assert.match(device, /useEffect\(\(\) => \{ if \(view !== "checking"\) onState\?\.\(view\); \}, \[view, onState\]\);/);
   assert.match(device, /enableRef\.current = \(\) => \{ if \(state === "checking"\) setStarting\(true\); else if \(state === "off" \|\| state === "unknown"\) void run\("enable"\); \};/);
   // 今日のお知らせ on the phone: 今日やること first, then the cards.
   const page = read("../app/resolute/alerts/latest/screen.tsx");
