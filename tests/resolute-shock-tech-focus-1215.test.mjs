@@ -85,3 +85,38 @@ test('Dec 15: a Netflix shock never takes a place; the tech story does',async()=
  assert.ok(!built.candidates.some(c=>/Netflix/.test(c.source.title)),'Netflix is not even a candidate');
  assert.equal(built.diagnostics.skipped.offUniverse,1);
 });
+
+// Owner, Dec 15 (「AMDを証券法違反の調査で投資家に注意喚起」 published as story 1: 「外すでしょ。普通のニュースだと思ってたわ。まずいよ」).
+test('Dec 15: a law firm investor notice or class-action solicitation is never a story, on every path',async()=>{
+ const {lawFirmNotice}=await import('../services/resolute-api/shock-redo.mjs');
+ for(const c of [
+  {title:'Rosen Law Firm Encourages Advanced Micro Devices, Inc. Investors to Inquire About Securities Class Action Investigation - AMD',tickers:['AMD']},
+  {title:'AMD INVESTOR ALERT: Pomerantz Law Firm Investigates Claims On Behalf of Investors of Advanced Micro Devices',tickers:['AMD']},
+  {title:'Advanced Micro Devices investigation on behalf of investors announced',tickers:['AMD']},
+  {title:'Levi & Korsinsky reminds AMD shareholders of lead plaintiff deadline',tickers:['AMD']},
+  {title:'Investors who lost money on AMD should contact the firm',tickers:['AMD']},
+  {title:'Class action lawsuit filed on behalf of Nvidia shareholders',tickers:['NVDA']},
+  {title:'Securities fraud investigation: Kessler Topaz alerts Micron investors',tickers:['MU']},
+  {title:'AMD shares',tickers:['AMD'],ja:'AMDを証券法違反の調査で投資家に注意喚起'},
+  {title:'AMD news',tickers:['AMD'],publisher:'Bragar Eagel & Squire'},
+  {title:'AMD update',tickers:['AMD'],body:'Attorney Advertising. Investors who purchased AMD shares may be entitled to compensation. Contact the firm.'},
+ ]){assert.equal(lawFirmNotice(c),true,c.title);assert.equal(selectionGate({id:'x',...c},{strong:()=>true}),'law-firm',c.title);}
+ // A report of a lawsuit, a probe or gross margins is news.
+ for(const c of [
+  {title:'Nvidia faces class action over disclosures',tickers:['NVDA']},
+  {title:'SEC opens investigation into Nvidia chip exports',tickers:['NVDA']},
+  {title:'AMD gross margin beats estimates',tickers:['AMD']},
+  {title:'Oracle beats on earnings and guidance as cloud revenue jumps 80%',tickers:['ORCL']},
+ ])assert.equal(lawFirmNotice(c),false,c.title);
+ // The 06:00 final plan drops a stored notice too.
+ const candidates=[{id:'a',source:{title:'AMD shares',tickers:['AMD']},ja:{title:'AMDを証券法違反の調査で投資家に注意喚起'}},{id:'m',source:{title:'Meta suffers major outage',tickers:['META']},ja:{title:'メタ、大規模障害'}}];
+ const out=gatePlan([{id:'a'},{id:'m'}],{candidates});
+ assert.deepEqual(out.planned.map(p=>p.id),['m']);assert.deepEqual(out.dropped,[{id:'a',why:'law-firm'}]);
+});
+test('Dec 15: a law firm notice never takes a place end to end, and is counted',async()=>{
+ // The intake already drops the plain 「… Law Firm …」 headlines (shock-news-kind LAW_FIRM_AD); this one passes it on the firm's name only.
+ const notice=row('Kessler Topaz alerts Nvidia shareholders to securities claims','2026-12-01T17:30:00.000Z',{tickers:['NVDA']});
+ const built=await buildRedoPlan({feed:feedOf([notice,STORIES[1]]),now:NOW,moves:MOVES,judge,summarize:async c=>summarize({...c,title:c.title.startsWith('Kessler')?'Nvidia x':c.title}),draft});
+ assert.deepEqual(built.planned.map(p=>built.candidates.find(c=>c.id===p.id).source.title),['Nvidia shares tumble as export probe widens']);
+ assert.equal(built.diagnostics.skipped.lawFirm,1);
+});

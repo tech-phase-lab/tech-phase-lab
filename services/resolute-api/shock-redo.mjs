@@ -598,6 +598,17 @@ export function lowRelevance(c){
  * that also names a tech company, or whose headline is about AI, chips, cloud or software, stays. */
 export const NON_TECH_COMPANIES=Object.freeze(new Set(['NFLX','CMCSA','COST','WMT','PEP','ABNB','BKNG','DISNEY','WBD','PARAMOUNT']));
 const NON_TECH_NAMES=/\b(?:Netflix|Disney|Warner Bros\.?(?: Discovery)?|Paramount(?: Skydance)?|Comcast|NBCUniversal|Fox Corp\w*|Roku|Spotify|Live Nation|Nike|Starbucks|McDonald['’]?s|Coca-Cola|PepsiCo|Walmart|Costco|Airbnb|Booking Holdings)\b|ネットフリックス|ディズニー|ワーナー|パラマウント|コムキャスト|ナイキ|スターバックス|マクドナルド|コカ・コーラ|ウォルマート|コストコ/i;
+/** Owner, Dec 15 (「AMDを証券法違反の調査で投資家に注意喚起」 published as story 1: 「外すでしょ。普通のニュースだと思ってたわ。まずいよ」): a law
+ * firm's investor notice or class-action solicitation is an advertisement, never news, on every path. Read in the headline, the Japanese
+ * headline, the publisher and the article text. The ambiguous words (class action, securities fraud, lawsuit filed) count only next to
+ * words addressed to investors, so a report of a lawsuit itself (「Nvidia faces class action over disclosures」) stays news. */
+export const LAW_FIRM_NAMES=/\b(?:Rosen Law|Pomerantz|Levi (?:&|and) Korsinsky|Bragar Eagel|Faruqi|Glancy Prongay|Glancy|Bronstein,? Gewirtz|Bronstein|Kessler Topaz|Robbins Geller|Robbins LLP|Schall Law|Gross Law|Kahn Swick|Johnson Fistel|Holzer (?:&|and) Holzer|Hagens Berman|Bernstein Liebhard|Block (?:&|and) Leviton|Rigrodsky|Portnoy Law|Frank R\.? Cruz|Howard G\.? Smith|DJS Law|Pawar Law|Halper Sadeh|Kirby McInerney|Bleichmar Fonti|Edelson Lechtzin|Saxena White|Labaton|Bernstein Litowitz|Berger Montague|Scott\+Scott|Wolf Haldenstein|Ademi|Monteverde (?:&|and) Associates|Brodsky (?:&|and) Smith|Grabar Law|ClaimsFiler|Lieff Cabraser)\b/i;
+export const LAW_NOTICE=/\b(?:investigations? on behalf of (?:its )?(?:investors|shareholders|stockholders)|on behalf of (?:long-term )?(?:investors|shareholders|stockholders)|(?:shareholder|stockholder|investor|deadline) alert|investors? who (?:lost|suffered|incurred|purchased|bought|acquired)|investors? with (?:substantial )?losses|encourages (?:investors|shareholders|stockholders)|contact the firm|lead plaintiff|discuss your rights|attorney advertising|lawsuit deadline|no cost or obligation)\b|証券法違反の調査|集団訴訟|投資家に注意喚起|株主に注意喚起|投資家への注意喚起|法律事務所/i;
+const LAW_AMBIGUOUS=/\b(?:class[- ]actions?|securities (?:fraud|law violations?|violations?)|lawsuits? (?:has been |was )?filed|investigation)\b/i,TO_INVESTORS=/\b(?:investors?|shareholders?|stockholders?)\b/i;
+export function lawFirmNotice(c){
+ const texts=[c?.title,typeof c?.ja==='string'?c.ja:c?.ja?.title,c?.publisher,c?.body??c?.bodyEn].map(t=>String(t??'').normalize('NFKC'));
+ return texts.some(t=>LAW_FIRM_NAMES.test(t)||LAW_NOTICE.test(t)||LAW_AMBIGUOUS.test(t)&&TO_INVESTORS.test(t)&&/\b(?:alert|notice|remind\w*|announces?|contact|deadline|encourag\w*|invit\w*|on behalf)\b/i.test(t));
+}
 export function offUniverse(c){
  const t=String(c?.title??'').normalize('NFKC'),ja=String((typeof c?.ja==='string'?c.ja:c?.ja?.title)??'').normalize('NFKC');
  if(TECH_WORDS.test(t)||/AI|半導体|クラウド|データセンター|ソフトウェア/.test(ja))return false;
@@ -630,12 +641,14 @@ export function sameCompany(a,b){
  *   'fuller'         a fuller story of the same event exists (``fuller``);
  *   'low-relevance'  a sports or entertainment deal (``offTopic``);
  *   'off-universe'   a story about consumer media, entertainment or retail companies only (offUniverse; owner, Dec 15), on every path;
+ *   'law-firm'       a law firm's investor notice or class-action solicitation (lawFirmNotice; owner, Dec 15), on every path;
  *   'roundup'        a week-ahead / schedule / preview / roundup piece, or a headline that only lists companies or topics, in English or
  *                    in its Japanese headline (roundupHeadline; owner, Dec 14). */
 export function selectionGate(c,{entries=[],previous=[],strong=()=>false,removed=null,fuller=null,offTopic=null}={}){
  if(!c)return 'missing';
  if(removed?.has?.(c.id))return 'owner-removed';
  if(roundupHeadline(c.title,typeof c.ja==='string'?c.ja:c.ja?.title))return 'roundup';
+ if(lawFirmNotice(c))return 'law-firm';
  if(offUniverse(c))return 'off-universe';
  if(publishedEvent(previous,c,{strong}))return 'published';
  for(const e of entries){
@@ -712,18 +725,18 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  // The owner's removals of the day (ownerRemovedIds) are never a story of any path.
  const stories=intake.stories.filter(c=>!exclude.has(c.id)&&!removed.has(c.id));
  // Owner, Dec 15: stories outside Tech Phase's universe (offUniverse) never take a place in the judgement or a pick (counted below).
- const offUniverseCount=stories.filter(c=>offUniverse(c)).length;
+ const offUniverseCount=stories.filter(c=>offUniverse(c)).length,lawFirmCount=stories.filter(c=>lawFirmNotice(c)).length;
  const wraps=extra.wraps??[];
  // Wraps are evidence, never stories. Not a video (YouTube), not a futures item, and only stories scored on the session they report
  // (backtest, Dec 2). Crypto trades around the clock: a crypto story of the edition's own window is kept outside the session (Dec 6).
- const skipped={wrap:0,video:0,futures:0,foreign:0,otherSession:0,published:0,rehash:0,oldEvent:0,...(offUniverseCount?{offUniverse:offUniverseCount}:{})};
+ const skipped={wrap:0,video:0,futures:0,foreign:0,otherSession:0,published:0,rehash:0,oldEvent:0,...(offUniverseCount?{offUniverse:offUniverseCount}:{}),...(lawFirmCount?{lawFirm:lawFirmCount}:{})};
  // Stories that are not this edition's news (a rehash, an older event, a published event): never picked, the big-day fallback too.
  const notNew=new Set();
  // The ★4 bounds (owner, Dec 13): a saga of the previous editions comes back only when it moved the market this strongly.
  const sessionNdx=edition?.session?moves?.[edition.session]?.ndx?.changePercent??null:null;
  const strongMove=c=>{const x=c?.market?.index==='company'?c.market.reading?.company:null,own=x?Math.abs(Number(x.changePercent)):0;
   return (Number.isFinite(own)&&own>=COMPANY_STARS.bands[1])||(typeof sessionNdx==='number'&&Math.abs(sessionNdx)>=STAR_BANDS.nas100[2]);};
- const pool=judgeOrder(stories.filter(c=>!offUniverse(c)).filter(c=>{const why=isForeignMarketStory(c.title)?'foreign':isWrapTitle(c.title)?'wrap':badSourceUrl(c.url)?'video':FUTURES.test(c.title)?'futures':!scoredOnOwnSession(c,edition?.session??null,edition?.from??0)&&!(isCryptoStory(c.title,c.tickers??[])&&Date.parse(c.publishedAt)>=(edition?.from??Infinity))?'otherSession':publishedEvent(previous,c,{strong:strongMove})?'published':null;if(why)skipped[why]++;if(why==='published'){notNew.add(c.id);log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'previous',state:'dropped',articleId:c.id,title:String(c.title).slice(0,120),earlier:String(publishedEvent(previous,c,{strong:strongMove})?.title??'').slice(0,120)}));}return !why;}));
+ const pool=judgeOrder(stories.filter(c=>!offUniverse(c)&&!lawFirmNotice(c)).filter(c=>{const why=isForeignMarketStory(c.title)?'foreign':isWrapTitle(c.title)?'wrap':badSourceUrl(c.url)?'video':FUTURES.test(c.title)?'futures':!scoredOnOwnSession(c,edition?.session??null,edition?.from??0)&&!(isCryptoStory(c.title,c.tickers??[])&&Date.parse(c.publishedAt)>=(edition?.from??Infinity))?'otherSession':publishedEvent(previous,c,{strong:strongMove})?'published':null;if(why)skipped[why]++;if(why==='published'){notNew.add(c.id);log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'previous',state:'dropped',articleId:c.id,title:String(c.title).slice(0,120),earlier:String(publishedEvent(previous,c,{strong:strongMove})?.title??'').slice(0,120)}));}return !why;}));
  // Owner, Dec 13: of two stories of one event, the fuller one (fullerStory); and no sports or entertainment deal (lowRelevance).
  const fullerOf=c=>stories.find(s=>!notNew.has(s.id)&&fullerStory(c,s))??null;
  const lesser=c=>{const f=fullerOf(c);if(f){skipped.fuller=(skipped.fuller??0)+1;log(JSON.stringify({event:'RIZEL_SHOCK_DEDUPE',day,scope:'fuller',state:'dropped',articleId:c.id,title:String(c.title).slice(0,120),kept:String(f.title).slice(0,120)}));}return !!f;};
@@ -760,7 +773,7 @@ export async function buildRedoPlan({feed,extra={stories:[],wraps:[]},now,moves=
  // Except a measured company shock (Dec 8): its own stock moved on THIS session, so the market reaction is this edition's news
  // (a story already published in an earlier edition is never in the pool: sameEvent with `previous` above).
  // The day's market move (Dec 2 run 4: every market-wide story of the session, wraps included, gives the day's ★).
- const daySide=stories.filter(c=>!offUniverse(c)&&c.market?.index!=='company'&&c.market?.reading&&!isForeignMarketStory(c.title)&&!badSourceUrl(c.url)&&!FUTURES.test(c.title)&&scoredOnOwnSession(c,edition?.session??null,edition?.from??0));
+ const daySide=stories.filter(c=>!offUniverse(c)&&!lawFirmNotice(c)&&c.market?.index!=='company'&&c.market?.reading&&!isForeignMarketStory(c.title)&&!badSourceUrl(c.url)&&!FUTURES.test(c.title)&&scoredOnOwnSession(c,edition?.session??null,edition?.from??0));
  const dayStars=Math.max(0,...daySide.map(c=>redoStars(c.market,{causal:true,adjust:0},[],basis)??0));
  const driver=dayDriver(daySide[0]?.market?.reading??null,basis);
  const drop=v=>{const c=pool[Number(v.key.slice(1))-1];if(c)notNew.add(c.id);return false;};
@@ -1461,7 +1474,8 @@ export function redoPublishedArticles({row,moves=null,edition=null,day}){
   if(pick&&pick.tier!=='repeat'){x.rizel=pick.line;x.article=parseRiskArticle({...x.article,rizel:asRizel(pick.line)});}
  }
  // Owner, Dec 14: a summary that only quotes the headline (headlineOnlySummary) is never published; the owner's own stories are kept.
- const {chosen,skipped}=choosePublished(items,x=>{const codes=gateIssues(x,{question:SUMMARY_QUESTION.ja});return !x.owner&&headlineOnlySummary(x.ja)?[...codes,'headline-only']:codes;});
+ // Owner, Dec 15: nor a law firm's investor notice (lawFirmNotice), whichever run planned it.
+ const {chosen,skipped}=choosePublished(items,x=>{const codes=gateIssues(x,{question:SUMMARY_QUESTION.ja});const extra=x.owner?[]:[...(headlineOnlySummary(x.ja)?['headline-only']:[]),...(lawFirmNotice({title:x.article?.en?.title,ja:x.ja?.title})?['law-firm']:[])];return [...codes,...extra];});
  return {articles:chosen.map(x=>x.article),skipped,day};
 }
 /** The instant (JST, the publish day) after which a stored plan is the 06:00 final run's (its cron fires at 06:00 JST). */

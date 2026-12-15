@@ -71,9 +71,9 @@ test('a law firm\'s class-action solicitation is never rescued, even on a measur
  const s=holding({reason:'not-publishable'});
  const {logs,picked,built}=await plan({stories:[ad],moves:movesOf({NVDA:stock(-6.2)}),judge:verdicts(/./),summarize:s.fn,translate:async()=>['エヌビディア株主向けの調査']});
  assert.equal(picked.length,0,picked.map(c=>c.source.title).join(' | '));
- assert.equal(built.candidates.length,1,'the story reached the summary step');assert.ok(built.candidates.every(c=>c.withheld));
- assert.equal(s.calls.length,1,'no retry for an advertisement');
- assert.ok(logs.some(l=>l.event==='RIZEL_SHOCK_SUMMARY_FALLBACK'&&l.state==='kept'&&l.why==='ad'));
+ // Owner, Dec 15 (lawFirmNotice): the notice is now dropped before the judgement, so it never reaches the summary step at all.
+ assert.equal(built.candidates.length,0,'never a candidate');assert.equal(s.calls.length,0,'no summary call for an advertisement');
+ assert.equal(built.diagnostics.skipped.lawFirm,1);assert.ok(!logs.some(l=>l.event==='RIZEL_SHOCK_SUMMARY_RETRY'));
 });
 
 test('a legal hold (the lawyer-reviewed wording check) stays held',async()=>{
