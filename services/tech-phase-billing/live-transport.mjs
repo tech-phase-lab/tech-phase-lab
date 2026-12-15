@@ -1,8 +1,8 @@
 import {timingSafeEqual} from 'node:crypto';
 import {bounded} from './transport.mjs';
 import {GUEST_ACTIONS,OPEN_ACTIONS,liveEnabled,liveGuest,liveGuestEnabled,liveSalesEnabled,liveMember,liveOrigin,liveHandler} from './live-http.mjs';
-import {relayHandler,robotPaymentConfig} from './robot-payment.mjs';
-import {monitorAlert} from './monitor-alert.mjs';
+import {parseKickback,relayHandler,robotPaymentConfig} from './robot-payment.mjs';
+import {bankOverpaidCode,monitorAlert} from './monitor-alert.mjs';
 const reply=(body,status=200)=>Response.json(body,{status,headers:{'Cache-Control':'private, no-store',Vary:'Cookie'}});
 const actions=new Set(['readiness','account','deletion-check','status','entitlement','paypal-client','create','cancel','reconcile','card-create','card-status','bank-create','bank-order','bank-pending',
  'guest-email','guest-claim-preview','guest-claim','guest-resend']);
@@ -66,7 +66,7 @@ export function liveBackend({env,services,alert=monitorAlert({env,job:'billing-l
    const received=Buffer.from(request.headers.get('authorization')||''),expected=Buffer.from(`Bearer ${secret}`);
    if(received.length!==expected.length||!timingSafeEqual(received,expected))return reply({error:'service-auth'},401);
    // A ROBOT PAYMENT kickback, forwarded by the web gateway after its source-address check (service token above).
-   if(url.pathname==='/robot-payment/kickback'&&!url.search)return alertOnAnswer(alert,'kickback',await cardKickback(request,services));
+   if(url.pathname==='/robot-payment/kickback'&&!url.search)return alertOnAnswer(alert,'kickback',await cardKickback(request,services,alert));
    // The owner's PRO buyer list (Google spreadsheet, Dec 10): read only, service token only; the web side adds e-mail and name.
    if(url.pathname==='/admin/buyers'&&!url.search)return buyerList(request,services);
    const action=url.pathname.split('/')[2];
@@ -90,14 +90,20 @@ export async function fetchProBuyerList(env,fetcher=fetch){
  if(body?.version!==1||body.complete!==true||!Array.isArray(body.rows)||body.rows.length!==body.total)throw Error('BUYER_LIST_INCOMPLETE');
  return body;
 }
-async function cardKickback(request,services){
+/** Dec 15 (owner): an overpaid bank deposit (入金 mf=3), newly recorded, is reported once per order (monitor-alert.mjs). Never throws. */
+export function alertOverpaid(alert,kind,query,result){
+ try{const code=bankOverpaidCode(parseKickback(kind,new URLSearchParams(query)),result);if(code)void alert?.report(code);}catch{ /* never changes the answer */ }
+}
+async function cardKickback(request,services,alert=null){
  if(request.method!=='POST')return reply({error:'method'},405);
  try{
   const body=JSON.parse((await bounded(request.body,4096))?.toString('utf8')||'null');
   if(!body||Object.keys(body).length!==2||!['payment','auto'].includes(body.kind)||typeof body.query!=='string')return reply({error:'input'},400);
   const card=(await services()).card;
   if(!card)return reply({error:'card-disabled'},503);
-  return reply({result:await card.kickback(body.kind,body.query)});
+  const result=await card.kickback(body.kind,body.query);
+  alertOverpaid(alert,body.kind,body.query,result);
+  return reply({result});
  }catch(error){
   const code=error?.message;
   if(['INVALID_KICKBACK','PAYMENT_MISMATCH','PAYMENT_CONFLICT','EVENT_CONFLICT'].includes(code))return reply({error:code.toLowerCase().replaceAll('_','-')},409);

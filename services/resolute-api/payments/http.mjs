@@ -1,5 +1,7 @@
 import { PaymentError } from './policy.mjs';
 import { readJson } from './paypal.mjs';
+import { parseKickback } from './robot-payment.mjs';
+import { bankOverpaidCode } from './monitor-alert.mjs';
 import { isHqAuditAccount } from '../../../lib/membership/entitlements.ts';
 const json=(data,status=200)=>Response.json(data,{status,headers:{'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff'}});
 const short=v=>typeof v === 'string' && /^[A-Za-z0-9_.:-]{1,80}$/.test(v) ? v : undefined;
@@ -61,7 +63,10 @@ export function paymentHttp({ engine, store, authenticate, enabled, allowedUsers
       try {
         const body=await readJson(request,4096);
         if(!body || Object.keys(body).length !== 2 || !['payment','auto'].includes(body.kind) || typeof body.query !== 'string') return json({error:'INVALID_PAYMENT_INPUT'},400);
-        return json(await engine.cardKickback(body.kind,body.query));
+        const answer=await engine.cardKickback(body.kind,body.query);
+        // Dec 15 (owner): an overpaid bank deposit (入金 mf=3), newly recorded, reaches the owner's phone once per order (monitor-alert.mjs).
+        try { const code=bankOverpaidCode(parseKickback(body.kind,new URLSearchParams(body.query)),answer?.result); if(code) void alert?.report(code); } catch { /* never changes the answer */ }
+        return json(answer);
       } catch(e) {
         logFailure(environment,request.method,path,e);
         alertFailure(alert,'kickback',e);
