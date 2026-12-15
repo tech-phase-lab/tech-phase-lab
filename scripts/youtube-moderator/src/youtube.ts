@@ -109,7 +109,18 @@ export async function listHeldComments(accessToken: string, channelId: string): 
     });
     if (pageToken) params.set("pageToken", pageToken);
 
-    const response = await youtubeFetch(accessToken, `/commentThreads?${params}`);
+    let response: Response;
+    try {
+      response = await youtubeFetch(accessToken, `/commentThreads?${params}`);
+    } catch (error) {
+      // コメントを受け付けている動画がまだ1本もないチャンネルでは commentsDisabled が返る。
+      // 承認待ちが0件なのと同じなので、止まっている扱いにしない
+      if (error instanceof Error && error.message.includes("commentsDisabled")) {
+        console.log("このチャンネルにはコメントを受け付けている動画がまだありません");
+        return comments;
+      }
+      throw error;
+    }
     const payload = (await response.json()) as {
       items?: CommentThreadResource[];
       nextPageToken?: string;
