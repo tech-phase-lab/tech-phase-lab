@@ -29,7 +29,8 @@ test("an EN reader gets the English edition; without one, the Japanese and a not
       plugins: [{ name: "css", setup(b) { b.onResolve({ filter: /\.css$/ }, a => ({ path: a.path, namespace: "css" })); b.onLoad({ filter: /.*/, namespace: "css" }, () => ({ contents: "export default new Proxy({}, { get: (_, k) => String(k) });", loader: "js" })); } }] });
     const React = require("react"), { renderToStaticMarkup } = require("react-dom/server");
     const { IssueView, readerIssue } = require(outfile);
-    const html = (issue, lang) => renderToStaticMarkup(React.createElement(IssueView, { issue, lang }));
+    // Text only: titles keep their last words together in a nowrap span (prod check, Dec 15).
+    const html = (issue, lang) => renderToStaticMarkup(React.createElement(IssueView, { issue, lang })).replace(/<span style="white-space:nowrap">([^<]*)<\/span>/g, "$1");
     const en = html({ ...japanese, en: english }, "en");
     assert.match(en, /NVDA results and U\.S\. CPI/); assert.match(en, /This is not a week to panic\./); assert.match(en, /NVDA revenue/);
     assert.doesNotMatch(en, /NVDA決算と米CPI|慌てる週/); assert.doesNotMatch(en, /isn.*t ready yet/);
