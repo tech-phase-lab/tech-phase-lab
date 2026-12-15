@@ -36,6 +36,10 @@ export function headingTerms(heading: DeepCopy): DeepCopy {
   return { ...heading, ja: HEADING_TERMS.reduce((text, [from, to]) => text.split(from).join(to), heading.ja) };
 }
 const CASES = ["base", "upside", "reassessment"] as const;
+/** A body part (summary, section, point): the monitor writes at most 500 characters, and since Dec 15 (#1462) a stored long headline's
+ * sentence is put in front of the summary or the first section, up to about 800. A longer part dropped the whole analysis (owner, Dec 15:
+ * 「MUとか決算の深掘りの文章なくないか」). */
+const BODY_MAX = 1000;
 const FALLBACK_HEADLINE: DeepCopy = { ja: "この決算の要点", en: "Key points of this release" };
 
 export function parseDeepAnalyses(value: unknown): DeepAnalysis[] {
@@ -51,12 +55,12 @@ export function parseDeepAnalyses(value: unknown): DeepAnalysis[] {
         || typeof r.publishedAt !== "string" || !Number.isFinite(Date.parse(r.publishedAt))) throw Error("Invalid analysis");
       // Money units (owner, Nov 18): Japanese amounts in 億ドル / 万ドル; a part whose dollar amount lost its scale is not shown.
       const money = <T extends DeepCopy>(part: T): T[] => { const fixed = withJapaneseMoney(part); return fixed ? [fixed] : []; };
-      const points = list(r.points, 5).map(point => copy(point)).flatMap(money);
+      const points = list(r.points, 5).map(point => copy(point, BODY_MAX)).flatMap(money);
       // A research note's sections; an earlier analysis shows its points as sections without headings.
       const sections: DeepSection[] = r.sections == null ? points.map(point => ({ ...point, heading: null }))
         : list(r.sections, 5).map(raw => {
           const s = raw as Record<string, unknown>;
-          return { ...copy(s), heading: s?.heading == null ? null : withJapaneseMoney(headingTerms(copy(s.heading, 80))) };
+          return { ...copy(s, BODY_MAX), heading: s?.heading == null ? null : withJapaneseMoney(headingTerms(copy(s.heading, 80))) };
         }).flatMap(money);
       if (!sections.length) throw Error("Invalid analysis");
       const scenarios = list(r.scenarios, 3).map(raw => {
@@ -69,7 +73,7 @@ export function parseDeepAnalyses(value: unknown): DeepAnalysis[] {
       const releasedAt = typeof r.releasedAt === "string" && Number.isFinite(Date.parse(r.releasedAt)) ? r.releasedAt : null;
       return [{ id: r.id, kind: r.kind, subject: r.subject, sourceUrl: url.href, sourceTitle: r.sourceTitle,
         publishedAt: r.publishedAt, releasedAt, headline: withJapaneseMoney(copy(r.headline, 300)) ?? { ...FALLBACK_HEADLINE },
-        summary: r.summary == null ? null : withJapaneseMoney(copy(r.summary)),
+        summary: r.summary == null ? null : withJapaneseMoney(copy(r.summary, BODY_MAX)),
         sections, scenarios, unknowns: list(r.unknowns, 3).map(item => copy(item, 300)).flatMap(money),
         next: next.length ? next : watch ? [watch] : [], points: points.length ? points : sections.map(({ ja, en }) => ({ ja, en })), watch,
         ...(r.reaction !== undefined ? { reaction: parseMarketReaction(r.reaction) } : {}) }];
