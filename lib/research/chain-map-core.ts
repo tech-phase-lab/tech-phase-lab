@@ -82,46 +82,6 @@ export const chainLabel = (company: Pick<ChainCompany, "ticker" | "name" | "name
  * "Pure Storage", "Revvity (formerly PerkinElmer)" -> "Revvity" (owner, Dec 7: the box is for the name; the note made it four lines and ran
  * into the label under it). The relationship card under the map keeps the full name. */
 export const chainBoxName = (name: string) => name.replace(/\s*[(（]\s*(?:now|formerly|現|旧)[^)）]*[)）]/gi, "").trim() || name;
-/** A company name and its shorter forms, longest first, for a map box (owner, Dec 14: 「Lenovo Group」「Gigabyte Technology」「京元電子(KYEC)」
- * ran out of their boxes; a long name is written short, the box keeps its size). The box shows the first form that fits it: the name, then the
- * abbreviation in its brackets (「京元電子(KYEC)」 -> 「KYEC」), the name without the brackets, without a legal or generic ending
- * ("Lenovo Group" -> "Lenovo", 「ベリー・コーポレーション」 -> 「ベリー」), and its first words or ・-parts ("Sigurd Microelectronics" -> "Sigurd").
- * The relationship card under the map keeps the full name. */
-const BOX_TAIL_EN = /[\s,]+(?:Inc\.?|Incorporated|Corp\.?|Corporation|Co\.?|Company|Companies|Ltd\.?|Limited|LLC|L\.?L\.?C\.?|L\.?P\.?|PLC|plc|N\.?V\.?|S\.?A\.?|AG|SE|SpA|GmbH|ASA|AB|Group|Holdings?|International|Technolog(?:y|ies)|Industries|Enterprises|Systems|Solutions|Partners|(?:Micro)?electronics|Semiconductors?|Energy|Resources|Pharmaceuticals?|Therapeutics|Bancorp|Bancshares|Financial|Services|&|and)$/i;
-const BOX_TAIL_JA = /(?:・?(?:ホールディングス|グループ|コーポレーション|インターナショナル|テクノロジーズ?|インダストリーズ|カンパニー|株式会社|リミテッド|インク)|・(?:マイクロ)?(?:エレクトロニクス|セミコンダクター|エナジー|エネルギー|リソーシズ|ファーマシューティカルズ|セラピューティクス|バンコープ|バンクシェアーズ|ファイナンシャル|パートナーズ|サービシズ|システムズ|ソリューションズ))$/;
-/** A first word that says nothing alone ("Bank" of "Bank of America", 「ユナイテッド」 of 「ユナイテッド・イメージング」). */
-const BOX_VAGUE = /^(?:the|bank|first|new|united|american|national|general|federal|royal|global|southern|northern|western|eastern|north|south|east|west|central|pacific|atlantic|great|grand|department|ministry|office|government|state|city|republic|union|capital|ユナイテッド|アメリカン|ナショナル|ファースト|ゼネラル|ジェネラル|グローバル|パシフィック|サザン|ノーザン|セントラル|ニュー|ロイヤル|キャピタル|エンタープライズ)$/i;
-const BOX_LETTERS = /[A-Za-z\u3040-\u30ff\u3400-\u9fff]{2}/;
-const BOX_LINK_WORD = /^(?:of|and|&|\+|\/|the|for|de|du|la|le|des|der|und|y|e|in|at|on|a|-|–)$/i;
-export function chainBoxNames(full: string): string[] {
-  const name = chainBoxName(full);
-  const out = [name];
-  const bracket = /^(.+?)\s*[(（]([^()（）]+)[)）]$/.exec(name);
-  const base = bracket ? bracket[1].trim() : name, inner = bracket?.[2].trim() ?? "";
-  // The abbreviation in the brackets: 「京元電子(KYEC)」 -> 「KYEC」, 「米移民・関税執行局(ICE)」 -> 「ICE」.
-  if (/^[A-Z][A-Z0-9&.\-]{1,7}$/.test(inner)) out.push(inner);
-  out.push(base);
-  let short = base;
-  for (let previous = ""; previous !== short;) { previous = short; short = short.replace(BOX_TAIL_EN, "").replace(BOX_TAIL_JA, "").replace(/^The\s+/i, "").trim() || previous; }
-  // Never a bare number ("1847" of "1847 Holdings") or a word that says nothing alone.
-  if (!BOX_VAGUE.test(short) && BOX_LETTERS.test(short)) out.push(short);
-  // The first words or ・-parts, longest first, two at least, never ending on a linking word.
-  const parts = boxParts(short);
-  for (let count = parts.length - 1; count >= 2; count--) {
-    const head = parts.slice(0, count);
-    if (!BOX_LINK_WORD.test(head[head.length - 1])) out.push(head.join(boxLatin(short) ? " " : "・").replace(/[,.]$/, ""));
-  }
-  return [...new Set(out.filter(Boolean))];
-}
-const boxLatin = (name: string) => !/[\u3040-\u30ff\u3400-\u9fff]/.test(name);
-const boxParts = (name: string) => boxLatin(name) ? name.split(/\s+/) : name.split(/[・＆&\s]+/);
-/** A box's last resort: the name's first word or ・-part alone ("Lee" of "Lee Telecommunications", 「アクシス」 of 「アクシス・コミュニケーションズ」),
- * used only when no form of chainBoxNames fits at a readable size; never a word that says nothing alone or a bare number. */
-export function chainBoxWord(full: string): string | null {
-  const name = chainBoxName(full).replace(/\s*[(（][^()（）]*[)）]$/, "").replace(/^The\s+/i, "").trim();
-  const parts = boxParts(name), word = parts[0]?.replace(/[,.]$/, "") ?? "";
-  return parts.length > 1 && !BOX_VAGUE.test(word) && !BOX_LINK_WORD.test(word) && BOX_LETTERS.test(word) ? word : null;
-}
 export const chainNodeLabel = (company: Pick<ChainCompany, "ticker" | "name" | "name_en" | "listed">, lang: "ja" | "en") => chainBoxName(chainLabel(company, lang));
 /** SK hynix's map box shows its symbol 「SKHY」 like every other box (owner, Dec 14); its card and sources keep the name. */
 export const chainBoxSymbol = (company: Pick<ChainCompany, "ticker">) => nonUsName(company.ticker, true) ? company.ticker : null;

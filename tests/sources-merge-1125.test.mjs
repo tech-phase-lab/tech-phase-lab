@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import ts from 'typescript';
 import * as chain from '../lib/research/chain-map-data.ts';
+import * as chainBoxNamesModule from '../lib/research/chain-box-names.ts';
 import { companyIntroductionFor } from '../lib/research/company-introductions.ts';
 import * as sourceLabel from '../lib/research/source-label.ts';
 
@@ -21,7 +22,7 @@ function compile(file, extra = {}) {
 }
 const SOURCE_LIST_DEPS = { '@/lib/research/map-access': { FREE_SAMPLE_TICKER: 'NVDA' }, '@/lib/research/source-label': sourceLabel, '../member-display-provider': { useMemberDisplay: () => 'pro', useOwnerAccount: () => false, useResearchOwner: () => false } };
 const sourceList = compile('source-list', SOURCE_LIST_DEPS);
-const { chainSourceBlocks } = compile('stock-chain-map', { '@/lib/research/chain-map-core': chain, './source-list': sourceList, '../../keep-tail': compile('../../keep-tail') });
+const { chainSourceBlocks } = compile('stock-chain-map', { '@/lib/research/chain-map-core': chain, '@/lib/research/chain-box-names': chainBoxNamesModule, './source-list': sourceList, '../../keep-tail': compile('../../keep-tail') });
 const panel = compile('company-introduction', { './chain-map': { CompanyNetworkMap: () => null }, './source-list': sourceList, '../../keep-tail': compile('../../keep-tail') });
 const NOTE_JA = '公式資料で確認できた関係のみ';
 

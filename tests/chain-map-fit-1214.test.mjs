@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import ts from "typescript";
 import * as chain from "../lib/research/chain-map-data.ts";
+import * as chainBoxNamesModule from "../lib/research/chain-box-names.ts";
 import * as sourceLabel from "../lib/research/source-label.ts";
 import { isUsListedTicker } from "../lib/research/us-listed-tickers.ts";
 
@@ -34,7 +35,7 @@ function compile(file, extra) {
 test("SK hynix's box shows 「SKHY」 like the other boxes; its card keeps the name (owner, Dec 14)", () => {
   const sourceList = compile("research/stocks/source-list", { "@/lib/research/map-access": { FREE_SAMPLE_TICKER: "NVDA" }, "@/lib/research/source-label": sourceLabel,
     "../member-display-provider": { useMemberDisplay: () => "pro", useOwnerAccount: () => false, useResearchOwner: () => false } });
-  const { StockChainMap } = compile("research/stocks/stock-chain-map", { "@/lib/research/chain-map-core": chain, "./source-list": sourceList, "../../keep-tail": compile("keep-tail", {}) });
+  const { StockChainMap } = compile("research/stocks/stock-chain-map", { "@/lib/research/chain-map-core": chain, "@/lib/research/chain-box-names": chainBoxNamesModule, "./source-list": sourceList, "../../keep-tail": compile("keep-tail", {}) });
   const { renderToStaticMarkup } = require("react-dom/server"), { createElement } = require("react");
   const data = chain.chainWithListing(chain.chainDataFor("NVDA"), isUsListedTicker);
   for (const lang of ["ja", "en"]) {
