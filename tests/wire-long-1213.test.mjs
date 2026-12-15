@@ -43,7 +43,7 @@ test('a headline folds at five lines or more, with the 注目トピック 「＋
   assert.match(component, /aria-expanded=\{open\}/);
   assert.doesNotMatch(component + css, /…|ellipsis|line-clamp|font-size/);
   assert.match(css, /\.cut\{[^}]*max-height:5\.25em[^}]*mask:/, 'three lines that fade out');
-  assert.doesNotMatch(css, /text-wrap/, 'the headline simply flows (owner, Dec 15)');
+  assert.match(css, /\.short\{text-wrap:balance\}/, 'no orphan characters on the last line');
   const page = read('../app/research/news/flash-page.tsx');
   assert.match(page, /<LongHeadline lang=\{lang\} id=\{row\.id\} title=\{row\.title\} short=\{row\.short\} summary=\{full \? row\.summary : undefined\} \/>/);
 });

@@ -164,7 +164,7 @@
 .header { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:12px; }
 .header h2 { flex-wrap:wrap; }
 .header > div { min-width:0; }
-.company { overflow-wrap:break-word; }
+.company { overflow-wrap:anywhere; }
 /* PC (1024px+, owner's sample 2, Nov 29): the price board's two cards stand on the page itself, and the company introduction follows below. */
 @media(min-width:1024px) {
   .workspace { margin-top:16px; border:0; border-radius:0; background:none; box-shadow:none; }

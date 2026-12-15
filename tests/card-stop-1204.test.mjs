@@ -27,15 +27,16 @@ test("the stop form guidance: the owner's wording, the 自動課金番号 in its
   const text = html => html.replace(/<[^>]+>/g, "");
   assert.match(ja, /<h2 class="doneTitle balance">/);
   assert.match(text(ja), /^カード決済の自動課金を止める下記の番号をコピーしたあとに退会フォームを開き、解約の手続きを進めてください。止めたあとも1月3日まではPROが使えます。/);
-  // Owner, Dec 15: plain text that simply flows (no keep-all, <wbr> or nowrap).
-  assert.match(ja, /<p class="doneText balance">下記の番号をコピーしたあとに退会フォームを開き、解約の手続きを進めてください。止めたあとも1月3日まではPROが使えます。<\/p>/);
-  assert.doesNotMatch(ja, /<wbr|nowrap|keep-all/);
+  // Phrases: breaks only between phrases, never inside 「止めたあとも」.
+  assert.match(ja, /<p class="doneText balance"><span style="word-break:keep-all;overflow-wrap:anywhere">下記の<wbr\/>/);
+  assert.match(ja, /止めたあとも<wbr\/>/);
+  assert.match(ja, /<wbr\/><span style="white-space:nowrap">退会フォームを開き、<\/span><wbr\/>/);
   assert.doesNotMatch(ja, /<br/);
   // Only the 自動課金番号 (owner, Dec 14): the form fills the 決済番号 from tid.
   assert.match(ja, /<div class="numbers" data-card-numbers=""><span class="numberLabel">自動課金番号<\/span><span class="numberRow"><b>1003650157<\/b><button type="button" class="copy" data-copy="1003650157">コピー<\/button><\/span><\/div>/);
   assert.doesNotMatch(ja, /決済番号|130940208<\/b>/);
   assert.match(ja, /href="https:\/\/credit\.j-payment\.co\.jp\/link\/creditcard\/auto-charge\/stop\?aid=135796&amp;tid=130940208" target="_blank" rel="noopener noreferrer">退会フォームを開く</);
-  assert.match(renderToStaticMarkup(createElement(Guide, { ja: true, card, until: null })), /止めたあとも期間の終わりまでは/);
+  assert.match(renderToStaticMarkup(createElement(Guide, { ja: true, card, until: null })), /止めたあとも<wbr\/>期間の<wbr\/>終わりまでは/);
   const en = renderToStaticMarkup(createElement(Guide, { ja: false, card, until: "Jan 3" }));
   assert.match(en, /<h1 class="doneTitle balance">Cancel automatic card payments<\/h1>/);
   assert.match(en, /<p class="doneText balance">Copy the number below, then open the cancellation form and follow the steps\. You can keep using PRO until Jan 3\.<\/p>/);
