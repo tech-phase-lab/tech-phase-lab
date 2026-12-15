@@ -9,6 +9,7 @@ import {renewIdentityWhenReady, waitForIdentity} from '../lib/research/member-re
 import * as preferencesLoad from '../lib/research/preferences-load.ts';
 import * as pushSwFacts from '../lib/research/push-sw-facts.ts';
 import * as pushSubscribe from '../lib/research/push-subscribe.ts';
+import * as deviceSettle from '../lib/research/device-settle.ts';
 const require=createRequire(import.meta.url);
 const flush=()=>new Promise(resolve=>setImmediate(resolve));
 const pending=()=>{let resolve;const promise=new Promise(done=>{resolve=done;});return {promise,resolve};};
@@ -27,6 +28,7 @@ function harness(fetch, subscription=null, props={}, serviceWorker=null, notific
   if(id==='@/lib/research/preferences-load')return preferencesLoad;
   if(id==='@/lib/research/push-sw-facts')return pushSwFacts;
   if(id==='@/lib/research/push-subscribe')return pushSubscribe;
+  if(id==='@/lib/research/device-settle')return deviceSettle;
   if(id==='@/lib/research/notification-device-view')return {deviceViewCookie:()=>'tp-push-view=; Path=/research/notifications'};
   if(id==='./notification-page-view')return {default:p=>{view=p;return null;}};
   if(id==='./member-display-provider')return {useOwnerMode:()=>false,useOwnerAccount:()=>props.ownerAccount===true};
