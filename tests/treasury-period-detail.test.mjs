@@ -36,7 +36,7 @@ finally:
 `], { cwd: new URL('..', import.meta.url), encoding: 'utf8' }));
 const current = snapshots.current[0];
 const require = createRequire(import.meta.url);
-const source = (await readFile(new URL('../app/research/news/news-story.tsx', import.meta.url), 'utf8')).replace('import Phrases from "../phrases";', 'const Phrases=({text})=>text;')
+const source = (await readFile(new URL('../app/research/news/news-story.tsx', import.meta.url), 'utf8'))
   .replace('import { additionalNewsDetail } from "@/lib/research/news-detail";',
     `import { additionalNewsDetail } from ${JSON.stringify(new URL('../lib/research/news-detail.ts', import.meta.url).href)};`)
   .replace('import styles from "./general-news.module.css";',

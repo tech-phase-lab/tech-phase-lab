@@ -74,7 +74,7 @@
 .gaugeTrack { bottom: 0; background: #ffffff0d; }
 .gaugeFill { background: linear-gradient(180deg, #5a2630, #e0505c); }
 .mark { position: absolute; left: 46px; width: 54px; height: 0; border-top: 2px solid var(--gold); }
-.markLabel { position: absolute; left: 104px; right: 0; transform: translateY(-50%); font-size: 11px; line-height: 1.35; color: var(--sub); overflow-wrap: anywhere; }
+.markLabel { position: absolute; left: 104px; right: 0; transform: translateY(-50%); font-size: 11px; line-height: 1.35; color: var(--sub); overflow-wrap:break-word; }
 .mark.markRed { border-top-color: #e5505c; }
 .markLabel.markRed { color: #f0a3a3; }
 
@@ -84,7 +84,7 @@
 .capLabel { position: relative; height: 18px; margin: 0 var(--value) -4px var(--name); }
 .capLabel span { position: absolute; left: var(--cap); transform: translateX(-50%); white-space: nowrap; font-size: 11px; color: var(--sub); }
 .bar { display: grid; grid-template-columns: var(--name) minmax(0, 1fr) var(--value); align-items: center; gap: 12px; font-size: 13px; }
-.bar strong { font-weight: 500; overflow-wrap: anywhere; }
+.bar strong { font-weight: 500; overflow-wrap:break-word; }
 .bar b { text-align: right; color: var(--ink); }
 .barTrack { position: relative; height: 20px; border-radius: 3px; background: #ffffff0a; }
 .barTrack span { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #a98345, #e8c77f); }
@@ -102,7 +102,7 @@
 .ruleRow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; margin: 0; }
 .ruleCard { padding: 18px 20px; border: 1px solid var(--line); border-radius: 14px; background: linear-gradient(180deg, #131d2b, #0f1724); min-width: 0; }
 .ruleCard dt { font-size: 12px; color: var(--gold); }
-.ruleCard dd { margin: 6px 0 0; font-family: var(--font-resolute-serif), serif; font-size: 22px; line-height: 1.4; color: var(--gold2); overflow-wrap: anywhere; }
+.ruleCard dd { margin: 6px 0 0; font-family: var(--font-resolute-serif), serif; font-size: 22px; line-height: 1.4; color: var(--gold2); overflow-wrap:break-word; }
 .ruleCard dd.ruleNote { margin-top: 6px; font-family: inherit; font-size: 12px; color: var(--sub); }
 
 /* The way back on the left, the next step on the right. */
@@ -138,7 +138,7 @@
 .lineRow > span { display: flex; flex-direction: column; min-width: 0; }
 .lineRow > span b { font-size: 15px; letter-spacing: .04em; }
 .lineRow > span small { font-size: 11px; color: var(--sub); }
-.lineRow > strong { font-family: var(--font-resolute-serif), serif; font-size: clamp(16px, 1.6vw, 24px); font-weight: 500; overflow-wrap: anywhere; }
+.lineRow > strong { font-family: var(--font-resolute-serif), serif; font-size: clamp(16px, 1.6vw, 24px); font-weight: 500; overflow-wrap:break-word; }
 .tryIt { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 20px; align-items: stretch; }
 .tryLeft { display: flex; flex-direction: column; gap: 4px; justify-content: center; }
 .tryPercent { font-size: 52px; text-align: left; }
@@ -166,7 +166,7 @@
 .noticeChange { font-size: 12px; color: var(--sub); }
 .noticeRule { margin-top: 12px; padding-top: 12px; border-top: 1px solid #ffffff14; }
 .noticeRule small { display: block; font-size: 11px; color: var(--gold); letter-spacing: .08em; }
-.noticeRule p { font-size: 13px; line-height: 1.7; color: var(--ink); overflow-wrap: anywhere; }
+.noticeRule p { font-size: 13px; line-height: 1.7; color: var(--ink); overflow-wrap:break-word; }
 .todo { gap: 12px; }
 .todoLabel { font-size: 11px; letter-spacing: .3em; color: var(--gold); }
 .todoTitle { margin: 0; font-family: var(--font-resolute-serif), serif; font-size: 28px; font-weight: 500; line-height: 1.45; color: var(--gold2); }
@@ -206,7 +206,7 @@
 .diagAmounts > div:first-child { padding-left: 0; }
 .diagAmounts > div + div { border-left: 1px solid #ffffff14; }
 .diagAmounts dt { font-size: 12px; color: var(--gold); }
-.diagAmounts dd { margin: 0; font-family: var(--font-resolute-serif), serif; font-size: 30px; line-height: 1.35; color: var(--gold2); overflow-wrap: anywhere; }
+.diagAmounts dd { margin: 0; font-family: var(--font-resolute-serif), serif; font-size: 30px; line-height: 1.35; color: var(--gold2); overflow-wrap:break-word; }
 .diagAmounts dd + dd { font-family: inherit; font-size: 13px; line-height: 1.8; color: var(--sub); }
 .diagRuleGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; align-items: stretch; margin: 0; }
 .diagRuleGrid > div:last-child:nth-child(odd) { grid-column: 1 / -1; }

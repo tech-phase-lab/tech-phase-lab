@@ -259,11 +259,13 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
           <span id="metrics" className={styles.anchorTarget} aria-hidden="true" />
           <span id="saved" className={styles.anchorTarget} aria-hidden="true" />
           {tab === "saved" && <header className={styles.savedHeader}>
-            <div><span className={styles.savedEyebrow}>RESEARCH NOTE</span><h1>{t("リサーチノート", "Research Note")}</h1></div>
+            <div><span className={styles.savedEyebrow}>RESEARCH NOTE</span><h1>{t("保存したリサーチノート", "Saved Research Notes")}</h1></div>
             {/* Owner, fixes-1204: the mint ribbon and the saved count are back at the top right, as on 銘柄手帳; the count opens the saved list, even at 0. */}
             <span className={styles.ribbon} aria-hidden="true" />
             <button type="button" className={styles.savedCount} aria-label={t(`保存した記事 ${savedTotal}件`, `Saved articles: ${savedTotal}`)} onClick={() => openView("saved")}><Bookmark filled /><strong>{savedTotal}</strong></button>
           </header>}
+          {/* Owner, note-back-1215: the saved page leads back to the article list, even with nothing saved. */}
+          {tab === "saved" && <button type="button" className={styles.backToSaved} onClick={() => openView("changes")}><span aria-hidden="true">‹</span> {t("記事一覧に戻る", "Back to all articles")}</button>}
           {tab === "saved" && hasSavedArticles && <div className={`${styles.pickChips} ${styles.savedFilters}`} role="group" aria-label={t("保存した記事の絞り込み", "Filter saved articles")}>
             {([["all", t("すべて", "All")], ["curious", `👀 ${stampLabels.curious[lang]}`], ["important", `⭐ ${stampLabels.important[lang]}`], ["sticky", t("📝 付箋あり", "📝 With notes")]] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={savedFilter === id} onClick={() => setSavedFilter(id)}>{label}</button>)}
           </div>}

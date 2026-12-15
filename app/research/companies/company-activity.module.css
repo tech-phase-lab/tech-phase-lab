@@ -17,8 +17,6 @@
 .peek time{font-family:ui-monospace,monospace;font-size:12px;color:#586376;flex:none}
 /* The closed monitor's newest headline is one line, ending in 「…」 when it does not fit (owner, Dec 15: by design; #1445 had let it wrap). */
 .peek span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.headline:lang(ja){word-break:auto-phrase}
-:where(.headline){text-wrap:pretty}
 .rule{height:1px;background:linear-gradient(90deg,transparent,var(--hair) 12%,var(--hair) 88%,transparent);margin:0 22px}
 .timeline{position:relative;padding:6px 22px 8px}
 .timeline::before{content:"";position:absolute;left:91px;top:18px;bottom:18px;width:1px;background:linear-gradient(180deg,var(--hair),var(--hair) 85%,transparent)}
@@ -33,7 +31,7 @@
 .meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:3px}
 .tag{font-size:10.5px;letter-spacing:.14em;color:#8c98ab}
 .news{color:#9aa8c8}.analyst{color:var(--live)}.flash{color:#ff7b7b}
-.headline{font-size:14.5px;font-weight:500;line-height:1.6;margin:0;overflow-wrap:anywhere}
+.headline{font-size:14.5px;font-weight:500;line-height:1.6;margin:0;overflow-wrap:break-word}
 .headline a{color:inherit;text-decoration:none}.headline a:hover{text-decoration:underline}
 .src{font-size:11.5px;color:#586376;margin:2px 0 0;letter-spacing:.04em}
 .unread .entry [lang]{color:#fff}
