@@ -25,7 +25,7 @@
 .value.down{color:#ff7a7a}
 .value.flat{color:#8c98ab}
 .footnote{margin:8px 0 0;font-size:11px;line-height:1.5;color:#7d8899}
-.prose{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:break-word;font-size:14px;line-height:1.8}
+.prose{margin:10px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.8}
 
 /* A phone (375px): names and numbers at 12.5px, never smaller, so each line fits beside its name (owner, Dec 9). */
 @media (max-width:400px){.label,.value{font-size:12.5px}}

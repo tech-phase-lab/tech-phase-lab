@@ -12,7 +12,7 @@
 .sourcesPanel ul{display:grid;grid-template-columns:repeat(auto-fill,minmax(146px,1fr));gap:5px 14px;margin:0;padding:0;list-style:none}
 .sourcesPanel li{display:flex;align-items:baseline;gap:8px;min-width:0;font-size:12px;line-height:1.35;color:#b4c0d2}
 .sourcesPanel li b{flex:none;min-width:46px;font:600 12px ui-monospace,monospace;color:#eef2f8}
-.sourcesPanel li span{min-width:0;overflow-wrap:break-word}
+.sourcesPanel li span{min-width:0;overflow-wrap:anywhere}
 .day{display:flex;align-items:center;gap:10px;margin:14px 0 2px;padding:0 0 0 2px;font:600 13px ui-monospace,monospace;letter-spacing:.06em;color:#c3ccda}
 .day span{font:500 10.5px sans-serif;letter-spacing:.1em;color:#5dffb4}
 .day small{margin-left:auto;font:500 10px ui-monospace,monospace;letter-spacing:.08em;color:#6f7b8c}

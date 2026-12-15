@@ -47,7 +47,7 @@ export function GatedChainMap({ root, lang }: { root: string; lang: "ja" | "en" 
     <svg className={styles.gem} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 9-7 9-7-9z" /></svg>
     <h3 id={`map-lock-${root}`}>{prose(ja ? "連関マップはPRO会員限定です" : "Relationship maps are exclusive to PRO")}</h3>
     <div className={styles.actions}>
-      {root !== FREE_SAMPLE_TICKER && <Link className={styles.sample} href={`/research/stocks?q=${FREE_SAMPLE_TICKER}`}>{ja ? "NVDAの連関マップを無料で見る" : "Try the NVDA map for free"}</Link>}
+      {root !== FREE_SAMPLE_TICKER && <Link className={styles.sample} href={`/research/stocks?q=${FREE_SAMPLE_TICKER}`}>{ja ? <>NVDAの連関マップを<wbr />無料で見る</> : "Try the NVDA map for free"}</Link>}
       <Link className={styles.cta} href="/research#tech-phase-pro">{ja ? "Tech Phase PROを見る" : "See Tech Phase PRO"}</Link>
     </div>
   </section>;

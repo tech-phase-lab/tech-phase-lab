@@ -12,7 +12,7 @@
 .option { display:flex; align-items:center; gap:10px; min-height:40px; color:#d9e5e3; cursor:pointer; font-size:13px; }
 .option + .option { border-top:1px solid #24363b; }
 .option input { flex:0 0 auto; width:16px; height:16px; margin:0; accent-color:#9ee0c9; color-scheme:dark; }
-.option span { min-width:0; overflow-wrap:break-word; }
+.option span { min-width:0; overflow-wrap:anywhere; }
 .option small { margin-left:auto; color:#9ba9af; white-space:nowrap; }
 .option:has(input:disabled) { opacity:.55; cursor:default; }
 .status { margin:8px 0; min-height:16px; color:#a7c9be; font-size:11px; line-height:1.5; }

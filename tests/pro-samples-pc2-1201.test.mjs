@@ -40,7 +40,7 @@ test("phone notifications: beside the video, the real settings' PRO alerts with 
   for (const ja of [true, false]) {
     const html = renderToStaticMarkup(React.createElement(side.default, { ja }));
     assert.match(html, ja ? /<h2 class="sideTitle">大事な動きを、スマホにお知らせ<\/h2><p class="sideLead">受け取りたい通知だけ選べます。<\/p>/
-      : /<h2 class="sideTitle">Important moves, straight to your phone<\/h2><p class="sideLead">Pick only the alerts you want\.<\/p>/);
+      : /<h2 class="sideTitle">Important moves, straight to <span style="white-space:nowrap">your phone<\/span><\/h2><p class="sideLead">Pick only the alerts you want\.<\/p>/);
     assert.equal((html.match(/class="alertItem"/g) ?? []).length, 7);
     assert.equal((html.match(/<svg /g) ?? []).length, 7, "each row has its line icon");
   }
