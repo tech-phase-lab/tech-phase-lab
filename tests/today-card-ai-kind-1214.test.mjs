@@ -133,7 +133,7 @@ test('job: the model chooses the rows by id among the card\'s candidates (owner 
  const report=await runTodayPlanJob({pool:db,now:new Date('2026-12-13T23:40:00Z'),model,bars:async()=>[],source:'live',log:()=>{}});
  assert.equal(report.ai,2);assert.equal(report.notEntitled,0);assert.equal(inputs.length,2);
  const candidates=inputs[0].taskCandidates.map(c=>c.id);
- assert.ok(candidates.length>=1);assert.ok(Array.isArray(inputs[0].dayTasks));
+ assert.ok(candidates.length>=1);assert.equal(inputs[0].dayTasks,undefined);assert.equal(typeof inputs[0].taskSituation,"object");
  for(const id of owners){
   const row=(await db.query('SELECT plan FROM resolute.today_plans WHERE clerk_user_id=$1',[id])).rows[0];
   const expected=[...new Set([candidates.at(-1),candidates[0]])];
