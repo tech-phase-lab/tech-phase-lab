@@ -142,7 +142,7 @@ def fomc_payload(decision, meeting, url, now):
 # Neither was read, and the Q3 2026 second estimate was missed.
 GDP_LINK = re.compile(r"/news/(20\d{2})/gdp-(advance|second|third)-estimate(?:-[a-z-]+?)?-(\d)(?:st|nd|rd|th)(?:-quarter(?:-and-year)?-(20\d{2}))?(?![\w-])")
 GDP = re.compile(
-    r"Real gross domestic product \( ?GDP ?\) (?P<dir>increased|decreased) at an annual rate of (?P<num>\d{1,2}\.\d) percent in the "
+    r"Real gross domestic product \( ?GDP ?\) (?:(?P<dir>increased|decreased) at an annual rate of (?P<num>\d{1,2}\.\d) percent|(?P<flat>was (?:virtually |essentially )?unchanged)(?: at an annual rate)?) in the "
     r"(?P<quarter>first|second|third|fourth) quarter of (?P<year>20\d{2})[^.]*?according to the (?P<est>advance|second|third) estimate")
 
 
@@ -151,13 +151,13 @@ def parse_gdp(text):
     release = re.search(r"EMBARGOED UNTIL RELEASE AT (\d{1,2}(?::\d{2})? [ap]\.m\.) (E[DS]T), \w+day, ((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 20\d{2})", text)
     if not match or not release:
         return None
-    value = float(match["num"])
+    value = 0.0 if match["flat"] else float(match["num"])
     if not 0 <= value <= 30:
         return None
     at = eastern_time(long_date(release.group(3)), release.group(1), release.group(2))
     if at is None:
         return None
-    return {"value": value if match["dir"] == "increased" else -value, "quarter": QUARTERS[match["quarter"]], "year": int(match["year"]), "estimate": match["est"], "at": at}
+    return {"value": -value if match["dir"] == "decreased" else value, "quarter": QUARTERS[match["quarter"]], "year": int(match["year"]), "estimate": match["est"], "at": at}
 
 
 def gdp_payload(result, url, now):
@@ -177,7 +177,7 @@ def gdp_payload(result, url, now):
 
 RETAIL = re.compile(
     r"Advance estimates of U\.S\. retail and food services sales for (?P<month>[A-Z][a-z]+) (?P<year>20\d{2}), adjusted for seasonal variation[^$]*?were "
-    r"\$(?P<amount>[\d,.]+) billion, (?P<dir>up|down) (?P<num>\d{1,2}\.\d) percent \(")
+    r"\$(?P<amount>[\d,.]+) billion, (?:(?P<dir>up|down) (?P<num>\d{1,2}\.\d) percent|(?P<flat>virtually unchanged)) \(")
 
 
 def parse_retail(text):
@@ -185,11 +185,12 @@ def parse_retail(text):
     day = re.search(r"FOR IMMEDIATE RELEASE: \w+day, ((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 20\d{2})", text)
     if not match or not day or match["month"] not in MONTHS:
         return None
-    value, amount = float(match["num"]), float(match["amount"].replace(",", ""))
+    # Dec 16 (owner): November 2026 was "virtually unchanged (±0.4 percent)*" with no number, and the alert said 未掲載. That wording is 0.0%.
+    value, amount = (0.0 if match["flat"] else float(match["num"])), float(match["amount"].replace(",", ""))
     # A month's change beyond ten percent, or sales outside a sane size, is not read.
     if not 0 <= value <= 10 or not 300 <= amount <= 2000:
         return None
-    return {"value": value if match["dir"] == "up" else -value, "amount": amount, "month": MONTHS.index(match["month"]) + 1, "year": int(match["year"]),
+    return {"value": -value if match["dir"] == "down" else value, "amount": amount, "month": MONTHS.index(match["month"]) + 1, "year": int(match["year"]),
             "at": eastern_time(long_date(day.group(1)), "8:30 a.m.", "EDT" if _is_edt(long_date(day.group(1))) else "EST")}
 
 

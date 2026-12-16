@@ -98,6 +98,14 @@ class Gdp(unittest.TestCase):
         self.assertEqual(ind.gdp_payload(r, "u", NOW)["id"], "gdp-2026-q3-second", "the id the calendar's verified row uses")
 
 
+class GdpUnchanged(unittest.TestCase):
+    def test_unchanged_gdp_is_zero(self):
+        """Dec 16 (owner): a zero change written as words must be read, not reported as 未掲載."""
+        r = ind.parse_gdp(GDP_TEXT.replace("increased at an annual rate of 3.4 percent", "was unchanged"))
+        self.assertIsNotNone(r)
+        self.assertEqual(r["value"], 0.0)
+
+
 class Retail(unittest.TestCase):
     def test_the_monthly_change_is_read(self):
         r = ind.parse_retail(RETAIL_TEXT)
@@ -105,6 +113,16 @@ class Retail(unittest.TestCase):
         self.assertEqual(r["at"], datetime(2026, 10, 15, 12, 30, tzinfo=timezone.utc), "8:30 a.m. EDT")
         payload = ind.retail_payload(r, "u", NOW)
         self.assertEqual((payload["id"], payload["resultJa"]), ("retail-2026-09", "前月比+0.8%（売上高 745.0十億ドル）"))
+
+    def test_virtually_unchanged_is_zero(self):
+        """Dec 16: November 2026 was 'virtually unchanged (±0.4 percent)*' with no number; it was not read and 未掲載 was pushed."""
+        text = (RETAIL_TEXT.replace("October 15, 2026", "December 16, 2026").replace("September 2026", "November 2026")
+                .replace("$745.0 billion, up 0.8 percent (±0.4 percent) from the previous month",
+                         "$748.7 billion, virtually unchanged (±0.4 percent)* from the previous month"))
+        r = ind.parse_retail(text)
+        self.assertEqual((r["value"], r["amount"], r["month"], r["year"]), (0.0, 748.7, 11, 2026))
+        self.assertEqual(r["at"], datetime(2026, 12, 16, 13, 30, tzinfo=timezone.utc))
+        self.assertEqual((ind.retail_payload(r, "u", NOW)["id"], ind.retail_payload(r, "u", NOW)["resultJa"]), ("retail-2026-11", "前月比+0.0%（売上高 748.7十億ドル）"))
 
     def test_down_winter_clock_and_odd_values(self):
         down = ind.parse_retail(RETAIL_TEXT.replace("up 0.8 percent", "down 0.3 percent").replace("October 15, 2026", "December 16, 2026"))
