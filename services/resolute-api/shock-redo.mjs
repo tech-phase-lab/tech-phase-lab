@@ -1351,6 +1351,23 @@ export function ownerEntries(row){
  return row.picks.map(p=>{const was=planned.find(x=>x.id===p.id);return {id:p.id,stars:p.stars,...(p.rizel?{rizel:{ja:p.rizel.ja,...(p.rizel.en?{en:p.rizel.en}:{}),by:'owner'}}:was?.rizel?{rizel:was.rizel}:{}),
   owner:{picked:!was,stars:!was||was.stars!==p.stars,rizel:!!p.rizel&&p.rizel.ja!==was?.rizel?.ja}};});
 }
+/** Owner, Dec 16 (「それを確認できるようにしとけって前に言ったじゃん」): HQ checks each day's Shock Gauge from the logs. The stories planned
+ * or published, and the candidates the plan was chosen from, by headline (public news titles), group, stars and tickers. No member data. */
+const clip=(t,n=160)=>typeof t==='string'?t.slice(0,n):null;
+export function plannedStoryLog(planned,candidates){
+ return (planned??[]).map(p=>{const c=(candidates??[]).find(x=>x.id===p.id);return {stars:p.stars??null,group:c?.group??null,tickers:(c?.source?.tickers??[]).slice(0,5),title:clip(c?.source?.title),publisher:c?.source?.publisher??null,swappedIn:!!p.swappedIn};});
+}
+export function candidatePoolLog(candidates,limit=15){
+ return [...(candidates??[])].sort((a,b)=>(a.rank??99)-(b.rank??99)).slice(0,limit).map(c=>({rank:c.rank??null,group:c.group??null,stars:c.suggested?.stars??null,tickers:(c.source?.tickers??[]).slice(0,5),title:clip(c.source?.title)}));
+}
+export function publishedStoryLog(articles){
+ return (articles??[]).map(a=>({stars:a.stars??null,ja:clip(a.ja?.title),en:clip(a.en?.title)}));
+}
+/** Today's published edition (read only), for the HQ check from the logs. */
+export async function todayStories(pool,day){
+ const r=(await pool.query('SELECT state,articles FROM resolute.risk_days WHERE day=$1::date',[day])).rows[0];
+ return r?{state:r.state,stories:publishedStoryLog(Array.isArray(r.articles)?r.articles:[])}:{state:'missing',stories:[]};
+}
 /** The first (01:00) or final (06:00) run: builds the plan, stores it with the candidates (the owner page reads the same columns),
  * and mails the owner. The final run keeps the owner's picks and edits (finalPlan) and marks the stories swapped in. */
 export async function runRedoMail({mode,pool,readFeed,readMoves=null,now=new Date(),budgetPool=pool,fetcher=fetch,mail=sendRedoMail,readSources=null,build=buildRedoPlan,log=console.log,readRecent=recentRedoLines,readPrevious=publishedStories,readStored=readStoredFeedItems}){
@@ -1363,7 +1380,7 @@ export async function runRedoMail({mode,pool,readFeed,readMoves=null,now=new Dat
  // The day's first run wrote its row just now: the AI results it cached before (cause verdicts, summaries) are stored now.
  await cache?.flush?.();
  const sent=await mail({mode,day,candidates:built.candidates,planned,wraps:built.wraps});
- log(JSON.stringify({event:'RIZEL_SHOCK_REDO_MAIL',mode,day,planned:planned.length,swapped:planned.filter(p=>p.swappedIn).length,diagnostics:built.diagnostics,sources:extra.stats?{...extra.stats,stored:stored.length}:null,mail:sent.state}));
+ log(JSON.stringify({event:'RIZEL_SHOCK_REDO_MAIL',mode,day,planned:planned.length,swapped:planned.filter(p=>p.swappedIn).length,stories:plannedStoryLog(planned,built.candidates),pool:candidatePoolLog(built.candidates),diagnostics:built.diagnostics,sources:extra.stats?{...extra.stats,stored:stored.length}:null,mail:sent.state}));
  return {state:'ready',mode,day,planned:planned.length,mail:sent.state};
 }
 /** The plan of a first or final run (shared by runRedoMail and the retry, retryRedoDay): reads the edition's news, builds the plan, and
@@ -1521,7 +1538,7 @@ export async function publishRedo({pool,readMoves=null,now=new Date(),log=consol
  const {articles,skipped}=redoPublishedArticles({row,moves,edition,day});
  await saveRiskDay(pool,day,articles,now);
  await pool.query("UPDATE resolute.shock_candidates SET published_source='auto'"+(row.inserted&&!rebuilt?",state='ready'":'')+" WHERE day=$1::date",[day]);
- log(JSON.stringify({event:'RIZEL_SHOCK_REDO_PUBLISH',day,count:articles.length,skipped,...(rebuilt?{rebuilt:rebuilt.reason}:{}),...(articles.length?{}:{level:'warning'})}));
+ log(JSON.stringify({event:'RIZEL_SHOCK_REDO_PUBLISH',day,count:articles.length,stories:publishedStoryLog(articles),skipped,...(rebuilt?{rebuilt:rebuilt.reason}:{}),...(articles.length?{}:{level:'warning'})}));
  return {state:articles.length?'ready':'no-candidates',day,count:articles.length,skipped:skipped.length,...(rebuilt?{rebuilt:rebuilt.reason}:{})};
 }
 /** The minutes a day left 'processing' (or not stored yet) stays in a run's hands before a retry may take it (as STALE_CLAIM_MINUTES). */

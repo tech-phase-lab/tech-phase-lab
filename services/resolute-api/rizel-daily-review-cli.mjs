@@ -11,10 +11,10 @@ import {sendOwnerShockMail} from './shock-owner-mail.mjs';
 import {createClerkClient} from '@clerk/backend';
 import {runCandidates,publishOrRetry,sendCandidatesMail} from './shock-candidates.mjs';
 import {isCandidateRun} from '../../lib/resolute/shock-picks.ts';
-import {redoEnabled,runRedoMail,publishRedoOrRetry,sendRedoMail,runRedoBacktest,backtestTableJa,withNdxClose,withCryptoMoves,backtestDays,checkBacktestFeed} from './shock-redo.mjs';
+import {redoEnabled,runRedoMail,publishRedoOrRetry,sendRedoMail,runRedoBacktest,backtestTableJa,withNdxClose,withCryptoMoves,backtestDays,checkBacktestFeed,todayStories} from './shock-redo.mjs';
 import {redoRunAt} from '../../lib/resolute/shock-redo.ts';
 import {pollFeeds} from './shock-feed-store.mjs';
-import {isPublishRunHour} from '../../lib/resolute/risk.ts';
+import {isPublishRunHour,riskDate} from '../../lib/resolute/risk.ts';
 import {watchJob} from '../../lib/resolute/job-log.ts';
 // The owner pick (owner, Nov 27) replaces the automatic selection once RESOLUTE_SHOCK_OWNER_PICK=true (needs migration 030).
 // `node rizel-daily-review-cli.mjs candidates` is the candidate run (06:00 / 06:30 JST); without an argument, the publish run (08:20 JST).
@@ -72,7 +72,9 @@ if(process.env.RESOLUTE_RIZEL_DAILY_REVIEW_ENABLED!=='true'){
    }
   }else if(mode==='candidates'&&redoEnabled()){
    const now=new Date(),run=redoRunAt(now);
-   if(run!=='first'&&run!=='final')console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO',state:'not-mail-time'}));
+   if(run!=='first'&&run!=='final'){console.log(JSON.stringify({event:'RIZEL_SHOCK_REDO',state:'not-mail-time'}));
+    // Outside the mail runs (a manual run): today's published edition, read only, for the HQ check (owner, Dec 16).
+    try{console.log(JSON.stringify({event:'RIZEL_SHOCK_TODAY',day:riskDate(now),...await todayStories(budgetPool,riskDate(now))}));}catch{console.error(JSON.stringify({event:'RIZEL_SHOCK_TODAY',state:'failed'}));}}
    else say('RIZEL_SHOCK_REDO',await runRedoMail({mode:run,pool:budgetPool,readFeed,readMoves:withCryptoMoves(withNdxClose(withSessionMovesFallback(readMoves,process.env.TWELVE_DATA_API_KEY),{apiKey:process.env.TWELVE_DATA_API_KEY}),{apiKey:process.env.TWELVE_DATA_API_KEY}),now,mail:x=>sendRedoMail({...x,clerk:mailClerk()})}));
   }else if(mode==='candidates'){
    const now=new Date();
