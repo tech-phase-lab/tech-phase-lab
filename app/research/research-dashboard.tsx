@@ -259,7 +259,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
           <span id="metrics" className={styles.anchorTarget} aria-hidden="true" />
           <span id="saved" className={styles.anchorTarget} aria-hidden="true" />
           {tab === "saved" && <header className={styles.savedHeader}>
-            <div><span className={styles.savedEyebrow}>RESEARCH NOTE</span><h1>{t("保存したリサーチノート", "Saved Research Notes")}</h1></div>
+            <div><span className={styles.savedEyebrow}>RESEARCH NOTE</span><h1>{t("リサーチノート", "Research Note")}</h1></div>
             {/* Owner, fixes-1204: the mint ribbon and the saved count are back at the top right, as on 銘柄手帳; the count opens the saved list, even at 0. */}
             <span className={styles.ribbon} aria-hidden="true" />
             <button type="button" className={styles.savedCount} aria-label={t(`保存した記事 ${savedTotal}件`, `Saved articles: ${savedTotal}`)} onClick={() => openView("saved")}><Bookmark filled /><strong>{savedTotal}</strong></button>
