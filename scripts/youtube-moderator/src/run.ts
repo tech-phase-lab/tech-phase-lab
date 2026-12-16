@@ -8,6 +8,7 @@ import {
   getAccessToken,
   getComments,
   listHeldComments,
+  listRecentPublishedComments,
   setModerationStatus,
   type HeldComment,
 } from "./youtube.ts";
@@ -47,13 +48,50 @@ function section(title: string, items: [HeldComment, Verdict][]): string {
   return [`【${title}】${items.length}件`, ...items.map(([c, v]) => formatItem(c, v))].join("\n\n");
 }
 
+// 見回りは前回の時刻より少し前から見る（コメントの反映の遅れや時計のずれの分）
+const SWEEP_MARGIN_MS = 5 * 60 * 1000;
+
+/**
+ * 承認待ちを通らずに公開された新しいコメントを保留に戻す。
+ * 保留に戻したコメントは、このあとの承認待ちの審査でいつもどおり判定される。
+ */
+async function sweepPublished(config: Config, state: State, accessToken: string, cutoff: number) {
+  const startedAt = Date.now();
+  const last = state.lastSweepAt ? Date.parse(state.lastSweepAt) : startedAt;
+  let since = last - SWEEP_MARGIN_MS;
+  if (!Number.isNaN(cutoff)) since = Math.max(since, cutoff);
+
+  const found = await listRecentPublishedComments(accessToken, config.youtube.channelId, since);
+  // 自動で公開したもの・承認待ちで見かけたもの（手で承認したものを含む）・通知済みのものは触らない
+  const targets = found.filter(
+    (c) => !state.published?.[c.id] && !state.seenHeld?.[c.id] && !state.notified[c.id],
+  );
+  console.log(`見回り: 公開済みの新しいコメント ${found.length}件 / 保留に戻す ${targets.length}件`);
+
+  if (!config.dryRun) {
+    await setModerationStatus(accessToken, targets.map((c) => c.id), "heldForReview");
+    state.lastSweepAt = new Date(startedAt).toISOString();
+    await saveState(config.stateFile, state);
+  }
+}
+
 async function moderate(config: Config, state: State) {
   const accessToken = await getAccessToken(config.youtube);
-  const held = await listHeldComments(accessToken, config.youtube.channelId);
-
   // 導入前から溜まっていたコメントは対象外にする
   const cutoff = config.ignoreBefore ? Date.parse(config.ignoreBefore) : Number.NaN;
+
+  if (config.sweepPublished) await sweepPublished(config, state, accessToken, cutoff);
+
+  const held = await listHeldComments(accessToken, config.youtube.channelId);
   const target = Number.isNaN(cutoff) ? held : held.filter((c) => Date.parse(c.publishedAt) >= cutoff);
+
+  if (config.sweepPublished && !config.dryRun && target.length > 0) {
+    // 承認待ちで見かけたコメントを覚えておく（あとで手で承認されたものを見回りで保留に戻さないため）
+    const now = new Date().toISOString();
+    state.seenHeld ??= {};
+    for (const c of target) state.seenHeld[c.id] ??= now;
+    await saveState(config.stateFile, state);
+  }
 
   // すでに通知済み（＝あなたの判断待ち）のコメントは判定し直さない
   const fresh = target.filter((c) => !state.notified[c.id]);

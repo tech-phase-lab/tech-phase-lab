@@ -67,6 +67,7 @@ type CommentResource = {
   snippet: {
     videoId?: string;
     authorDisplayName: string;
+    authorChannelId?: { value?: string };
     textOriginal?: string;
     textDisplay: string;
     publishedAt: string;
@@ -194,7 +195,7 @@ export async function fillVideoTitles(accessToken: string, comments: HeldComment
 export async function setModerationStatus(
   accessToken: string,
   ids: string[],
-  status: "published" | "rejected",
+  status: "published" | "rejected" | "heldForReview",
 ): Promise<void> {
   for (let i = 0; i < ids.length; i += 50) {
     const params = new URLSearchParams({
@@ -203,4 +204,39 @@ export async function setModerationStatus(
     });
     await youtubeFetch(accessToken, `/comments/setModerationStatus?${params}`, { method: "POST" });
   }
+}
+
+/**
+ * 承認制になっていない動画（API で投稿した動画は Studio の「すべて保留」が効かない）で
+ * そのまま公開された新しいコメントを探す。since より新しいものだけを返す。
+ * チャンネル自身のコメントは含めない。
+ */
+export async function listRecentPublishedComments(
+  accessToken: string,
+  channelId: string,
+  since: number,
+): Promise<{ id: string; publishedAt: string }[]> {
+  const params = new URLSearchParams({
+    part: "snippet,replies",
+    allThreadsRelatedToChannelId: channelId,
+    order: "time",
+    maxResults: "50",
+    textFormat: "plainText",
+  });
+  const response = await youtubeFetch(accessToken, `/commentThreads?${params}`);
+  const payload = (await response.json()) as { items?: CommentThreadResource[] };
+
+  const found: { id: string; publishedAt: string }[] = [];
+  const consider = (comment: CommentResource) => {
+    const status = comment.snippet.moderationStatus;
+    if (status && status !== "published") return;
+    if (comment.snippet.authorChannelId?.value === channelId) return;
+    if (Date.parse(comment.snippet.publishedAt) < since) return;
+    found.push({ id: comment.id, publishedAt: comment.snippet.publishedAt });
+  };
+  for (const thread of payload.items ?? []) {
+    consider(thread.snippet.topLevelComment);
+    for (const reply of thread.replies?.comments ?? []) consider(reply);
+  }
+  return found;
 }
