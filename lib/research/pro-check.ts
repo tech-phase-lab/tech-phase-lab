@@ -63,9 +63,13 @@ export function invalidNumbers(c: Financials, now = Date.now()): string[] {
   if (c.status === "ready" && !c.quarterRevenue && !c.preRevenue) found.push("missing:quarterRevenue");
   const margin = (name: string, v: number | null | undefined) => { if (finite(v) && (v > 100 || v < -100)) found.push(`absurd:${name}`); };
   margin("quarterOperatingMargin", c.quarterOperatingMargin);
-  margin("quarterFcfMargin", c.quarterFcfMargin);
   margin("operatingMargin", c.operatingMargin);
-  margin("fcfMargin", c.fcfMargin);
+  // Free cash flow is operating cash flow minus capital spending, and a large build-out can spend more than the revenue (Oracle, quarter to
+  // 2026-11-30 in its 10-Q: operating cash flow $6.41B, capex $30.82B, revenue $22.09B, a −110% margin; the Dec 16 check called it
+  // absurd). Below −1000% (capex over ten times the revenue) is still a broken figure for a listed large cap.
+  const fcf = (name: string, v: number | null | undefined) => { if (finite(v) && (v > 100 || v < -1000)) found.push(`absurd:${name}`); };
+  fcf("quarterFcfMargin", c.quarterFcfMargin);
+  fcf("fcfMargin", c.fcfMargin);
   for (const [name, v] of [["quarterRevenueGrowth", c.quarterRevenueGrowth], ["revenueGrowth", c.revenueGrowth]] as const)
     if (finite(v) && (v > 1000 || v < -100)) found.push(`absurd:${name}`);
   for (const m of c.quarterMargins ?? []) if (finite(m.value) && (m.value > 100 || m.value < -100)) { found.push("absurd:quarterMargins"); break; }
