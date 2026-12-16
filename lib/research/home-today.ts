@@ -1,8 +1,7 @@
 import type { Language } from "./data";
-import type { GeneralNewsFeed, OfficialUpdate } from "./general-news.ts";
+import { FREE_OFFICIAL_PER_LANGUAGE, type GeneralNewsFeed, type OfficialUpdate } from "./general-news.ts";
 import type { OriginalPreviewItem } from "./original-preview-news.ts";
-import { isEarningsRelated } from "./earnings-results.ts";
-import { informativeOfficial, shownInLanguage } from "./news-presentation.ts";
+import { listableOfficial } from "./official-listing.ts";
 import { officialTime } from "./news-time.ts";
 import { calendarDateKey, calendarEvents, dateOnlyEvents, selectCalendarEvents, selectDateOnlyEvents } from "./calendar.ts";
 import type { PriceTarget } from "./price-targets.ts";
@@ -13,7 +12,22 @@ import { zoneFor } from "./display-time.ts";
  * by its source is not listed (owner, Oct 10); earnings results live on the
  * calendar (owner, Oct 14). */
 export function listedOfficialNews(data: GeneralNewsFeed | null, lang: Language): OfficialUpdate[] {
-  return (data?.officialUpdates ?? []).filter(item => informativeOfficial(item) && !isEarningsRelated(item) && officialTime(item).kind !== "observed" && shownInLanguage(item, lang));
+  return (data?.officialUpdates ?? []).filter(item => listableOfficial(item, lang));
+}
+
+/** The home 公式発表 tab (owner, Dec 16: 「FREEでも5件のほうがいいでしょ」): the official stories above plus, for a FREE reader, the
+ * watched companies' newest official headlines the server added for this tab alone (`freeOfficial`, lib/research/tech-news-access.ts).
+ * The server sends both languages' five, newest first; this language's five are the first five it lists. A story in both lists is
+ * shown once. The 「すべて」 tab, the TODAY count and every other list read `listedOfficialNews` only. */
+export function listedOfficialTabNews(data: GeneralNewsFeed | null, lang: Language): OfficialUpdate[] {
+  if (!data?.freeOfficial?.length) return listedOfficialNews(data, lang);
+  const ids = new Set<string>(), urls = new Set<string>();
+  const five = data.freeOfficial.filter(item => listableOfficial(item, lang)).slice(0, FREE_OFFICIAL_PER_LANGUAGE);
+  const merged = [...data.officialUpdates ?? [], ...five].filter(item => {
+    if (ids.has(item.id) || urls.has(item.url)) return false;
+    ids.add(item.id); urls.add(item.url); return true;
+  });
+  return listedOfficialNews({ ...data, officialUpdates: merged }, lang);
 }
 
 /** Test publications appear only once they carry a checked bilingual summary. */
