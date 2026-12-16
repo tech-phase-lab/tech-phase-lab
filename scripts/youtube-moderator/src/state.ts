@@ -16,6 +16,10 @@ export type State = {
   published?: Record<string, string | { at: string; videoId: string }>;
   /** 最後にまとめメールを送った区切りの日時 */
   lastDigestAt?: string;
+  /** 公開済みコメントの見回り（承認制でない動画向け）を最後に行った日時 */
+  lastSweepAt?: string;
+  /** 承認待ちで一度見かけたコメントのIDと日時（手で承認したものを見回りで保留に戻さないため） */
+  seenHeld?: Record<string, string>;
 };
 
 /** 公開記録の日時（以前は日時の文字列だけを保存していた） */
@@ -34,6 +38,8 @@ export async function loadState(path: string): Promise<State> {
       alert: parsed.alert,
       published: parsed.published,
       lastDigestAt: parsed.lastDigestAt,
+      lastSweepAt: parsed.lastSweepAt,
+      seenHeld: parsed.seenHeld,
     };
   } catch {
     return { notified: {} };
@@ -49,6 +55,9 @@ export async function saveState(path: string, state: State): Promise<void> {
   const published = Object.fromEntries(
     Object.entries(state.published ?? {}).filter(([, v]) => Date.parse(publishedAt(v)) >= publishedCutoff),
   );
+  const seenHeld = Object.fromEntries(
+    Object.entries(state.seenHeld ?? {}).filter(([, at]) => Date.parse(at) >= publishedCutoff),
+  );
   await mkdir(dirname(path), { recursive: true });
-  await writeFile(path, JSON.stringify({ ...state, notified, published }, null, 2));
+  await writeFile(path, JSON.stringify({ ...state, notified, published, seenHeld }, null, 2));
 }

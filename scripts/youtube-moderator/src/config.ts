@@ -38,6 +38,9 @@ export function loadConfig() {
     model: optional("OPENAI_MODEL") ?? "gpt-5.6-terra",
     // この日時より前に投稿されたコメントは審査も通知もせず、承認待ちのまま放置する
     ignoreBefore: optional("IGNORE_BEFORE"),
+    // true のとき、承認待ちを通らずに公開された新しいコメントを毎回探して保留に戻す
+    // （Zernio など API で投稿した動画は Studio の「すべて保留」が効かないため）
+    sweepPublished: optional("SWEEP_PUBLISHED") === "true",
     notify: loadNotifyConfig(),
     stateFile: stateFilePath(),
   };
