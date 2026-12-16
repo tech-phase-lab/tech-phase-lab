@@ -1,3 +1,4 @@
+import { langTapBoot } from "@/lib/research/lang-tap-boot";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { MemberDisplayProvider } from "./member-display-provider";
@@ -34,5 +35,5 @@ export default async function ResearchLayout({ children }: { children: ReactNode
   const lang = serverResearchLanguage(cookieStore.get(RESEARCH_LANGUAGE_COOKIE)?.value, headerList.get("accept-language"));
   // From cookies alone (no identity lookup): a visitor with no session, or this device's remembered PRO/owner display.
   const first = firstMemberView(cookieStore.getAll());
-  return <ResearchLanguageProvider initial={lang}><script dangerouslySetInnerHTML={{ __html: memberHintBoot + navModeBoot }} /><LaunchBrand /><AccountReturnTracker /><ResoluteEntryMark /><ResearchIdentityProvider enabled={membershipConfigured()} visitor={first?.kind === "visitor"}><MemberDisplayProvider first={first}><PaymentNotice />{children}<PullToRefresh /><BackToTop /><BottomNav /><HomeInstallPrompt /><EnglishTitle /><PushOpenListener /><FirstStarPrompt /></MemberDisplayProvider></ResearchIdentityProvider></ResearchLanguageProvider>;
+  return <ResearchLanguageProvider initial={lang}><script dangerouslySetInnerHTML={{ __html: memberHintBoot + navModeBoot + langTapBoot }} /><LaunchBrand /><AccountReturnTracker /><ResoluteEntryMark /><ResearchIdentityProvider enabled={membershipConfigured()} visitor={first?.kind === "visitor"}><MemberDisplayProvider first={first}><PaymentNotice />{children}<PullToRefresh /><BackToTop /><BottomNav /><HomeInstallPrompt /><EnglishTitle /><PushOpenListener /><FirstStarPrompt /></MemberDisplayProvider></ResearchIdentityProvider></ResearchLanguageProvider>;
 }
