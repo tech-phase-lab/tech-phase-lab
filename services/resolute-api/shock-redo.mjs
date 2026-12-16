@@ -14,7 +14,7 @@ import {isJapaneseText,isJapaneseHeadline} from '../../lib/resolute/ja-text.ts';
 import {isCryptoStory,cryptoShock,cryptoStars,cryptoLines,cryptoShockHeadline,CRYPTO_STOCKS} from '../../lib/resolute/shock-crypto.ts';
 import {headlineDirection,storyScope,sameEvent,eventWords} from '../../lib/resolute/risk-scope.ts';
 import {parseCandidate,parsePicks,parseAdded,normalizeNote,numbersNote,storyTerms} from '../../lib/resolute/shock-picks.ts';
-import {parseRiskArticle,readingParts,formatReading,riskDate,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
+import {parseRiskArticle,parseRiskRizel,readingParts,formatReading,riskDate,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
 import {editionAt,latestClosedSession,publishRunOf} from '../../lib/resolute/risk-edition.ts';
 import {usMarketSession} from '../../lib/research/us-market-session.ts';
 import {summaryIssues} from '../../lib/resolute/risk-copy-check.ts';
@@ -1449,6 +1449,15 @@ async function buildRedoRun({mode,pool,row,day,readFeed,readMoves,now,budgetPool
  * unchecked (the owner wrote them). */
 /** A stored line as the published article carries it (English falls back to the Japanese, as the owner's own line does). */
 const asRizel=r=>r?.ja?{ja:r.ja,en:r.en||r.ja,by:r.by==='owner'?'owner':'ai'}:null;
+/** Dec 17 (the 08:20 publish failed with INVALID_RIZEL and left the day unpublished): a stored line that the article's line rule
+ * refuses (parseRiskRizel: 1–3 lines, at most 200 characters each language) never stops the publish; the story takes the service's
+ * safe line instead (the gate below still avoids repeats). */
+function usableRizel(p,c){
+ const r=asRizel(p.rizel);
+ try{parseRiskRizel(r);return r;}catch{/* refused: the safe line */}
+ const pick=fallbackPick({title:c.ja.title,summary:stripQ(c.ja.content),titleEn:c.en?.title??'',measured:[],others:[],recent:[]});
+ return pick?{ja:pick.line.ja,en:pick.line.en,by:'ai'}:null;
+}
 export function redoPublishedArticles({row,moves=null,edition=null,day}){
  const stored=Array.isArray(row?.candidates)?row.candidates.flatMap(c=>{try{return [parseCandidate(c)];}catch{return [];}}):[];
  const added=Array.isArray(row?.added)?row.added.flatMap(a=>{try{return [parseAdded(a)];}catch{return [];}}):[];
@@ -1466,8 +1475,8 @@ export function redoPublishedArticles({row,moves=null,edition=null,day}){
  const items=plan.map(p=>{const s0=stored.find(x=>x.id===p.id),c=s0?clean(s0):s0;
   // A story the owner added (owner-news.ts): the owner's text, ★ and line, published as written.
   if(!c){const a=added.find(x=>x.id===p.id);if(!a)return null;const article=parseRiskArticle({...addedArticle({...a,stars:p.stars},day),...(p.rizel?{rizel:asRizel({...p.rizel,by:'owner'})}:{})});
-   return {id:a.id,url:a.url??article.url,stars:p.stars,ja:article.ja,market:article.market,rizel:p.rizel??null,owner:true,article};}const article=publishedArticle(c,{stars:p.stars,source:p.owner?'owner':'auto',moves,edition,rizel:asRizel(p.rizel)});
-  return {id:c.id,url:c.url,stars:p.stars,ja:c.ja,market:article.market.reading?article.market:c.market,rizel:p.rizel??null,owner:!!p.owner,unmeasured:p.unmeasured===true,article:parseRiskArticle({...article,market:article.market.reading?article.market:c.market})};}).filter(Boolean);
+   return {id:a.id,url:a.url??article.url,stars:p.stars,ja:article.ja,market:article.market,rizel:p.rizel??null,owner:true,article};}const rz=usableRizel(p,c);const article=publishedArticle(c,{stars:p.stars,source:p.owner?'owner':'auto',moves,edition,rizel:rz});
+  return {id:c.id,url:c.url,stars:p.stars,ja:c.ja,market:article.market.reading?article.market:c.market,rizel:rz===asRizel(p.rizel)?p.rizel??null:rz,owner:!!p.owner,unmeasured:p.unmeasured===true,article:parseRiskArticle({...article,market:article.market.reading?article.market:c.market})};}).filter(Boolean);
  // Owner, Dec 8: a story is never dropped for its line. A stored AI line that fails the gate here is replaced by the safe line.
  for(const x of items){
   if(x.owner||x.rizel?.by==='owner'||!gateIssues(x,{question:SUMMARY_QUESTION.ja}).every(c=>c==='bland-line')||!gateIssues(x,{question:SUMMARY_QUESTION.ja}).length)continue;
