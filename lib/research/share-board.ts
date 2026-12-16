@@ -109,9 +109,10 @@ export function tileWindow(id: string, now: number, bars = 0): { start: number; 
   if (aroundTheClock(id)) { const end = closedSince(id, now) ?? now; return { start: end - 86_400_000, end, day: null }; }
   const open = marketPhase(new Date(now)) === "regular", day = open ? nyDate(now) : nyDate(lastRegularClose(now));
   const start = at(day, 9 * 60 + 30), close = at(day, regularCloseMinutes(day));
-  // Owner, Dec 11 (shareboard-chart-1211): while the session runs the chart spans 9:30 to now, the full width of the card, as soon as there
-  // are two bars (9:30–9:45 while there is one: its open to the price shown, share-chart-open-1215); after the close the whole session.
-  return { start, end: open ? Math.min(close, bars >= 2 ? Math.max(start + 1, now) : Math.max(start + TILE_FIRST_SPAN_MS, now)) : close, day };
+  // Owner, Dec 11 (shareboard-chart-1211): while the session runs the chart spans 9:30 to now, the full width of the card; after the close
+  // the whole session. Owner, Dec 16 23:36 JST: a one-bar line that stopped at 9:30–9:45's x(now) looked cut off, so one bar spans 9:30 to
+  // now too (the 9:30–9:45 span is left only for the bar-less callers that ask for the window's day).
+  return { start, end: open ? Math.min(close, bars >= 1 ? Math.max(start + 1, now) : Math.max(start + TILE_FIRST_SPAN_MS, now)) : close, day };
 }
 /** The shortest stock window while the session runs (9:30–9:45). */
 export const TILE_FIRST_SPAN_MS = 15 * 60_000;
@@ -520,6 +521,12 @@ export const LEVERAGED_TOP = 8;
  * every SHARE_QUOTE_AGE_MS during the regular session; never-read first, then the oldest; at most SHARE_PER_RUN credits a minute. While a
  * market is closed nothing is read again: the copy taken after its close (the last trading day's) is served as it is. */
 export const SHARE_CHART_AGE_MS = 5 * 60_000, SHARE_QUOTE_AGE_MS = 2 * 60_000, SHARE_PER_RUN = 16, SETTLE_MS = 3 * 60_000;
+/** Owner, Dec 16 23:36 JST: six minutes after the open, tiles read once at 9:31 showed a straight line from their 9:30 bar to the price, and
+ * the first reads took three minutes (16 a minute for 35 charts). From 9:30 to 10:00 New York time (oneMinuteChart) every stock and ETF
+ * tile's 1-minute copy is read again each minute (SHARE_OPEN_AGE_MS: a little under a minute, so a run that starts a moment early is not
+ * skipped) and up to SHARE_OPEN_PER_RUN reads go in one minute: 35 charts and the quotes due, about 50 credits a minute for 30 minutes,
+ * under the warm tier's ceiling (lib/research/twelve-budget.ts). */
+export const SHARE_OPEN_AGE_MS = 50_000, SHARE_OPEN_PER_RUN = 64;
 /** A chart whose copy does not cover its window is read again after a minute (the shared 5-minute copy's own slot while stocks trade). */
 export const SHARE_RETRY_MS = 60_000;
 /** Quotes the other snapshots do not carry (マーケット's board snapshot has SPY, QQQ, SOXX, USD/JPY, BTC and gold; the レバETF snapshot has every
@@ -571,9 +578,11 @@ export function shareBoardDue(taken: Record<string, number | undefined>, quoteId
     const closed = closedSince(job.id, now);
     // Closed: read once more only if the copy was taken before the close had settled (its last bars), then never until the market opens.
     if (closed !== null) return copy < closed + SETTLE_MS && now >= closed + SETTLE_MS;
+    if (job.kind === "chart" && oneMinuteChart(job.id, now)) return now - copy >= SHARE_OPEN_AGE_MS;
     return now - copy >= (job.kind === "chart" ? (behind.has(job.id) ? SHARE_RETRY_MS : SHARE_CHART_AGE_MS) : SHARE_QUOTE_AGE_MS);
   });
-  return due.sort((a, b) => (taken[`${a.kind}:${a.id}`] ?? -Infinity) - (taken[`${b.kind}:${b.id}`] ?? -Infinity)).slice(0, limit);
+  const opening = BOARD_SYMBOLS.some(id => oneMinuteChart(id, now));
+  return due.sort((a, b) => (taken[`${a.kind}:${a.id}`] ?? -Infinity) - (taken[`${b.kind}:${b.id}`] ?? -Infinity)).slice(0, opening ? Math.max(limit, SHARE_OPEN_PER_RUN) : limit);
 }
 /** Credits a minute this job adds on average (one a read): during the U.S. regular session, outside it on a weekday, and on a weekend. */
 export function shareBoardCreditsPerMinute(quoteCount: number) {

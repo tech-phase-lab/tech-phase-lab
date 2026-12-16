@@ -533,7 +533,7 @@ test("the session's first bar draws its open (at 9:30) to the price shown (at no
   const one = alignedTile("NVDA", quote, [bar("09:30", 100.2, 101.8, 99.9, 101.1)], now);
   assert.deepEqual(one.points, [100.2, 101.5], "two points only: the bar's open and the price");
   assert.equal(one.xs[0], 0, "the open at the window's start (9:30)");
-  assert.ok(Math.abs(one.xs[1] - (6 * 60 + 39) / (15 * 60)) < 1e-9, "the price at now in the 9:30–9:45 window");
+  assert.equal(one.xs[1], 1, "the price at now, the right edge (owner, Dec 16: a line stopping part-way looked cut off)");
   assert.equal(one.high, 101.8);
   assert.equal(one.low, 99.9);
   const above = alignedTile("NVDA", { ...quote, price: 102.4 }, [bar("09:30", 100.2, 101.8, 99.9, 101.1)], now);
@@ -623,7 +623,7 @@ test("chart-1min-open-1215: no line only without a 1-minute bar; one bar draws i
   const one = alignedTile("NVDA", quote, [...yesterday, ...first], now);
   assert.deepEqual(one.points, [first[0].open, 100.6], "one bar: its open at 9:30, then the price");
   assert.equal(one.xs[0], 0);
-  assert.ok(near(one.xs[1], 45_000 / (15 * 60_000)), "the price at now in the 9:30–9:45 window");
+  assert.equal(one.xs[1], 1, "the price at now, the right edge (owner, Dec 16)");
   assert.equal(alignedTile("NVDA", quote, c1mBars(OPEN_MIN, 2), c1mAt("14:31:30")).points.length, 3, "two bars: both closes, then the price");
 });
 test("chart-1min-open-1215: the watchlist row draws the same 1-minute bars from 9:30 to now", () => {
