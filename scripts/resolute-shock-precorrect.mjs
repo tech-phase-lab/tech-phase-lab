@@ -134,7 +134,7 @@ export async function repairPublish(client,day,apply,now=new Date()){
  await client.query(apply?'BEGIN':'BEGIN READ ONLY');
  try{
   await client.query("SET LOCAL lock_timeout = '5s'");
-  const row=(await client.query('SELECT state,candidates,planned,picks,added,picked_at,built_at,published_at FROM resolute.shock_candidates WHERE day=$1::date FOR UPDATE',[day])).rows[0];
+  const row=(await client.query('SELECT state,candidates,planned,picks,added,picked_at,built_at,published_at FROM resolute.shock_candidates WHERE day=$1::date'+(apply?' FOR UPDATE':''),[day])).rows[0];
   if(!row)throw new FixError('no-plan');
   const risk=(await client.query('SELECT state FROM resolute.risk_days WHERE day=$1::date',[day])).rows[0];
   if(risk?.state==='ready')throw new FixError('already-published');
