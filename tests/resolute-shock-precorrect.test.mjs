@@ -1,0 +1,51 @@
+// Owner, Dec 16: HQ corrects the Shock Gauge before the 08:20 publish (「公開前に変えられないと意味なくない？」).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {fixMode,fixUrl,readStories,runFix} from '../scripts/resolute-shock-precorrect.mjs';
+import {redoPublishedArticles} from '../services/resolute-api/shock-redo.mjs';
+
+const NOW=new Date('2026-12-16T21:20:00Z'),DAY='2026-12-17';
+const story2={stars:2,url:'https://www.trendforce.com/news/2026/12/15/nvidia/',publisher:'TrendForce',
+ ja:{title:'エヌビディア、中国向けAIチップの出荷を停止',summary:'ロイターの報道によると、エヌビディアは中国向けのAIチップ4種類について、中国の顧客に出荷の停止を伝えました。'},
+ en:{title:'Nvidia halts China shipments of export-compliant AI chips',summary:'Nvidia has notified Chinese customers of a shipment freeze on four AI chips, Reuters reported.'}};
+const story={stars:3,url:'https://www.cnbc.com/2026/12/16/stock-market-today.html',publisher:'CNBC',
+ ja:{title:'ダウとナスダック、年初来マイナスに転落',summary:'15日の米国市場でダウ平均は786ドル（1.62%）下げて4万7713ドルで終え、ナスダック総合指数も0.87%下落し、ともに年初来でマイナスになりました。'},
+ en:{title:'Dow and Nasdaq turn negative for 2026',summary:'The Dow fell 786.04 points, or 1.62%, and the Nasdaq lost 0.87%, putting both in the red for the year.'}};
+const _cand=id=>({id,rank:1,group:'company',publishedAt:'2026-12-16T15:00:00Z',url:'https://example.com/a',source:{title:'Nvidia halts China shipments',tickers:['NVDA'],publisher:'Reuters'},suggested:{stars:3,by:'ai',reason:{ja:'理由',en:'reason'}},ja:{title:'エヌビディア',content:'要約です。'},en:{title:'Nvidia',content:'Summary.'}});
+function client(row){
+ const saved=[];
+ return {saved,query:async(sql,args)=>{
+  if(/current_database/.test(sql))return {rows:[{name:'resolute'}]};
+  if(/^SELECT candidates/.test(sql))return {rows:row?[row]:[]};
+  if(/^UPDATE resolute\.shock_candidates/.test(sql)){saved.push(args);return {rows:[{revision:row.revision+1}]};}
+  return {rows:[]};}};
+}
+test('inert by default; internal admin database only', () => {
+ assert.equal(fixMode({}),null);
+ assert.equal(fixMode({DRY_RUN:'1',RESOLUTE_SHOCK_PRECORRECT:'apply'}),'dry-run');
+ assert.throws(()=>fixUrl({RESOLUTE_SHOCK_PRECORRECT_DB_URL:'postgresql://u:p@example.com:5432/resolute'}));
+});
+test('stories are checked by the service\'s copy rules', () => {
+ const r=readStories(JSON.stringify([story,{candidate:'c'.repeat(64),stars:2}]),DAY,NOW);
+ assert.equal(r.added.length,1);assert.equal(r.picks.length,2);assert.match(r.picks[0].id,/^o[a-f0-9]{20}$/);
+ assert.throws(()=>readStories('[]',DAY,NOW),e=>e.step==='invalid-stories');
+ assert.throws(()=>readStories(JSON.stringify([{...story,en:{title:'Netflix shares fall',summary:'Netflix fell.'},ja:{title:'ネットフリックス株が下落',summary:'ネットフリックスの株価が下がりました。'}}]),DAY,NOW),e=>e.step==='copy-rules');
+});
+test('saved as the owner\'s answer before the publish, and the publish then uses only those stories', async () => {
+ const row={candidates:[],added:[],planned:[{id:'d'.repeat(64),stars:3}],revision:4,published_at:null,built_at:'2026-12-16T21:05:00Z'};
+ const env={RESOLUTE_SHOCK_PRECORRECT_DAY:DAY,RESOLUTE_SHOCK_PRECORRECT_STORIES:JSON.stringify([story,story2])};
+ const dry=client(row);assert.equal((await runFix(dry,'dry-run',env,NOW)).state,'DRY_RUN');assert.equal(dry.saved.length,0);
+ const c=client(row);const r=await runFix(c,'apply',env,NOW);
+ assert.equal(r.state,'SAVED');
+ const [day,picks,added,pickedAt,rev]=c.saved[0];
+ assert.equal(day,DAY);assert.equal(rev,4);
+ const after={...row,picks:JSON.parse(picks),added:JSON.parse(added),picked_at:pickedAt};
+ const {articles}=redoPublishedArticles({row:after,day:DAY});
+ assert.deepEqual(articles.map(a=>[a.ja.title,a.stars]),[['ダウとナスダック、年初来マイナスに転落',3],['エヌビディア、中国向けAIチップの出荷を停止',2]]);
+ assert.ok(!articles.some(a=>a.id==='d'.repeat(64)),'the planned story not picked is left out');
+});
+test('never after the publish, never for another day', async () => {
+ const env={RESOLUTE_SHOCK_PRECORRECT_DAY:DAY,RESOLUTE_SHOCK_PRECORRECT_STORIES:JSON.stringify([story])};
+ await assert.rejects(runFix(client({candidates:[],added:[],planned:[],revision:1,published_at:'2026-12-16T23:20:00Z'}),'apply',env,NOW),e=>e.step==='already-published');
+ await assert.rejects(runFix(client(null),'apply',{...env,RESOLUTE_SHOCK_PRECORRECT_DAY:'2026-12-18'},NOW),e=>e.step==='not-today');
+});

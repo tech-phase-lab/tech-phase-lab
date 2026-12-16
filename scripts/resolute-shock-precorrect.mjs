@@ -1,0 +1,103 @@
+/** HQ's morning correction of the Shock Gauge BEFORE it is published (owner, Dec 16: 「6時のニュースが出た時点であなたが調べて訂正すれば
+ * いい」「公開前に変えられないと意味なくない？」). After the 06:00 final plan and before the 08:20 publish, HQ checks the planned stories
+ * against the U.S. session's news; when they are not the right ones, this job saves the stories to publish exactly as the owner's own
+ * answer would (resolute.shock_candidates picks / added / picked_at, compare-and-set on revision, only while the day is unpublished:
+ * risk-store.mjs saveOwnerPicks). The 08:20 publish then publishes them in that order (redoPublishedArticles: the picks, and the plan's
+ * stories not picked are left out). Nothing else is written.
+ * RESOLUTE_SHOCK_PRECORRECT_STORIES (JSON, 1 to 3 stories, in order): a candidate of the day {candidate:"<64-hex id>",stars:1-5}, or a story
+ * HQ wrote from its source {stars,url,publisher,ja:{title,summary},en:{title,summary}} (the source's facts only; checked by the same title,
+ * summary-style, round-up, headline-only, Japanese and off-universe rules as the service's own copy).
+ * Inert unless RESOLUTE_SHOCK_PRECORRECT is exactly dry-run or apply (DRY_RUN=1 always means dry-run); RESOLUTE_SHOCK_PRECORRECT_DAY must
+ * be today's edition (JST). The connection comes from RESOLUTE_SHOCK_PRECORRECT_DB_URL (postgres.railway.internal, database resolute,
+ * admin login). Never prints the URL or any credential. */
+import pg from 'pg';
+import {createHash} from 'node:crypto';
+import {pathToFileURL} from 'node:url';
+import {riskDate} from '../lib/resolute/risk.ts';
+import {parseAdded,parseCandidate,parsePicks} from '../lib/resolute/shock-picks.ts';
+import {redoTitleIssues,roundupHeadline} from '../lib/resolute/shock-redo.ts';
+import {summaryStyleIssues} from '../lib/resolute/summary-style.ts';
+import {fallbackPick,headlineOnlySummary,offUniverse} from '../services/resolute-api/shock-redo.mjs';
+import {japaneseSummary} from '../services/resolute-api/shock-candidates.mjs';
+
+export const JOB='resolute-shock-precorrect';
+export class FixError extends Error {
+ constructor(step,code){super(step);this.step=step;this.code=typeof code==='string'&&/^([0-9A-Z]{5}|E[A-Z_]{2,30})$/.test(code)?code:undefined;}
+}
+export function fixMode(env=process.env){
+ if(env.DRY_RUN==='1')return 'dry-run';
+ return {'dry-run':'dry-run',apply:'apply'}[env.RESOLUTE_SHOCK_PRECORRECT??'']??null;
+}
+export function fixUrl(env=process.env){
+ let url;
+ try{url=new URL(env.RESOLUTE_SHOCK_PRECORRECT_DB_URL??'');}catch{throw new FixError('invalid-scope');}
+ const user=decodeURIComponent(url.username);
+ if(!['postgres:','postgresql:'].includes(url.protocol)||url.hostname!=='postgres.railway.internal'||decodeURIComponent(url.pathname)!=='/resolute'||!user||!url.password||url.search||url.hash||user.startsWith('resolute_'))throw new FixError('invalid-scope');
+ return url.toString();
+}
+/** The requested stories, checked: candidates by id, HQ's own stories as owner-added stories (id o + 20 hex of their URL and day). */
+export function readStories(raw,day,now=new Date()){
+ let list;try{list=JSON.parse(raw??'');}catch{throw new FixError('invalid-stories');}
+ if(!Array.isArray(list)||list.length<1||list.length>3)throw new FixError('invalid-stories');
+ const added=[],picks=[],checks=[];
+ for(const s of list){
+  if(!s||typeof s!=='object'||!Number.isInteger(s.stars)||s.stars<1||s.stars>5)throw new FixError('invalid-stories');
+  if(typeof s.candidate==='string'){if(!/^[a-f0-9]{64}$/.test(s.candidate))throw new FixError('invalid-stories');picks.push({id:s.candidate,stars:s.stars});continue;}
+  let a;try{a=parseAdded({id:'o'+createHash('sha256').update(`${day}:${s.url}`).digest('hex').slice(0,20),url:s.url,publisher:s.publisher??null,ja:s.ja,en:s.en,stars:s.stars,addedAt:now.toISOString()});}
+  catch{throw new FixError('invalid-stories');}
+  const ja={title:a.ja.title,content:a.ja.summary},c={title:redoTitleIssues(a.ja.title,null),style:summaryStyleIssues(a.ja.summary),roundup:roundupHeadline(a.en.title,a.ja.title),
+   headlineOnly:headlineOnlySummary(ja),japanese:!!japaneseSummary(ja),offUniverse:offUniverse({title:a.en.title,tickers:[],ja:a.ja.title})};
+  checks.push({title:a.ja.title,...c});
+  if(c.title.length||c.style.length||c.roundup||c.headlineOnly||!c.japanese||c.offUniverse)throw new FixError('copy-rules');
+  // The RIZEL line: the service's safe line for the story, repeating none of the other stories' lines (as the replacement jobs did).
+  const pick=fallbackPick({title:a.ja.title,summary:a.ja.summary,titleEn:a.en.title,measured:[],others:picks.map(p=>p.rizel?.ja).filter(Boolean),recent:[]});
+  if(!pick||pick.tier==='repeat')throw new FixError('rizel-line');
+  added.push(a);picks.push({id:a.id,stars:a.stars,rizel:{ja:pick.line.ja,en:pick.line.en}});
+ }
+ return {added,picks,checks};
+}
+export const READ_SQL='SELECT candidates,added,planned,revision,published_at FROM resolute.shock_candidates WHERE day=$1::date';
+export const SAVE_SQL='UPDATE resolute.shock_candidates SET picks=$2::jsonb,added=$3::jsonb,picked_at=$4,revision=revision+1 WHERE day=$1::date AND revision=$5 AND published_at IS NULL RETURNING revision';
+export async function runFix(client,mode,env=process.env,now=new Date(),log=()=>{}){
+ let step='begin';
+ try{
+  const day=env.RESOLUTE_SHOCK_PRECORRECT_DAY;
+  if(day!==riskDate(now))throw new FixError('not-today');
+  const {added,picks,checks}=readStories(env.RESOLUTE_SHOCK_PRECORRECT_STORIES,day,now);
+  await client.query(mode==='apply'?'BEGIN':'BEGIN READ ONLY');
+  await client.query("SET LOCAL lock_timeout = '5s'");await client.query("SET LOCAL statement_timeout = '30s'");
+  step='database';
+  if((await client.query('SELECT current_database() AS name')).rows[0]?.name!=='resolute')throw new FixError('wrong-database');
+  step='read';
+  const row=(await client.query(READ_SQL,[day])).rows[0];
+  if(!row)throw new FixError('no-plan');
+  if(row.published_at)throw new FixError('already-published');
+  const candidates=(Array.isArray(row.candidates)?row.candidates:[]).flatMap(c=>{try{return [parseCandidate(c)];}catch{return [];}});
+  const kept=(Array.isArray(row.added)?row.added:[]).flatMap(a=>{try{const x=parseAdded(a);return added.some(n=>n.id===x.id)?[]:[x];}catch{return [];}});
+  const allAdded=[...kept,...added];
+  try{parsePicks(picks,[...candidates,...allAdded]);}catch{throw new FixError('invalid-picks');}
+  const title=id=>candidates.find(c=>c.id===id)?.source?.title??allAdded.find(a=>a.id===id)?.ja?.title??null;
+  const plan={day,planned:(Array.isArray(row.planned)?row.planned:[]).map(p=>({stars:p?.stars??null,title:title(p?.id)})),publish:picks.map(p=>({stars:p.stars,title:title(p.id)})),checks};
+  if(mode!=='apply'){await client.query('ROLLBACK');log(plan);return {state:'DRY_RUN',...plan};}
+  step='save';
+  const saved=(await client.query(SAVE_SQL,[day,JSON.stringify(picks),JSON.stringify(allAdded),now.toISOString(),row.revision])).rows[0];
+  if(!saved)throw new FixError('conflict');
+  await client.query('COMMIT');
+  log(plan);
+  return {state:'SAVED',...plan,revision:saved.revision};
+ }catch(e){
+  try{await client.query('ROLLBACK');}catch{/* not begun or gone */}
+  throw e instanceof FixError?e:new FixError(step,e?.code);
+ }
+}
+export async function main(env=process.env,makeClient=url=>new pg.Client({connectionString:url}),log=()=>{}){
+ const mode=fixMode(env);
+ if(!mode)return {state:'DISABLED'};
+ const client=makeClient(fixUrl(env));
+ await client.connect();
+ try{return await runFix(client,mode,env,new Date(),log);}finally{await client.end().catch(()=>{});}
+}
+if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
+ main(process.env).then(r=>console.log(JSON.stringify({job:JOB,...r})),
+  e=>{console.log(JSON.stringify({job:JOB,state:'FAILED',step:e?.step??'unknown',...(e?.code?{code:e.code}:{})}));process.exitCode=1;});
+}
