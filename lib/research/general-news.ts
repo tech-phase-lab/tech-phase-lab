@@ -8,6 +8,9 @@ import { marketNewsDetail, type MarketNewsDetail } from "./market-news-detail.ts
 import { ORIGINAL_PREVIEW_LIMIT, originalPreviewUrlKey, secFilingUrlKey, parseOriginalPreviewItems, parseOriginalPreviewWindow, type OriginalPreviewWindow, type OriginalPreviewItem } from "./original-preview-news.ts";
 type Syndication = { policy: "issuer-capacity-contract-v1" | "issuer-business-news-v1"; issuer: string; distributor: "GlobeNewswire" | "PR Newswire" };
 export const OFFICIAL_NEWS_HISTORY_LIMIT = 100;
+/** The FREE 公式発表 headlines: five per language, as the 速報 limit (FREE_FLASH_LIMIT), in two languages. */
+export const FREE_OFFICIAL_PER_LANGUAGE = 5;
+export const FREE_OFFICIAL_MAX = FREE_OFFICIAL_PER_LANGUAGE * 2;
 export const NEWS_BRIEF_TITLE_SUFFIXES = { ja: "（短報・詳細確認中）", en: " (brief; details awaiting review)" } as const;
 export type OfficialHistory = { limit: number; sourceEligible: number; returned: number; omitted: number; hasMore: boolean; byteLimited: boolean; coreOverTarget: boolean };
 type NewsBody = { bodyJa?: string; bodyEn?: string };
@@ -41,7 +44,7 @@ export function parseEventResults(value: unknown): EventResult[] {
       sources: v.sources.map(source => { const s = source as Record<string, unknown>; return { publisher: eventText(s?.publisher, 100), title: eventText(s?.title, 300), url: eventUrl(s?.url) }; }) };
   });
 }
-export type GeneralNewsFeed = { ok: true; enabled: boolean; items: GeneralNewsItem[]; officialUpdates?: OfficialUpdate[]; marketUpdates?: MarketUpdate[]; analystUpdates?: AnalystUpdate[]; resultBriefs?: ResultBrief[]; /** 速報 only (/api/research/news?history=earnings): the stored earnings results of about three months, beyond the live seven days. */ resultHistory?: ResultBrief[]; eventResults?: EventResult[]; officialHistory?: OfficialHistory; originalPreviewItems?: OriginalPreviewItem[]; originalPreviewWindow?: OriginalPreviewWindow };
+export type GeneralNewsFeed = { ok: true; enabled: boolean; items: GeneralNewsItem[]; officialUpdates?: OfficialUpdate[]; /** FREE only, for the home 公式発表 tab alone (owner, Dec 16): the watched companies' newest official headlines, at most FREE_OFFICIAL_PER_LANGUAGE per language, at least 30 minutes old, headline only (lib/research/tech-news-access.ts). Never set for PRO or the owner. */ freeOfficial?: OfficialUpdate[]; marketUpdates?: MarketUpdate[]; analystUpdates?: AnalystUpdate[]; resultBriefs?: ResultBrief[]; /** 速報 only (/api/research/news?history=earnings): the stored earnings results of about three months, beyond the live seven days. */ resultHistory?: ResultBrief[]; eventResults?: EventResult[]; officialHistory?: OfficialHistory; originalPreviewItems?: OriginalPreviewItem[]; originalPreviewWindow?: OriginalPreviewWindow };
 const officialUpdateHosts = new Set(["nebius.com", "developer.nvidia.com", "x.com", "blogs.arista.com",
   "investor.marvell.com", "racks.vertiv.com", "pr.tsmc.com", "www.palantir.com", "www.bea.gov", "www.bls.gov"]);
 
@@ -121,6 +124,12 @@ function newsBrief(value: Record<string, unknown>): { brief?: OfficialNewsBrief;
     validFacts: brief.validFacts, pendingFacts: brief.pendingFacts } };
 }
 
+/** An official update as a headline: no body, summary, sources or research link (the FREE copy). */
+export function officialHeadline(item: OfficialUpdate): OfficialUpdate {
+  const { bodyJa: _ja, bodyEn: _en, brief: _brief, sources: _sources, researchId: _research, pendingResearch: _pending, ...headline } = item;
+  return headline;
+}
+
 // Keep the strict validator for every article, but isolate a rejected article
 // from unrelated valid stories. Never substitute previously cached publications.
 export function availableNewsPayload(value: unknown): GeneralNewsFeed {
@@ -128,7 +137,7 @@ export function availableNewsPayload(value: unknown): GeneralNewsFeed {
   const raw = value as Record<string, unknown>;
   const base = publicNewsPayload({ ok: raw.ok, enabled: raw.enabled, items: [], officialHistory: raw.officialHistory });
   const accepted: Record<string, unknown[]> = {};
-  for (const [key, limit] of [["resultBriefs", 20], ["eventResults", 20], ["officialUpdates", OFFICIAL_NEWS_HISTORY_LIMIT], ["marketUpdates", 20], ["analystUpdates", 30], ["items", 30], ["originalPreviewItems", ORIGINAL_PREVIEW_LIMIT]] as const) {
+  for (const [key, limit] of [["resultBriefs", 20], ["eventResults", 20], ["officialUpdates", OFFICIAL_NEWS_HISTORY_LIMIT], ["freeOfficial", FREE_OFFICIAL_MAX], ["marketUpdates", 20], ["analystUpdates", 30], ["items", 30], ["originalPreviewItems", ORIGINAL_PREVIEW_LIMIT]] as const) {
     if (raw[key] === undefined && key !== "items") continue;
     const rows = raw[key];
     accepted[key] = [];
@@ -151,7 +160,7 @@ export function publicNewsPayload(value: unknown): GeneralNewsFeed {
   if (!value || typeof value !== "object") throw new Error("Invalid news feed");
   const payload = value as Record<string, unknown>;
   if (payload.ok !== true || typeof payload.enabled !== "boolean" || !Array.isArray(payload.items) || payload.items.length > 30) throw new Error("Invalid news feed");
-  const updates: { officialUpdates?: OfficialUpdate[]; marketUpdates?: MarketUpdate[]; analystUpdates?: AnalystUpdate[]; resultBriefs?: ResultBrief[]; eventResults?: EventResult[]; officialHistory?: OfficialHistory } = {};
+  const updates: { officialUpdates?: OfficialUpdate[]; freeOfficial?: OfficialUpdate[]; marketUpdates?: MarketUpdate[]; analystUpdates?: AnalystUpdate[]; resultBriefs?: ResultBrief[]; eventResults?: EventResult[]; officialHistory?: OfficialHistory } = {};
   if (payload.officialHistory && typeof payload.officialHistory === "object") {
     const h = payload.officialHistory as Record<string, unknown>;
     if (h.limit === OFFICIAL_NEWS_HISTORY_LIMIT
@@ -310,6 +319,11 @@ export function publicNewsPayload(value: unknown): GeneralNewsFeed {
       }
       return items;
     }, []);
+  }
+  if (payload.freeOfficial !== undefined) {
+    // The same checks as every official update; the copy is a headline only, whatever was sent.
+    if (!Array.isArray(payload.freeOfficial) || payload.freeOfficial.length > FREE_OFFICIAL_MAX) throw Error("Invalid free official updates");
+    updates.freeOfficial = (publicNewsPayload({ ok: true, enabled: true, items: [], officialUpdates: payload.freeOfficial }).officialUpdates ?? []).map(officialHeadline);
   }
   const withOriginalPreviews = (feed: GeneralNewsFeed): GeneralNewsFeed => {
     if (payload.originalPreviewItems === undefined) return feed;
