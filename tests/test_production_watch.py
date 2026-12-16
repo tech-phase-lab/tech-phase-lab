@@ -295,6 +295,18 @@ class ProCompareTests(unittest.TestCase):
 class MonitorHealthTokenTests(unittest.TestCase):
     """Owner, Dec 7: the monitor's /health needs a token; it goes to the monitor's /health only, never to the site."""
 
+    def test_a_brief_web_push_wait_is_not_a_monitor_failure(self):
+        """Owner, Dec 16: web-push-stale for a moment (last poll 83 s ago) is not counted; five minutes or more still is."""
+        def health(poll_age, issues=("web-push-stale",)):
+            return {"ready": True, "lastCycleAt": (NOW - timedelta(seconds=15)).isoformat(),
+                    "health": {"status": "degraded", "issues": list(issues)}, "webPush": {"lastPollAgeSeconds": poll_age}}
+        self.assertTrue(watch.check_monitor_health(health(83), NOW)["valid"])
+        self.assertFalse(watch.check_monitor_health(health(300), NOW)["valid"])
+        self.assertFalse(watch.check_monitor_health(health(83, ("web-push-stale", "monitor-stale")), NOW)["valid"])
+        no_push = health(83)
+        del no_push["webPush"]
+        self.assertFalse(watch.check_monitor_health(no_push, NOW)["valid"])
+
     def test_health_token_goes_only_to_the_monitor_health(self):
         public, seen = fetcher(healthy()), []
 

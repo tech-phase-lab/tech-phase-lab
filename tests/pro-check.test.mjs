@@ -55,6 +55,15 @@ test("a factor without data is listed as missing, never as zero", () => {
   assert.ok(!summary.factors.present.includes("valuation"));
 });
 
+test("a free cash flow margin below −100% is a real build-out, not an absurd figure (Oracle, Dec 16)", () => {
+  const [base] = pair();
+  // Oracle's quarter to 2026-11-30 (10-Q): operating cash flow $6.41B, capex $30.82B, revenue $22.09B: −110.5%.
+  assert.deepEqual(invalidNumbers({ ...base, quarterFcfMargin: -110.5, fcfMargin: -40 }, now), []);
+  assert.ok(invalidNumbers({ ...base, quarterFcfMargin: -1200 }, now).includes("absurd:quarterFcfMargin"));
+  assert.ok(invalidNumbers({ ...base, fcfMargin: 150 }, now).includes("absurd:fcfMargin"));
+  assert.ok(invalidNumbers({ ...base, quarterOperatingMargin: -110 }, now).includes("absurd:quarterOperatingMargin"), "operating margins keep ±100%");
+});
+
 test("invalid figures are named by field, never by value", () => {
   const [base] = pair();
   assert.deepEqual(invalidNumbers(base, now), []);
