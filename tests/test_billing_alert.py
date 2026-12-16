@@ -100,6 +100,23 @@ class BillingRecordTests(unittest.TestCase):
                  "transition": "opened", "errorCode": "billing-failed:billing-live:bank-overpaid-0123456789ab"}
         self.assertTrue(incident_delivery.urgent(claim))
 
+    def test_a_held_card_payment_is_one_alert_per_order_with_its_own_text(self):
+        """Dec 16 (owner): a card payment held for review (e.g. a duplicate purchase) once per order, never closed by the day."""
+        a, b = "card-review-0123456789ab", "card-review-ba9876543210"
+        with monitor.connect(self.path) as db:
+            self.assertEqual(self.report(db, a, "2026-12-16T03:55:00.000+00:00", job="resolute-payments"), "opened")
+            self.assertEqual(self.report(db, b, "2026-12-16T04:00:00.000+00:00", job="resolute-payments"), "opened")
+            self.assertEqual(self.report(db, a, "2026-12-16T17:00:00.000+00:00", job="resolute-payments"), "ongoing")
+        for bad in ("card-review-XYZ", "card-review-0123456789abc"):
+            with monitor.connect(self.path) as db, self.assertRaises(ValueError):
+                self.report(db, bad, "2026-12-16T01:00:00.000+00:00")
+        message = incident_delivery.push_message({"key": "billing:resolute-payments:" + a, "category": "billing",
+                                                  "subject": "resolute-payments", "transition": "opened",
+                                                  "errorCode": "billing-failed:resolute-payments:" + a})
+        self.assertEqual(message["title"], "【要対応】決済（RESOLUTE）に問題があります")
+        self.assertEqual(message["body"], billing_alert.CARD_REVIEW_TEXT)
+        self.assertIn("取り消", message["body"])
+
     def test_phone_text_has_codes_only(self):
         for code in billing_alert.CODES:
             for job, name in billing_alert.JOBS.items():

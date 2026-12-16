@@ -29,6 +29,17 @@ export function bankOverpaidCode(k, result) {
   return 'bank-overpaid-' + createHash('sha256').update('bank-overpaid:' + k.order.id).digest('hex').slice(0, 12);
 }
 
+// Dec 16 (owner): a successful card payment we could not apply and held for review (our answer 'review-required'; e.g. a second payment
+// by someone who already has RESOLUTE, 12/16 12:54) reaches the owner's phone once per ORDER, like an overpaid deposit: the owner checks
+// it in ROBOT PAYMENT and cancels or refunds. Only the hash of the order id travels; no buyer, e-mail or amount.
+const CARD_REVIEW = /^card-review-[0-9a-f]{12}$/;
+/** 'card-review-<hash>' for a successful card payment notice (kind 'payment', rst 1, not bank) answered 'review-required', else null. */
+export function cardReviewCode(k, result) {
+  if (k?.kind !== 'payment' || k.method === 'bank' || k.rst !== 1 || typeof k.order?.id !== 'string') return null;
+  if (result !== 'review-required') return null;
+  return 'card-review-' + createHash('sha256').update('card-review:' + k.order.id).digest('hex').slice(0, 12);
+}
+
 function target(env) {
   const token = String(env?.RESEARCH_CRON_REPORT_TOKEN ?? ''), base = String(env?.RESEARCH_CRON_REPORT_URL ?? '').trim().replace(/\/+$/, '');
   if (token.length < 32 || token.length > 512 || /[\r\n]/.test(token)) return null;
@@ -45,7 +56,7 @@ export function monitorAlert({ env = process.env, job, fetcher = fetch, now = Da
   let signatures = [];
   async function report(code) {
     try {
-      if (!CODES.includes(code) && !OVERPAID.test(code)) return 'invalid';
+      if (!CODES.includes(code) && !OVERPAID.test(code) && !CARD_REVIEW.test(code)) return 'invalid';
       const config = target(env);
       if (!config) return 'not-configured';
       const at = now();
