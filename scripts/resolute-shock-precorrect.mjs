@@ -21,6 +21,8 @@ import {redoTitleIssues,roundupHeadline} from '../lib/resolute/shock-redo.ts';
 import {summaryStyleIssues} from '../lib/resolute/summary-style.ts';
 import {fallbackPick,headlineOnlySummary,offUniverse,redoPublishedArticles,publishedStoryLog} from '../services/resolute-api/shock-redo.mjs';
 import {editionAt} from '../lib/resolute/risk-edition.ts';
+import {parseRiskRizel} from '../lib/resolute/risk.ts';
+import {saveRiskDay} from '../services/resolute-api/rizel-daily-review.mjs';
 import {japaneseSummary} from '../services/resolute-api/shock-candidates.mjs';
 
 export const JOB='resolute-shock-precorrect';
@@ -123,7 +125,50 @@ export async function diagnose(client,day){
   return {state:'DIAGNOSED',...out};
  }finally{await client.query('ROLLBACK').catch(()=>{});}
 }
+/** Dec 17: the 08:20 publish failed (INVALID_RIZEL): a plan story kept by its place carried the plan's line into the owner path, and
+ * that line failed the article's line rule. `repair` gives each kept plan story whose line fails the rule the service's safe line
+ * (fallbackPick, as for HQ's own story), then builds the edition exactly as the publish does and, in apply, saves the picks and the day
+ * (saveRiskDay never overwrites a ready day). Only while the day has no stored edition. */
+const validRizel=r=>{try{return !!parseRiskRizel(r?.ja?{ja:r.ja,en:r.en||r.ja,by:r.by==='owner'?'owner':'ai'}:null);}catch{return false;}};
+export async function repairPublish(client,day,apply,now=new Date()){
+ await client.query(apply?'BEGIN':'BEGIN READ ONLY');
+ try{
+  await client.query("SET LOCAL lock_timeout = '5s'");
+  const row=(await client.query('SELECT state,candidates,planned,picks,added,picked_at,built_at,published_at FROM resolute.shock_candidates WHERE day=$1::date FOR UPDATE',[day])).rows[0];
+  if(!row)throw new FixError('no-plan');
+  const risk=(await client.query('SELECT state FROM resolute.risk_days WHERE day=$1::date',[day])).rows[0];
+  if(risk?.state==='ready')throw new FixError('already-published');
+  const candidates=(row.candidates??[]).flatMap(c=>{try{return [parseCandidate(c)];}catch{return [];}});
+  const planned=Array.isArray(row.planned)?row.planned:[];
+  const lines=(row.picks??[]).map(p=>p.rizel?.ja).filter(Boolean);
+  const fixed=[];
+  const picks=(row.picks??[]).map(p=>{
+   if(p.rizel)return p;
+   const was=planned.find(x=>x.id===p.id);
+   if(!was||validRizel(was.rizel))return p;
+   const c=candidates.find(x=>x.id===p.id);if(!c)throw new FixError('invalid-picks');
+   const pick=fallbackPick({title:c.ja.title,summary:c.ja.content,titleEn:c.en.title,measured:[],others:lines,recent:[]});
+   if(!pick||pick.tier==='repeat')throw new FixError('rizel-line');
+   lines.push(pick.line.ja);fixed.push(c.ja.title);
+   return {...p,rizel:{ja:pick.line.ja,en:pick.line.en}};
+  });
+  const r=redoPublishedArticles({row:{...row,picks},moves:null,edition:editionAt(new Date(`${day}T08:20:00+09:00`)),day});
+  const out={day,fixedLines:fixed.length,stories:publishedStoryLog(r.articles),skipped:r.skipped};
+  if(r.articles.length!==(row.picks??[]).length)throw Object.assign(new FixError('count'),{out});
+  if(!apply){await client.query('ROLLBACK');return {state:'REPAIR_DRY_RUN',...out};}
+  await client.query('UPDATE resolute.shock_candidates SET picks=$2::jsonb,published_source=$3 WHERE day=$1::date',[day,JSON.stringify(picks),'auto']);
+  await saveRiskDay(client,day,r.articles,now);
+  const back=(await client.query("SELECT state,jsonb_array_length(articles) AS n FROM resolute.risk_days WHERE day=$1::date",[day])).rows[0];
+  if(back?.state!=='ready'||Number(back.n)!==r.articles.length)throw new FixError('readback');
+  await client.query('COMMIT');
+  return {state:'REPUBLISHED',...out};
+ }catch(e){await client.query('ROLLBACK').catch(()=>{});throw e instanceof FixError?e:new FixError('repair',e?.code);}
+}
 export async function main(env=process.env,makeClient=url=>new pg.Client({connectionString:url}),log=()=>{},read=undefined,now=new Date()){
+ if(!fixMode(env)){
+  let x=null;try{const path=env.RESOLUTE_SHOCK_PRECORRECT_FILE??DEFAULT_FILE;if(path!=='none')x=JSON.parse((read??(p=>readFileSync(p,'utf8')))(path));}catch{x=null;}
+  if(['repair-dry-run','repair-apply'].includes(x?.mode)&&typeof x.day==='string'&&x.day===riskDate(now)){const client=makeClient(fixUrl(env));await client.connect();try{return await repairPublish(client,x.day,x.mode==='repair-apply',now);}finally{await client.end().catch(()=>{});}}
+ }
  if(!fixMode(env)){
   let x=null;try{const path=env.RESOLUTE_SHOCK_PRECORRECT_FILE??DEFAULT_FILE;if(path!=='none')x=JSON.parse((read??(p=>readFileSync(p,'utf8')))(path));}catch{x=null;}
   if(x?.mode==='diagnose'&&typeof x.day==='string'){const client=makeClient(fixUrl(env));await client.connect();try{return await diagnose(client,x.day);}finally{await client.end().catch(()=>{});}}
