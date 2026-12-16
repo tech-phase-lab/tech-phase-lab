@@ -4,7 +4,8 @@
  * answer would (resolute.shock_candidates picks / added / picked_at, compare-and-set on revision, only while the day is unpublished:
  * risk-store.mjs saveOwnerPicks). The 08:20 publish then publishes them in that order (redoPublishedArticles: the picks, and the plan's
  * stories not picked are left out). Nothing else is written.
- * RESOLUTE_SHOCK_PRECORRECT_STORIES (JSON, 1 to 3 stories, in order): a candidate of the day {candidate:"<64-hex id>",stars:1-5}, or a story
+ * RESOLUTE_SHOCK_PRECORRECT_STORIES (JSON, 1 to 3 stories, in order): a candidate of the day {candidate:"<64-hex id>",stars:1-5}, a story of
+ * the 06:00 plan by its place {planned:1-3,stars:1-5}, or a story
  * HQ wrote from its source {stars,url,publisher,ja:{title,summary},en:{title,summary}} (the source's facts only; checked by the same title,
  * summary-style, round-up, headline-only, Japanese and off-universe rules as the service's own copy).
  * Inert unless RESOLUTE_SHOCK_PRECORRECT is exactly dry-run or apply (DRY_RUN=1 always means dry-run); RESOLUTE_SHOCK_PRECORRECT_DAY must
@@ -43,6 +44,8 @@ export function readStories(raw,day,now=new Date()){
  for(const s of list){
   if(!s||typeof s!=='object'||!Number.isInteger(s.stars)||s.stars<1||s.stars>5)throw new FixError('invalid-stories');
   if(typeof s.candidate==='string'){if(!/^[a-f0-9]{64}$/.test(s.candidate))throw new FixError('invalid-stories');picks.push({id:s.candidate,stars:s.stars});continue;}
+  // Dec 17: a story of the 06:00 plan kept as it is, by its place in the plan (1-3; the log names the plan's stories, not their ids).
+  if(s.planned!==undefined){if(!Number.isInteger(s.planned)||s.planned<1||s.planned>3)throw new FixError('invalid-stories');picks.push({planned:s.planned,stars:s.stars});continue;}
   let a;try{a=parseAdded({id:'o'+createHash('sha256').update(`${day}:${s.url}`).digest('hex').slice(0,20),url:s.url,publisher:s.publisher??null,ja:s.ja,en:s.en,stars:s.stars,addedAt:now.toISOString()});}
   catch{throw new FixError('invalid-stories');}
   const ja={title:a.ja.title,content:a.ja.summary},c={title:redoTitleIssues(a.ja.title,null),style:summaryStyleIssues(a.ja.summary),roundup:roundupHeadline(a.en.title,a.ja.title),
@@ -75,6 +78,7 @@ export async function runFix(client,mode,env=process.env,now=new Date(),log=()=>
   const candidates=(Array.isArray(row.candidates)?row.candidates:[]).flatMap(c=>{try{return [parseCandidate(c)];}catch{return [];}});
   const kept=(Array.isArray(row.added)?row.added:[]).flatMap(a=>{try{const x=parseAdded(a);return added.some(n=>n.id===x.id)?[]:[x];}catch{return [];}});
   const allAdded=[...kept,...added];
+  for(const p of picks)if(p.planned!==undefined){const id=(Array.isArray(row.planned)?row.planned:[])[p.planned-1]?.id;if(typeof id!=='string')throw new FixError('invalid-picks');p.id=id;delete p.planned;}
   try{parsePicks(picks,[...candidates,...allAdded]);}catch{throw new FixError('invalid-picks');}
   const title=id=>candidates.find(c=>c.id===id)?.source?.title??allAdded.find(a=>a.id===id)?.ja?.title??null;
   const plan={day,planned:(Array.isArray(row.planned)?row.planned:[]).map(p=>({stars:p?.stars??null,title:title(p?.id)})),publish:picks.map(p=>({stars:p.stars,title:title(p.id)})),checks};

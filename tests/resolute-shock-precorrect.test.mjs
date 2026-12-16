@@ -44,6 +44,17 @@ test('saved as the owner\'s answer before the publish, and the publish then uses
  assert.deepEqual(articles.map(a=>[a.ja.title,a.stars]),[['ダウとナスダック、年初来マイナスに転落',3],['エヌビディア、中国向けAIチップの出荷を停止',2]]);
  assert.ok(!articles.some(a=>a.id==='d'.repeat(64)),'the planned story not picked is left out');
 });
+test('Dec 17: a planned story is kept by its place in the plan, next to HQ\'s own story', async () => {
+ const full=id=>({..._cand(id),ja:{title:'記事',source:'Reuters',content:'要約です。',date:'2026年12月16日'},en:{title:'Story',source:'Reuters',content:'Summary.',date:'December 16, 2026'},market:{index:'company',session:null,reading:null}});
+ const row={candidates:['a','b','e'].map(x=>full(x.repeat(64))),added:[],planned:[{id:'a'.repeat(64),stars:3},{id:'b'.repeat(64),stars:3},{id:'e'.repeat(64),stars:3}],revision:2,published_at:null};
+ const env={RESOLUTE_SHOCK_PRECORRECT_DAY:DAY,RESOLUTE_SHOCK_PRECORRECT_STORIES:JSON.stringify([story,{planned:2,stars:3},{planned:3,stars:3}])};
+ const c=client(row);assert.equal((await runFix(c,'apply',env,NOW)).state,'SAVED');
+ const picks=JSON.parse(c.saved[0][1]);
+ assert.deepEqual(picks.slice(1),[{id:'b'.repeat(64),stars:3},{id:'e'.repeat(64),stars:3}]);
+ assert.match(picks[0].id,/^o[a-f0-9]{20}$/);
+ await assert.rejects(runFix(client(row),'apply',{...env,RESOLUTE_SHOCK_PRECORRECT_STORIES:JSON.stringify([{planned:4,stars:3}])},NOW),e=>e.step==='invalid-stories');
+ await assert.rejects(runFix(client({...row,planned:[]}),'apply',{...env,RESOLUTE_SHOCK_PRECORRECT_STORIES:JSON.stringify([{planned:1,stars:3}])},NOW),e=>e.step==='invalid-picks');
+});
 test('never after the publish, never for another day', async () => {
  const env={RESOLUTE_SHOCK_PRECORRECT_DAY:DAY,RESOLUTE_SHOCK_PRECORRECT_STORIES:JSON.stringify([story])};
  await assert.rejects(runFix(client({candidates:[],added:[],planned:[],revision:1,published_at:'2026-12-16T23:20:00Z'}),'apply',env,NOW),e=>e.step==='already-published');
