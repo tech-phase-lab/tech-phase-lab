@@ -19,7 +19,8 @@ import {riskDate} from '../lib/resolute/risk.ts';
 import {parseAdded,parseCandidate,parsePicks} from '../lib/resolute/shock-picks.ts';
 import {redoTitleIssues,roundupHeadline} from '../lib/resolute/shock-redo.ts';
 import {summaryStyleIssues} from '../lib/resolute/summary-style.ts';
-import {fallbackPick,headlineOnlySummary,offUniverse} from '../services/resolute-api/shock-redo.mjs';
+import {fallbackPick,headlineOnlySummary,offUniverse,redoPublishedArticles,publishedStoryLog} from '../services/resolute-api/shock-redo.mjs';
+import {editionAt} from '../lib/resolute/risk-edition.ts';
 import {japaneseSummary} from '../services/resolute-api/shock-candidates.mjs';
 
 export const JOB='resolute-shock-precorrect';
@@ -108,7 +109,25 @@ export function fileRequest(env=process.env,read=path=>readFileSync(path,'utf8')
  if(!mode||typeof x.day!=='string'||!Array.isArray(x.stories))return null;
  return {mode,env:{...env,RESOLUTE_SHOCK_PRECORRECT_DAY:x.day,RESOLUTE_SHOCK_PRECORRECT_STORIES:JSON.stringify(x.stories)}};
 }
+/** Dec 17: read-only diagnosis of the day's publish (the 08:20 publish failed with UNLISTED:Error). Reads the row and the stored day,
+ * builds the articles exactly as the publish does, and reports the error's message (fixed codes and the stack's file:line only). */
+export async function diagnose(client,day){
+ await client.query('BEGIN READ ONLY');
+ try{
+  const row=(await client.query('SELECT state,candidates,planned,picks,added,picked_at,built_at,published_at,published_source FROM resolute.shock_candidates WHERE day=$1::date',[day])).rows[0];
+  const risk=(await client.query('SELECT state,updated_at,jsonb_array_length(COALESCE(articles,\'[]\'::jsonb)) AS n FROM resolute.risk_days WHERE day=$1::date',[day])).rows[0]??null;
+  const out={day,row:row?{state:row.state,candidates:(row.candidates??[]).length,planned:(row.planned??[]).map(p=>({stars:p.stars,hasRizel:!!p.rizel,swapped:!!p.swappedIn})),picks:(row.picks??[]).map(p=>({stars:p.stars,hasRizel:!!p.rizel,added:/^o/.test(p.id)})),added:(row.added??[]).length,pickedAt:row.picked_at,publishedAt:row.published_at,publishedSource:row.published_source??null}:null,
+   risk:risk?{state:risk.state,count:Number(risk.n),updatedAt:risk.updated_at}:null};
+  if(row){try{const r=redoPublishedArticles({row,moves:null,edition:editionAt(new Date(`${day}T08:20:00+09:00`)),day});out.build={ok:true,stories:publishedStoryLog(r.articles),skipped:r.skipped};}
+   catch(e){out.build={ok:false,message:typeof e?.message==='string'?e.message.slice(0,120):null,at:String(e?.stack??'').split('\n').slice(1,6).map(l=>(l.match(/([\w.-]+\.(?:mjs|ts):\d+:\d+)/)??[])[1]).filter(Boolean)};}}
+  return {state:'DIAGNOSED',...out};
+ }finally{await client.query('ROLLBACK').catch(()=>{});}
+}
 export async function main(env=process.env,makeClient=url=>new pg.Client({connectionString:url}),log=()=>{},read=undefined,now=new Date()){
+ if(!fixMode(env)){
+  let x=null;try{const path=env.RESOLUTE_SHOCK_PRECORRECT_FILE??DEFAULT_FILE;if(path!=='none')x=JSON.parse((read??(p=>readFileSync(p,'utf8')))(path));}catch{x=null;}
+  if(x?.mode==='diagnose'&&typeof x.day==='string'){const client=makeClient(fixUrl(env));await client.connect();try{return await diagnose(client,x.day);}finally{await client.end().catch(()=>{});}}
+ }
  let mode=fixMode(env),use=env,fromFile=false;
  if(!mode){const f=fileRequest(env,read);if(!f)return {state:'DISABLED'};({mode,env:use}=f);fromFile=true;}
  // A file left for another day, or a day already published, is not an error: the job only does nothing.
