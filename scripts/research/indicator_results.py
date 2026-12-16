@@ -177,7 +177,7 @@ def gdp_payload(result, url, now):
 
 RETAIL = re.compile(
     r"Advance estimates of U\.S\. retail and food services sales for (?P<month>[A-Z][a-z]+) (?P<year>20\d{2}), adjusted for seasonal variation[^$]*?were "
-    r"\$(?P<amount>[\d,.]+) billion, (?P<dir>up|down) (?P<num>\d{1,2}\.\d) percent \(")
+    r"\$(?P<amount>[\d,.]+) billion, (?:(?P<dir>up|down) (?P<num>\d{1,2}\.\d) percent|(?P<flat>virtually unchanged)) \(")
 
 
 def parse_retail(text):
@@ -185,11 +185,12 @@ def parse_retail(text):
     day = re.search(r"FOR IMMEDIATE RELEASE: \w+day, ((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 20\d{2})", text)
     if not match or not day or match["month"] not in MONTHS:
         return None
-    value, amount = float(match["num"]), float(match["amount"].replace(",", ""))
+    # Dec 16 (owner): November 2026 was "virtually unchanged (±0.4 percent)*" with no number, and the alert said 未掲載. That wording is 0.0%.
+    value, amount = (0.0 if match["flat"] else float(match["num"])), float(match["amount"].replace(",", ""))
     # A month's change beyond ten percent, or sales outside a sane size, is not read.
     if not 0 <= value <= 10 or not 300 <= amount <= 2000:
         return None
-    return {"value": value if match["dir"] == "up" else -value, "amount": amount, "month": MONTHS.index(match["month"]) + 1, "year": int(match["year"]),
+    return {"value": -value if match["dir"] == "down" else value, "amount": amount, "month": MONTHS.index(match["month"]) + 1, "year": int(match["year"]),
             "at": eastern_time(long_date(day.group(1)), "8:30 a.m.", "EDT" if _is_edt(long_date(day.group(1))) else "EST")}
 
 
