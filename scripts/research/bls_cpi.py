@@ -18,6 +18,18 @@ VERB = r"(increased|rose|decreased|fell|declined)"
 NUMBER = r"(\d{1,2}\.\d)"
 
 
+
+# Dec 16 (owner, after 小売売上高 was missed for "virtually unchanged"): BLS writes a zero change as words, e.g. "The CPI-U was unchanged in
+# May on a seasonally adjusted basis" or "The index for all items less food and energy was unchanged in May". Such a sentence is read as
+# "increased 0.0 percent" (shown +0.0%), in the order the measures below expect; anything else still fails closed.
+FLAT = r"(?:was|were) (?:virtually |essentially )?unchanged"
+
+
+def unchanged_as_zero(flat):
+    flat = re.sub(rf"\(CPI-U\) {FLAT} in ([A-Z][a-z]+) on a seasonally adjusted basis",
+                  r"(CPI-U) increased 0.0 percent on a seasonally adjusted basis in \1", flat)
+    return re.sub(rf"\b{FLAT}(?= (?:in [A-Z][a-z]+\b|over the (?:year|last 12 months)|before seasonal adjustment))", "increased 0.0 percent", flat)
+
 def release_url(released):
     """The dated archive copy BLS keeps for this release (stable, one per month)."""
     return f"https://www.bls.gov/news.release/archives/cpi_{released:%m%d%Y}.htm"
@@ -39,7 +51,7 @@ def parse_release(text):
     """Fail closed if the period, release clock or any of the four measures is unclear."""
     if not isinstance(text, str) or len(text) > 160_000:
         raise ValueError("bls-cpi-invalid-release")
-    flat = " ".join(text.split())
+    flat = unchanged_as_zero(" ".join(text.split()))
     heading = re.findall(r"CONSUMER PRICE INDEX - ([A-Z]+) (20\d{2})\b", flat)
     if len(heading) != 1:
         raise ValueError("bls-cpi-heading-missing")
