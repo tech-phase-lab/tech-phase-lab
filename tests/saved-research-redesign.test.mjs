@@ -13,8 +13,8 @@ test("the empty saved page shows a quiet invented sample with a small title (no 
   assert.ok(empty.includes("ある半導体メーカーの、新工場の話"), "the example has a small title (Nov 4)");
   for (const text of ["書き込みの例", "稼働を来期の初めに前倒しし", "生産能力の引き上げ", "需要の取り込み", "次の決算で、設備投資の額を確認する", "蛍光ペン", "下線", "囲み", "メモ", "気づきを残す、自分だけの一冊。", "何度でも立ち戻れる場所に。", "保存する記事を調べる"]) assert.ok(empty.includes(text), text);
   assert.match(dashboard, /<SavedEmpty lang=\{lang\} onFind=/);
-  // Owner, note-back-1215: the saved list is headed RESEARCH NOTE / 保存したリサーチノート.
-  assert.match(dashboard, /RESEARCH NOTE<\/span><h1>\{t\("保存したリサーチノート", "Saved Research Notes"\)\}/);
+  // Owner, Dec 16 (「「保存したリサーチノート」って名前から始まるのおかしい」): the saved list is headed RESEARCH NOTE / リサーチノート again.
+  assert.match(dashboard, /RESEARCH NOTE<\/span><h1>\{t\("リサーチノート", "Research Note"\)\}/);
 });
 
 test("the article picker has its own header, ticker chips, a bookmark per card and the bar after saving", () => {
@@ -47,6 +47,6 @@ test("the printed page leaves out source numbers and the comparison basis, and k
 
 test("the saved page leads back to the article list, with or without saved articles (owner, note-back-1215)", () => {
   assert.ok(dashboard.includes('{tab === "saved" && <button type="button" className={styles.backToSaved} onClick={() => openView("changes")}><span aria-hidden="true">‹</span> {t("記事一覧に戻る", "Back to all articles")}</button>}'));
-  const back = dashboard.indexOf('"Back to all articles"'), header = dashboard.indexOf("Saved Research Notes"), chips = dashboard.indexOf("styles.savedFilters");
+  const back = dashboard.indexOf('"Back to all articles"'), header = dashboard.indexOf('<h1>{t("リサーチノート", "Research Note")}'), chips = dashboard.indexOf("styles.savedFilters");
   assert.ok(header < back && back < chips, "between the heading and the filter chips");
 });

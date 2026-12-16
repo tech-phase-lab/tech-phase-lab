@@ -21,7 +21,9 @@
 .center { display:none; min-width:0; }
 .tools { display:flex; flex:none; align-items:center; gap:4px; }
 .lang { display:flex; padding:3px; border-radius:10px; background:#0f1822; box-shadow:inset 0 0 0 1px #1f2d3a; }
-.header .lang button { padding:3px 7px; border:0; border-radius:7px; background:none; color:var(--muted); font:inherit; font-size:11px; font-weight:700; letter-spacing:.03em; cursor:pointer; }
+.header .lang button { position:relative; -webkit-user-select:none; user-select:none; padding:3px 7px; border:0; border-radius:7px; background:none; color:var(--muted); font:inherit; font-size:11px; font-weight:700; letter-spacing:.03em; cursor:pointer; }
+/* A larger tap area, the look unchanged (owner, Dec 16: EN did not respond on iPhone). */
+.header .lang button::after { content:""; position:absolute; inset:-8px -2px; }
 .header .lang button[aria-pressed="true"] { background:#2b3b4b; color:var(--fg); }
 .tools .pro {
   position:relative; display:inline-block; text-decoration:none; padding:3px 8px; border:0; border-radius:8px; cursor:pointer;

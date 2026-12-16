@@ -146,8 +146,10 @@ test("phone menu follows the finger and closes when pulled down", () => {
 
 test("news list leaves out items with no source time", () => {
   const panel = read("app/research/news/general-news-panel.tsx");
-  assert.match(panel, /const official = listedOfficialNews\(data, lang\);/);
-  assert.match(read("lib/research/home-today.ts"), /informativeOfficial\(item\) && !isEarningsRelated\(item\) && officialTime\(item\)\.kind !== "observed"/);
+  // The 公式発表 tab's list (FREE five, Dec 16) goes through the same rule (listedOfficialTabNews ends in listedOfficialNews).
+  assert.match(panel, /const official = officialOnly \? listedOfficialTabNews\(data, lang\) : listedOfficialNews\(data, lang\);/);
+  assert.match(read("lib/research/home-today.ts"), /filter\(item => listableOfficial\(item, lang\)\)/);
+  assert.match(read("lib/research/official-listing.ts"), /informativeOfficial\(item\) && !isEarningsRelated\(item\) && officialTime\(item\)\.kind !== "observed"/);
 });
 
 test("news list sorts by the time each card shows, newest first", () => {

@@ -114,8 +114,8 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11l8-7 8 7v8a1 1 0 0 1-1 1h-4v-6H9v6H5a1 1 0 0 1-1-1z" /></svg>
         </Link>
         <div className={styles.lang} role="group" aria-label={ja ? "言語" : "Language"}>
-          <button type="button" aria-pressed={ja} onClick={() => setLang("ja")}>JA</button>
-          <button type="button" aria-pressed={!ja} onClick={() => setLang("en")}>EN</button>
+          <button type="button" data-research-lang="ja" aria-pressed={ja} onClick={() => setLang("ja")}>JA</button>
+          <button type="button" data-research-lang="en" aria-pressed={!ja} onClick={() => setLang("en")}>EN</button>
         </div>
         <SignInEntry ja={ja} gold={member} />
         {member

@@ -137,3 +137,13 @@ test("the monitor keeps the same pens and stamps as the app", () => {
   assert.match(python, /COLORS = \('yellow', 'mint', 'pink', 'blue', 'red'\)/);
   assert.match(python, /STAMPS = \('curious', 'insight', 'hot', 'caution', 'important'\)/);
 });
+
+// Owner, Dec 16 (「メモを試そうと思ったら全然使えなかった」「マーカーも全然ひけない」): on iPhone the writing sheet's buttons never got a click.
+test("the writing sheet cancels pointerdown for a mouse only, so a tap on iPhone still clicks its buttons", () => {
+  const notebook = readFileSync(new URL("../app/research/research-notebook.tsx", import.meta.url), "utf8");
+  const at = notebook.indexOf("className={styles.editor} onPointerDown");
+  const handler = notebook.slice(at, notebook.indexOf("onPointerUp", at));
+  assert.ok(at > 0);
+  assert.match(handler, /if \(event\.pointerType === "mouse"\) event\.preventDefault\(\);/);
+  assert.ok(!/^\s*event\.preventDefault\(\);/m.test(handler), "no unconditional preventDefault");
+});

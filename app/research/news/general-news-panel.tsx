@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Language } from "@/lib/research/data";
 import { availableNewsPayload, type GeneralNewsFeed, type InitialNewsSnapshot } from "@/lib/research/general-news";
-import { listedOfficialNews, listedOriginalPreviews } from "@/lib/research/home-today";
+import { listedOfficialNews, listedOfficialTabNews, listedOriginalPreviews } from "@/lib/research/home-today";
 import { officialNewsDisplay } from "@/lib/research/news-presentation";
 import { marketNewsBody, marketNewsDisplay } from "@/lib/research/market-news-display";
 import { clockTime, lateDetection, officialTime, recentPublication } from "@/lib/research/news-time";
@@ -179,7 +179,8 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
   const stockOnly = stockNews && !officialOnly && !generalOnly;
   // Owner, Dec 13: the home list is 注目トピック's list (topicCards), the same items in the same order; it shows the first HOME_STORIES.
   const stockStories = stockOnly ? topicCards(data, wire, lang) : [];
-  const official = listedOfficialNews(data, lang);
+  // The 公式発表 tab also lists a FREE reader's five watched-company official headlines (owner, Dec 16); the 「すべて」 tab does not.
+  const official = officialOnly ? listedOfficialTabNews(data, lang) : listedOfficialNews(data, lang);
   const news = officialOnly || stockOnly ? [] : [...data?.items ?? []].sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt));
   const market = officialOnly || generalOnly || stockOnly ? [] : data?.marketUpdates ?? [];
   // Analyst ratings and target changes live on the price target page only (owner, Oct 7).
@@ -242,7 +243,7 @@ export default function GeneralNewsPanel({ lang, officialOnly = false, generalOn
         })();
         return rule ? [rule, row] : row; })}</div>
     </section>}
-    {officialOnly && !data?.officialUpdates?.length && <p role="status">{error ? (lang === "ja" ? "公式発表を取得できません。" : "Official updates unavailable.") : !data ? (lang === "ja" ? "読み込み中…" : "Loading…") : (lang === "ja" ? "現在、掲載中の公式発表はありません。" : "No official updates currently listed.")}</p>}
+    {officialOnly && !data?.officialUpdates?.length && !data?.freeOfficial?.length && <p role="status">{error ? (lang === "ja" ? "公式発表を取得できません。" : "Official updates unavailable.") : !data ? (lang === "ja" ? "読み込み中…" : "Loading…") : (lang === "ja" ? "現在、掲載中の公式発表はありません。" : "No official updates currently listed.")}</p>}
     {!officialOnly && (visibleNews.length > 0 || (!updates.length && (!data?.enabled || !news.length))) && <><div className={styles.head}>{!generalOnly && <h2 id="general-news-title">{lang === "ja" ? "注目トピック" : "Top Topics"}</h2>}<button type="button" onClick={() => setRefresh(value => value + 1)}>{lang === "ja" ? "更新" : "Refresh"}</button></div>
     {error ? <p role="status">{lang === "ja" ? "ニュースを読み込めません" : "News can't be loaded"}</p> : !data ? <div className={styles.placeholder} aria-busy="true" aria-label={lang === "ja" ? "ニュースを取得中" : "Fetching news"} /> : !data.enabled ? <p>{lang === "ja" ? "注目トピックの配信は準備中です。" : "Top Topics are coming soon."}</p> : <>
       <p className={styles.note}>{lang === "ja" ? "日英の内容を確認した記事を掲載しています。" : "Articles are published after review of both language versions."}</p>

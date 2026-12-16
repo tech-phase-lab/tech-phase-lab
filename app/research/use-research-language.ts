@@ -39,6 +39,8 @@ export function useResearchLanguage() {
   const lang = useSyncExternalStore(subscribe, snapshot, () => serverLang);
   // Keeps the cookie in step with the language shown (a device that chose before the cookie existed gets it here).
   useEffect(() => { if (lang !== serverLang) writeResearchLanguageCookie(lang); }, [lang, serverLang]);
+  // The header is live: the pre-hydration tap handler (lib/research/lang-tap-boot.ts) leaves JA / EN to React from now on.
+  useEffect(() => { document.documentElement.setAttribute("data-research-lang-ready", "1"); }, []);
   useEffect(() => {
     const previous = document.documentElement.lang;
     document.documentElement.lang = lang;

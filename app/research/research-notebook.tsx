@@ -299,8 +299,9 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
         toolPointer.current = true;
         const parts = root.current && selectedParts(root.current);
         if (parts?.length) { savedRange.current = window.getSelection()!.getRangeAt(0).cloneRange(); setSelection(parts); }
-        // Touch as well as mouse: do not transfer focus away from the article selection.
-        event.preventDefault();
+        // Mouse only: keep focus on the article selection. On a touch, iOS WebKit drops the tap's click after a cancelled pointerdown, so
+        // every tool, colour and the sticky-note buttons did nothing on iPhone (owner, Dec 16); the selection is already kept above.
+        if (event.pointerType === "mouse") event.preventDefault();
       }} onPointerUp={() => { toolPointer.current = false; }} onPointerCancel={() => { toolPointer.current = false; }}>
         <div className={styles.palette}>
           <div className={styles.colors} aria-label={t("書き込みの色", "Ink color")}>{inkColorOrder.map(value => <button key={value} aria-label={{ yellow: t("黄", "Yellow"), mint: t("ミント", "Mint"), pink: t("ピンク", "Pink"), blue: t("青", "Blue"), red: t("赤", "Red") }[value]} aria-pressed={color === value} style={{ "--ink": sheetInk[value] } as CSSProperties} onClick={() => { setColor(value); restoreSelection(); }}><span /></button>)}</div>
