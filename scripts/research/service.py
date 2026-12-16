@@ -146,6 +146,11 @@ WEB_PUSH_STALLED_SECONDS = 300
 INCIDENT_WATCH_ALERT_SECONDS = 600
 OWNERSHIP_CHILD_LIMIT_SECONDS = 6 * 3600  # a 13F quarter plus a first Form 4 pass; the next run resumes what is left
 DISCOVERY_METRICS_FLUSH_SECONDS = 5
+# Dec 16: the discovery cycle's writes (save_discovery, record_discovery_poll_batch, ...) wait this long for another connection's
+# write instead of monitor.connect's five seconds. Since the Dec 15 launch about forty threads and the HTTP handlers write the same
+# file, many of them without the shared db_lock; a wait past five seconds raised SQLITE_BUSY, restarted the cycle (ready=False) and
+# the site showed 「遅れています」 (22 restarts on Dec 15, 31 on Dec 16). Thirty seconds, as company_wire and ownership_data use.
+DISCOVERY_BUSY_TIMEOUT_MS = 30_000
 # How long stop() waits for each supervised thread (thread name -> seconds; the values the hand-written join list used). Every other
 # thread, including those the old list left out (Dec 7: the feed watchdog), is waited for STOP_JOIN_DEFAULT_SECONDS.
 STOP_JOIN_SECONDS = {
@@ -4156,6 +4161,10 @@ class AutomaticMonitor:
             print(json.dumps({"event": "false-earnings-cleanup-failed", "error": type(exc).__name__}), flush=True)
             return None
 
+    def discovery_connect(self):
+        """The discovery cycle's connection: the monitor schema, with DISCOVERY_BUSY_TIMEOUT_MS for a write to wait its turn."""
+        return monitor.connect(self.db_path, busy_timeout_ms=DISCOVERY_BUSY_TIMEOUT_MS)
+
     def run(self):
         self.run_false_earnings_cleanup()
         jobs = discovery_jobs(self.tickers)
@@ -4189,7 +4198,7 @@ class AutomaticMonitor:
         was_off_hours = pacing.off_hours()
         new_source_seen = False
         body_admitted_at = float("-inf")
-        with self.db_lock, monitor.connect(self.db_path) as db:
+        with self.db_lock, self.discovery_connect() as db:
             invalidated_sources = 0
             for ticker in self.tickers:
                 known[ticker] = {row[0] for row in db.execute("SELECT url FROM sources WHERE ticker=?", (ticker,))}
@@ -4244,7 +4253,7 @@ class AutomaticMonitor:
                 return
             first = min(pending_metrics, key=lambda metric: metric[0])
             last = pending_metrics[-1]
-            with self.db_lock, monitor.connect(self.db_path) as db:
+            with self.db_lock, self.discovery_connect() as db:
                 monitor.record_discovery_poll_batch(
                     db, first[1], last[3], max(0, round((last[2] - first[0]) * 1000)),
                     len(pending_metrics), sum(metric[5] for metric in pending_metrics),
@@ -4285,7 +4294,7 @@ class AutomaticMonitor:
                 "conditionalRequests": 0, "notModifiedResponses": 0,
                 "freshResponses": 0,
             }
-            with self.db_lock, monitor.connect(self.db_path) as db:
+            with self.db_lock, self.discovery_connect() as db:
                 for ticker, result, links, request_duration_ms in collected:
                     source_cache = discovery_phase_cache(
                         ticker, phase, discovery_caches[ticker],

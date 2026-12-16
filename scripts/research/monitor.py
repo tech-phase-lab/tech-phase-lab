@@ -2224,12 +2224,19 @@ def sec_submission_links(body, ticker, source):
     return links
 
 
-def connect(path):
+# How long a write waits for another connection's write to finish before SQLITE_BUSY. Callers that cannot afford to fail on a
+# transient lock (the discovery cycle, service.DISCOVERY_BUSY_TIMEOUT_MS) ask for longer; everyone else keeps five seconds.
+BUSY_TIMEOUT_MS = 5000
+
+
+def connect(path, busy_timeout_ms=BUSY_TIMEOUT_MS):
+    if type(busy_timeout_ms) is not int or not 0 < busy_timeout_ms <= 120_000:
+        raise ValueError("invalid-busy-timeout")
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(path)
+    db = sqlite3.connect(path, timeout=busy_timeout_ms / 1000)
     db.row_factory = sqlite3.Row
-    db.execute("PRAGMA busy_timeout = 5000")
+    db.execute(f"PRAGMA busy_timeout = {busy_timeout_ms}")
     db.execute("PRAGMA journal_mode = WAL")
     db.execute("PRAGMA foreign_keys = ON")
     db.executescript("""
