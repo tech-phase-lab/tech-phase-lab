@@ -392,6 +392,8 @@ const TITLE_WHY = /理由(?:とは)?[？?]?$|わけ[？?]?$|ワケ[？?]?$|^な�
 /** A run of three or more names joined by 、 or , (「Nvidia、AMD、Intelの株」). */
 const NAME = '(?:[A-Za-z][A-Za-z0-9.&\'-]*|[\\p{Script=Katakana}ー]{2,}(?:[・･][\\p{Script=Katakana}ー]{2,})?)';
 const NAME_LIST = new RegExp(`${NAME}\\s*[、,]\\s*${NAME}\\s*(?:[、,]|と|や)\\s*${NAME}`, 'u');
+/** Five or more kanji at the end of a headline with no particle or verb among them (「購買力保護目的」「輸出規制強化」). */
+const NOUN_STACK_END = /(?:^|[^\p{Script=Han}])\p{Script=Han}{5,}[。！]?$/u;
 /** A space between Japanese words: a full-width space, or an ASCII space next to a Japanese character (two clauses joined). */
 const TITLE_SPACE = /\u3000|[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー] +\S|\S +[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー]/u;
 /** Fixed codes for a headline that breaks the rule: 'long' (over REDO_TITLE_MAX), 'space' (two clauses joined by a space), 'speaker'
@@ -451,6 +453,10 @@ export function redoTitleIssues(title: unknown, company: TitleCompany | readonly
   if (TITLE_WHY.test(t)) codes.push('why');
   if (POLITE_TITLE_END.test(t)) codes.push('polite');
   if (namedCompanies(t).length >= 3 || NAME_LIST.test(t)) codes.push('ticker-list');
+  // Owner, Dec 14: a natural sentence, never a telegram of stacked nouns (「FRB議長、利上げは購買力保護目的」 → 「FRB議長、利上げは
+  // 購買力を守るためと説明」), and never a list of topics or companies (「インフレ、住宅販売、オラクル、マイクロン、ナイキなど」).
+  if (NOUN_STACK_END.test(t)) codes.push('noun-stack');
+  if (!codes.includes('ticker-list') && ((t.match(/[、,]/g) ?? []).length >= 2 || /など[。！]?$|ほか[。！]?$/u.test(t))) codes.push('list');
   return codes;
 }
 /** The deterministic fallback when the redraft still breaks the rule: the clause after the last space, without a 「〜：」 prefix and
@@ -582,7 +588,7 @@ export function redoRunAt(now: Date, windowMinutes = 30): RedoRun | null {
 }
 /** `kept`: a story of a plan that was already published (a retry or a replacement of the same day): it stays, with the fresh ★ when
  * there is one, else its published ★ (Dec 8: the same day's own published stories are never dropped by a second read). */
-export type PlanEntry = { id: string; stars: number; rizel?: { ja: string; en?: string; by?: string }; owner?: { picked?: boolean; stars?: boolean; rizel?: boolean }; swappedIn?: { replaced: string | null }; kept?: boolean };
+export type PlanEntry = { id: string; stars: number; rizel?: { ja: string; en?: string; by?: string }; owner?: { picked?: boolean; stars?: boolean; rizel?: boolean }; swappedIn?: { replaced: string | null; dropped?: boolean }; kept?: boolean };
 /** The final plan at 06:00 (pack §6.2): the owner's picks and edits from the first mail are kept (the owner's ★ when the owner set it,
  * else the ★ of the close); the service's own stories are re-starred on the close, dropped when they no longer qualify (null ★), and a
  * bigger story that came out between 01:00 and 06:00 replaces the smallest of the service's own stories (marked swappedIn). */
@@ -600,12 +606,14 @@ export function finalPlan(first: readonly PlanEntry[], fresh: readonly { id: str
     else if (e.kept) kept.push({ ...e });
   }
   const taken = new Set(kept.map(e => e.id));
+  // Owner, Dec 14: a story of the first plan (not the owner's) that this run drops is named in the mail by the story that takes its place.
+  const droppedFirst = first.filter(e => !e.owner && !taken.has(e.id)).map(e => e.id);
   const newer = fresh.filter(f => !taken.has(f.id) && f.stars !== null && !first.some(e => e.id === f.id)).sort((a, b) => (b.stars ?? 0) - (a.stars ?? 0));
   const firstIds = new Set(first.map(e => e.id));
   // Stories of the first plan that no longer qualify leave room; fresh stories of the first candidates can fill it too.
   const refill = fresh.filter(f => !taken.has(f.id) && f.stars !== null && firstIds.has(f.id));
   for (const f of [...newer, ...refill]) {
-    if (kept.length < max) { kept.push({ id: f.id, stars: f.stars as number, ...(f.rizel ? { rizel: f.rizel } : {}), ...(firstIds.has(f.id) ? {} : { swappedIn: { replaced: null } }) }); taken.add(f.id); continue; }
+    if (kept.length < max) { const gone = firstIds.has(f.id) ? undefined : droppedFirst.shift(); kept.push({ id: f.id, stars: f.stars as number, ...(f.rizel ? { rizel: f.rizel } : {}), ...(firstIds.has(f.id) ? {} : { swappedIn: gone ? { replaced: gone, dropped: true } : { replaced: null } }) }); taken.add(f.id); continue; }
     if (firstIds.has(f.id)) continue;
     // Full: replace the smallest service story (never an owner's) when the new one is bigger.
     let at = -1;
@@ -622,6 +630,20 @@ export const WRAP_TITLE = /\b(?:stock market today|markets wrap|how major us sto
 /** Two index names and a move in one headline (「Dow clinches 6th straight day of gains as tech rally boosts Nasdaq, S&P 500」). */
 const TWO_INDEXES = /\b(?:Dow|S&P(?: 500)?|Nasdaq)\b.*\b(?:Dow|S&P(?: 500)?|Nasdaq)\b/i;
 const MOVE_WORD = /\b(?:gain\w*|ris\w*|rose|climb\w*|rall\w*|fall\w*|fell|drop\w*|slid\w*|sink\w*|sank|tumbl\w*|jump\w*|record|ends?|ended|close\w*|boost\w*|weigh\w*)\b/i;
+/** Owner, Dec 14 (「インフレ、住宅販売、オラクル、マイクロン、ナイキなど」 published with ★3 from IBD's week-ahead piece: 「こんなクソみたいな
+ * タイトル」): a week-ahead / schedule / preview / roundup piece, or a headline that only lists companies or topics, is never a story of
+ * the Shock Gauge, in any path (selectionGate 'roundup'). Reads the English headline and, when given, the Japanese one. */
+const ROUNDUP_EN = /\b(?:(?:the )?week ahead|weekly (?:preview|outlook|calendar|roundup|recap)|on deck|on tap|earnings due|due (?:this|next) week|(?:this|next) week'?s? (?:earnings|calendar|events|reports)|earnings (?:calendar|preview|schedule)|economic calendar|what to (?:watch|expect|know)|stocks? to watch|things to (?:watch|know)|(?:week|year) in review|roundup|recap|preview)\b/i;
+const LIST_END_EN = /\b(?:and more|and others|among others|etc)\.?\s*$/i;
+const ROUNDUP_JA = /(?:今週|来週|週間)(?:の)?(?:予定|注目|見通し|決算|イベント|カレンダー)|決算(?:予定|カレンダー)|注目(?:材料|イベント|銘柄)まとめ|まとめ$/u;
+const LIST_END_JA = /など[。！]?$|ほか[。！]?$/u;
+export function roundupHeadline(title: unknown, ja: unknown = null): boolean {
+  const en = typeof title === 'string' ? title.normalize('NFKC').trim() : '';
+  if (en && (ROUNDUP_EN.test(en) || LIST_END_EN.test(en) || (en.match(/[,;]/g) ?? []).length >= 3)) return true;
+  const j = typeof ja === 'string' ? ja.normalize('NFKC').trim() : '';
+  if (j && (ROUNDUP_JA.test(j) || LIST_END_JA.test(j) || (j.match(/[、,]/g) ?? []).length >= 2)) return true;
+  return false;
+}
 /** A U.S. market wrap (another country's market wrap is neither evidence nor a story here). */
 export const isWrapTitle = (t: string) => typeof t === 'string' && (WRAP_TITLE.test(t.normalize('NFKC')) || TWO_INDEXES.test(t) && MOVE_WORD.test(t)) && !isForeignMarketStory(t);
 /** How strongly the wraps name a story (0–1): the share of the story's concrete words (companies, products, places, events) that the
