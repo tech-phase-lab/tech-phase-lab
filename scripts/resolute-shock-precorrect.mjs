@@ -14,6 +14,7 @@
 import pg from 'pg';
 import {createHash} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
+import {readFileSync} from 'node:fs';
 import {riskDate} from '../lib/resolute/risk.ts';
 import {parseAdded,parseCandidate,parsePicks} from '../lib/resolute/shock-picks.ts';
 import {redoTitleIssues,roundupHeadline} from '../lib/resolute/shock-redo.ts';
@@ -94,12 +95,29 @@ export async function runFix(client,mode,env=process.env,now=new Date(),log=()=>
   throw e instanceof FixError?e:new FixError(step,e?.code);
  }
 }
-export async function main(env=process.env,makeClient=url=>new pg.Client({connectionString:url}),log=()=>{}){
- const mode=fixMode(env);
- if(!mode)return {state:'DISABLED'};
+/** Owner, Dec 17 (「1回1回Railwayの許可がいる感じ？それじゃ意味ないよ」「私が起きてなかったら変えられない」): the correction can come from a file
+ * in the image, data/resolute-shock-precorrect.json on the branch this service follows ({day, mode: "dry-run"|"apply"|"off", stories}).
+ * HQ pushes the file; Railway builds and runs the job on the push. No Railway setting changes each morning. The variables still take
+ * precedence when RESOLUTE_SHOCK_PRECORRECT is set. RESOLUTE_SHOCK_PRECORRECT_FILE=none turns the file off (the image's build check). */
+export const DEFAULT_FILE='data/resolute-shock-precorrect.json';
+export function fileRequest(env=process.env,read=path=>readFileSync(path,'utf8')){
+ const path=env.RESOLUTE_SHOCK_PRECORRECT_FILE??DEFAULT_FILE;
+ if(path==='none')return null;
+ let x;try{x=JSON.parse(read(path));}catch{return null;}
+ const mode={'dry-run':'dry-run',apply:'apply'}[x?.mode];
+ if(!mode||typeof x.day!=='string'||!Array.isArray(x.stories))return null;
+ return {mode,env:{...env,RESOLUTE_SHOCK_PRECORRECT_DAY:x.day,RESOLUTE_SHOCK_PRECORRECT_STORIES:JSON.stringify(x.stories)}};
+}
+export async function main(env=process.env,makeClient=url=>new pg.Client({connectionString:url}),log=()=>{},read=undefined,now=new Date()){
+ let mode=fixMode(env),use=env,fromFile=false;
+ if(!mode){const f=fileRequest(env,read);if(!f)return {state:'DISABLED'};({mode,env:use}=f);fromFile=true;}
+ // A file left for another day, or a day already published, is not an error: the job only does nothing.
+ if(fromFile&&use.RESOLUTE_SHOCK_PRECORRECT_DAY!==riskDate(now))return {state:'SKIPPED',reason:'not-today',day:use.RESOLUTE_SHOCK_PRECORRECT_DAY};
  const client=makeClient(fixUrl(env));
  await client.connect();
- try{return await runFix(client,mode,env,new Date(),log);}finally{await client.end().catch(()=>{});}
+ try{return await runFix(client,mode,use,now,log);}
+ catch(e){if(fromFile&&e?.step==='already-published')return {state:'SKIPPED',reason:'already-published'};throw e;}
+ finally{await client.end().catch(()=>{});}
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
  main(process.env).then(r=>console.log(JSON.stringify({job:JOB,...r})),

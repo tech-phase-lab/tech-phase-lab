@@ -60,3 +60,22 @@ test('never after the publish, never for another day', async () => {
  await assert.rejects(runFix(client({candidates:[],added:[],planned:[],revision:1,published_at:'2026-12-16T23:20:00Z'}),'apply',env,NOW),e=>e.step==='already-published');
  await assert.rejects(runFix(client(null),'apply',{...env,RESOLUTE_SHOCK_PRECORRECT_DAY:'2026-12-18'},NOW),e=>e.step==='not-today');
 });
+test('Dec 17: the correction comes from the file on the branch (no Railway change each morning)', async () => {
+ const {main,fileRequest}=await import('../scripts/resolute-shock-precorrect.mjs');
+ const file=(o)=>()=>JSON.stringify(o);
+ assert.equal(fileRequest({},file({day:null,mode:'off',stories:[]})),null,'off: nothing');
+ assert.equal(fileRequest({RESOLUTE_SHOCK_PRECORRECT_FILE:'none'},file({day:DAY,mode:'apply',stories:[story]})),null,'the build check never reads it');
+ assert.equal(fileRequest({},()=>{throw Error('missing');}),null);
+ const f=fileRequest({},file({day:DAY,mode:'apply',stories:[story]}));
+ assert.equal(f.mode,'apply');assert.equal(f.env.RESOLUTE_SHOCK_PRECORRECT_DAY,DAY);
+ const env={RESOLUTE_SHOCK_PRECORRECT_DB_URL:'postgresql://u:p@postgres.railway.internal:5432/resolute'};
+ const row={candidates:[],added:[],planned:[],revision:1,published_at:null};
+ const c=client(row);
+ const r=await main(env,()=>({...c,connect:async()=>{},end:async()=>{}}),()=>{},file({day:DAY,mode:'apply',stories:[story]}),NOW);
+ assert.equal(r.state,'SAVED');assert.equal(c.saved.length,1);
+ const stale=await main(env,()=>{throw Error('no connection for another day');},()=>{},file({day:'2026-12-16',mode:'apply',stories:[story]}),NOW);
+ assert.deepEqual([stale.state,stale.reason],['SKIPPED','not-today']);
+ const done=await main(env,()=>({...client({...row,published_at:'2026-12-16T23:20:00Z'}),connect:async()=>{},end:async()=>{}}),()=>{},file({day:DAY,mode:'apply',stories:[story]}),NOW);
+ assert.deepEqual([done.state,done.reason],['SKIPPED','already-published']);
+ assert.equal((await main({...env,RESOLUTE_SHOCK_PRECORRECT_FILE:'none'})).state,'DISABLED');
+});

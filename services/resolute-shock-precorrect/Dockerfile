@@ -11,9 +11,11 @@ COPY lib/legal/ ./lib/legal/
 COPY lib/research/ ./lib/research/
 COPY scripts/research/mu_fq4_recovery.json scripts/research/sources.json ./scripts/research/
 COPY scripts/resolute-shock-precorrect.mjs ./scripts/resolute-shock-precorrect.mjs
+COPY data/resolute-shock-precorrect.json ./data/resolute-shock-precorrect.json
 USER node
 ENV NODE_ENV=production
-# Inert unless RESOLUTE_SHOCK_PRECORRECT=dry-run|apply (or DRY_RUN=1) is set on the (temporary) service; otherwise it prints
+# Runs the correction in data/resolute-shock-precorrect.json (mode dry-run|apply, today's day only) or RESOLUTE_SHOCK_PRECORRECT=dry-run|apply
+# (or DRY_RUN=1) set on the service; otherwise it prints
 # DISABLED and exits 0. This build step loads the whole import graph without credentials.
-RUN node scripts/resolute-shock-precorrect.mjs
+RUN RESOLUTE_SHOCK_PRECORRECT_FILE=none node scripts/resolute-shock-precorrect.mjs
 CMD ["timeout", "--signal=TERM", "--kill-after=10s", "120s", "node", "scripts/resolute-shock-precorrect.mjs"]
