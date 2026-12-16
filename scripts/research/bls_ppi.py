@@ -20,6 +20,17 @@ NUMBER = r"(\d{1,2}\.\d)"
 CORE = "final demand less foods, energy, and trade services"
 
 
+
+# Dec 16 (owner, after 小売売上高 was missed for "virtually unchanged"): BLS writes a zero change as words, e.g. "The Producer Price Index
+# for final demand was unchanged in May, seasonally adjusted" or "Prices for final demand less foods, energy, and trade services were
+# unchanged in May". Such a sentence is read as "increased 0.0 percent" (shown +0.0%); anything else still fails closed.
+FLAT = r"(?:was|were) (?:virtually |essentially )?unchanged"
+
+
+def unchanged_as_zero(flat):
+    flat = re.sub(rf"\b{FLAT} for the 12 months ended in", "increased 0.0 percent for the 12 months ended in", flat)
+    return re.sub(rf"\b{FLAT}(?= in [A-Z][a-z]+\b)", "increased 0.0 percent", flat)
+
 def release_url(released):
     """The dated archive copy BLS keeps for this release (stable, one per month)."""
     return f"https://www.bls.gov/news.release/archives/ppi_{released:%m%d%Y}.htm"
@@ -41,7 +52,7 @@ def parse_release(text):
     """Fail closed if the period, release clock or any of the four measures is unclear."""
     if not isinstance(text, str) or len(text) > 160_000:
         raise ValueError("bls-ppi-invalid-release")
-    flat = " ".join(text.split())
+    flat = unchanged_as_zero(" ".join(text.split()))
     heading = re.findall(r"PRODUCER PRICE INDEXES - ([A-Z]+) (20\d{2})\b", flat)
     if len(heading) != 1:
         raise ValueError("bls-ppi-heading-missing")

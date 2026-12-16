@@ -142,7 +142,7 @@ def fomc_payload(decision, meeting, url, now):
 # Neither was read, and the Q3 2026 second estimate was missed.
 GDP_LINK = re.compile(r"/news/(20\d{2})/gdp-(advance|second|third)-estimate(?:-[a-z-]+?)?-(\d)(?:st|nd|rd|th)(?:-quarter(?:-and-year)?-(20\d{2}))?(?![\w-])")
 GDP = re.compile(
-    r"Real gross domestic product \( ?GDP ?\) (?P<dir>increased|decreased) at an annual rate of (?P<num>\d{1,2}\.\d) percent in the "
+    r"Real gross domestic product \( ?GDP ?\) (?:(?P<dir>increased|decreased) at an annual rate of (?P<num>\d{1,2}\.\d) percent|(?P<flat>was (?:virtually |essentially )?unchanged)(?: at an annual rate)?) in the "
     r"(?P<quarter>first|second|third|fourth) quarter of (?P<year>20\d{2})[^.]*?according to the (?P<est>advance|second|third) estimate")
 
 
@@ -151,13 +151,13 @@ def parse_gdp(text):
     release = re.search(r"EMBARGOED UNTIL RELEASE AT (\d{1,2}(?::\d{2})? [ap]\.m\.) (E[DS]T), \w+day, ((?:January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, 20\d{2})", text)
     if not match or not release:
         return None
-    value = float(match["num"])
+    value = 0.0 if match["flat"] else float(match["num"])
     if not 0 <= value <= 30:
         return None
     at = eastern_time(long_date(release.group(3)), release.group(1), release.group(2))
     if at is None:
         return None
-    return {"value": value if match["dir"] == "increased" else -value, "quarter": QUARTERS[match["quarter"]], "year": int(match["year"]), "estimate": match["est"], "at": at}
+    return {"value": -value if match["dir"] == "decreased" else value, "quarter": QUARTERS[match["quarter"]], "year": int(match["year"]), "estimate": match["est"], "at": at}
 
 
 def gdp_payload(result, url, now):

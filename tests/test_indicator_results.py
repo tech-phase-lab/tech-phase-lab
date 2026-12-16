@@ -98,6 +98,14 @@ class Gdp(unittest.TestCase):
         self.assertEqual(ind.gdp_payload(r, "u", NOW)["id"], "gdp-2026-q3-second", "the id the calendar's verified row uses")
 
 
+class GdpUnchanged(unittest.TestCase):
+    def test_unchanged_gdp_is_zero(self):
+        """Dec 16 (owner): a zero change written as words must be read, not reported as 未掲載."""
+        r = ind.parse_gdp(GDP_TEXT.replace("increased at an annual rate of 3.4 percent", "was unchanged"))
+        self.assertIsNotNone(r)
+        self.assertEqual(r["value"], 0.0)
+
+
 class Retail(unittest.TestCase):
     def test_the_monthly_change_is_read(self):
         r = ind.parse_retail(RETAIL_TEXT)

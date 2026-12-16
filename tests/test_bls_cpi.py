@@ -37,6 +37,16 @@ class BlsCpiTests(unittest.TestCase):
         result = bls_cpi.parse_release(TEXT.replace("(CPI-U) increased 0.6", "(CPI-U) decreased 0.6"))
         self.assertIn("headline -0.6% MoM", result["title"])
 
+    def test_unchanged_in_words_is_zero(self):
+        """Dec 16 (owner): a zero change written as words ("was unchanged") must be read, not reported as 未掲載."""
+        text = (TEXT.replace("(CPI-U) increased 0.6 percent on a seasonally adjusted basis in September", "(CPI-U) was unchanged in September on a seasonally adjusted basis")
+                .replace("The index for all items less food and energy rose 0.3 percent in September", "The index for all items less food and energy was unchanged in September"))
+        result = bls_cpi.parse_release(text)
+        self.assertEqual(result["title"], "U.S. September CPI: headline +0.0% MoM / +3.7% YoY; core +0.0% MoM / +2.6% YoY")
+        # Another index that was unchanged does not stand in for a missing measure.
+        with self.assertRaises(ValueError):
+            bls_cpi.parse_release(TEXT.replace("The index for all items less food and energy rose 0.3 percent in September", "The energy index was unchanged in September"))
+
     def test_fails_closed_when_anything_is_missing_ambiguous_or_inconsistent(self):
         broken = {
             "no heading": TEXT.replace("CONSUMER PRICE INDEX - SEPTEMBER 2026", ""),

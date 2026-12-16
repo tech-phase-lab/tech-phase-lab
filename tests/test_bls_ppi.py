@@ -52,6 +52,13 @@ class BlsPpiTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             bls_ppi.parse_release(text + " Prices for final demand less foods, energy, and trade services rose 0.4 percent in October.")
 
+    def test_unchanged_in_words_is_zero(self):
+        """Dec 16 (owner): a zero change written as words ("was/were unchanged") must be read, not reported as 未掲載."""
+        text = (TEXT.replace("final demand increased 1.3 percent in September", "final demand was unchanged in September")
+                .replace("trade services moved up 0.5 percent in September", "trade services were unchanged in September"))
+        result = bls_ppi.parse_release(text)
+        self.assertEqual(result["title"], "U.S. September PPI: final demand +0.0% MoM / +6.3% YoY; core +0.0% MoM / +5.0% YoY")
+
     def test_a_decrease_is_signed_negative(self):
         result = bls_ppi.parse_release(TEXT.replace("final demand increased 1.3", "final demand decreased 1.3"))
         self.assertIn("final demand -1.3% MoM", result["title"])
