@@ -1622,11 +1622,10 @@ def public_feed(db, now_ts=None):
     items = {}
     for ticker in roster():
         rows = db.execute('''SELECT w.key, w.article, w.source, w.title, w.publisher, w.url, w.origin, w.published_at, w.sentiment, w.summary_en,
-          j.title_ja, j.short_ja, j.short_en, j.summary_ja
+          j.title_ja, j.short_ja, j.short_en, j.summary_ja, COALESCE(a.reason,'') AS reason
           FROM company_wire w LEFT JOIN company_wire_article_ja j ON j.article=w.article
           LEFT JOIN company_wire_article_attempts a ON a.article=w.article
-          WHERE w.ticker=? AND w.published_at>=? AND COALESCE(a.reason,'') NOT IN ('not-news','off-topic')
-          AND COALESCE(a.reason,'') NOT LIKE 'not-event:%' ORDER BY w.published_at DESC, w.key''',
+          WHERE w.ticker=? AND w.published_at>=? ORDER BY w.published_at DESC, w.key''',
                           (ticker, since))
         # Oct 16: the Japanese view shows only translated headlines, so a company whose newest ten were
         # all still untranslated (or rejected) looked stale. Keep the newest translated ones in their own
@@ -1635,15 +1634,27 @@ def public_feed(db, now_ts=None):
         # was cut at the newest 120 rows before the rows that are never shown were left out, so untranslated copies and locally
         # rejected rows used up that limit; a translated headline near its end left whenever a new row arrived and came back when
         # the model judged a newer row not news. Only rows that are shown count toward the allowances now (newest first, ties by key).
+        # Dec 17, after #1522 (research-staging company-wire-dropped: SKHY afdc9bbd… left with "cap" at 06:35:57 and came back at
+        # 06:36:07, when a SKHY row shown for 9 s was judged not news): a row waiting for the translator took one of the untranslated
+        # places and pushed the fifth out; when the model judged it (not news, or translated into the other allowance) it left those
+        # places and the fifth came back. An untranslated row is now shown while it is among its company's PUBLIC_UNTRANSLATED
+        # newest rows whatever became of them (translated, waiting, or judged not news, which stay hidden), so a newer row's verdict
+        # never gives a place back and a row pushed out stays out.
         translated, untranslated = [], []
+        newer = 0
         for raw in rows:
             r = shown_row(raw)
             if locally_rejected(r, ticker) or LAW_FIRM_SOLICITATION.search(r['title_ja'] or ''):
                 continue
-            pool, cap = (translated, PUBLIC_PER_COMPANY) if r['title_ja'] else (untranslated, PUBLIC_UNTRANSLATED)
-            if len(pool) < cap:
-                pool.append(r)
-            if len(translated) >= PUBLIC_PER_COMPANY and len(untranslated) >= PUBLIC_UNTRANSLATED:
+            position, newer = newer, newer + 1
+            if r['reason'] in ('not-news', 'off-topic') or r['reason'].startswith(NOT_EVENT):
+                pass
+            elif r['title_ja']:
+                if len(translated) < PUBLIC_PER_COMPANY:
+                    translated.append(r)
+            elif position < PUBLIC_UNTRANSLATED:
+                untranslated.append(r)
+            if len(translated) >= PUBLIC_PER_COMPANY and newer >= PUBLIC_UNTRANSLATED:
                 break
         rows = sorted(translated + untranslated, key=lambda r: r['published_at'], reverse=True)
         if rows:
