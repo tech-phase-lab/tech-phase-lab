@@ -262,7 +262,7 @@ function TileChart({ tile, percent = false, ja, square = false }: { tile: BoardT
   const up = (tile?.percentChange ?? 0) >= 0;
   const values = [...points, ...(prev !== null ? [prev] : []), ...(tile?.high != null ? [tile.high] : []), ...(tile?.low != null ? [tile.low] : [])];
   let hi = Math.max(...values), lo = Math.min(...values);
-  // The square card (owner pack share-square-4x3-1217 §B2): the height is at least 0.8% of the previous close (0.8 points for %), widened
+  // The square card (owner pack share-square-final-1217 §B2): the height is at least 0.8% of the previous close (0.8 points for %), widened
   // about its middle, so a small move just after the open does not fill the whole height. The high / low shown stay the data's own.
   if (square) {
     const minSpan = percent ? 0.8 : (prev ?? hi) * 0.008;
@@ -277,13 +277,15 @@ function TileChart({ tile, percent = false, ja, square = false }: { tile: BoardT
   const svg = <svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
     <defs><linearGradient id={`f${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={up ? "#2fd39b" : "#ff5f6f"} stopOpacity=".42" /><stop offset="1" stopColor={up ? "#2fd39b" : "#ff5f6f"} stopOpacity="0" /></linearGradient></defs>
     {[12, 24, 36, 48].map(g => <line key={g} x1="0" x2="100" y1={g} y2={g} className={styles.gridLine} />)}
-    <path d={`${line}L${x(points.length - 1).toFixed(2)} 60L${x(0).toFixed(2)} 60Z`} fill={`url(#f${id})`} />
+    {/* The square card (share-square-final-1217 §B3): the fill's lower-left corner moves 16 in, so its left edge slants instead of ending in a
+      * thin vertical line (a mask is not kept in the saved image, whose chart is redrawn in its own pixels: paint-card.ts svgImage). */}
+    <path d={`${line}L${x(points.length - 1).toFixed(2)} 60L${(x(0) + (square ? 16 : 0)).toFixed(2)} 60Z`} fill={`url(#f${id})`} />
     {prev !== null && <line x1="0" x2="100" y1={y(prev)} y2={y(prev)} className={styles.prevLine} />}
     <path d={line} className={up ? styles.lineUp : styles.lineDown} />
   </svg>;
-  // The square card (share-square-4x3-1217 §B1): a dot on the line's last point, the price now; its glow is its own faint disc (the saved
-  // image paints backgrounds and rounding, not shadows).
-  const end = { left: `${x(points.length - 1)}%`, top: `${y(points[points.length - 1]) / 60 * 100}%`, transform: "translate(-50%,-50%)" };
+  // The square card (share-square-final-1217 §B1): a dot on the line's last point, the price now; its glow is its own faint disc (the saved
+  // image paints backgrounds and rounding, not shadows). Its centre stays 4px inside the chart's right edge, off the high's label.
+  const end = { left: `min(${x(points.length - 1)}%, calc(100% - 4px))`, top: `${y(points[points.length - 1]) / 60 * 100}%`, transform: "translate(-50%,-50%)" };
   const down = up ? "" : ` ${styles.tileDotDown}`;
   return <div className={styles.tileChart} data-chart="line">
     {square ? <div className={styles.tileSvg}>{svg}<span className={styles.tileDotGlow + down} style={end} /><span className={styles.tileDot + down} style={end} /></div> : svg}
