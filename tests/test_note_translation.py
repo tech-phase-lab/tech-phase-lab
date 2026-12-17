@@ -163,3 +163,75 @@ class AnswerTranslationTests(unittest.TestCase):
                 item=posts.queue(db,published=True)['items'][0]
                 self.assertEqual(item['bodyEn'],'I check revenue growth and guidance.')
                 self.assertEqual(item['bodyJa'],'売上の伸びと見通しを確認します。')
+
+
+class AnswerTitleLengthTests(unittest.TestCase):
+    """Dec 17: Ask Rizel answers never got English when the question title ran long."""
+    QUESTION = 'エヌビディアの次の決算で、データセンター向けの売上の伸びと粗利率の見通しのどちらを重視すべきか、' * 3
+    LONG_TITLE = ('For NVIDIA\'s next earnings report, should I focus more on the growth of data center revenue '
+                  'or on the gross margin outlook, and how do the two relate when the market is already pricing in a lot? ') * 2
+
+    def setUp(self):
+        import questions
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / 'qa.sqlite'
+        with posts.connect(self.path): pass
+        with questions.connect(self.path) as db:
+            q = questions.submit(db, {'ownerKey': 'a'*64, 'body': self.QUESTION, 'audience': 'pro-board'})['item']
+            questions.answer(db, {'id': q['id'], 'body': '売上の伸びを先に見ます。'})
+        self.long = lambda payload, key: {'status': 'completed', 'output_text': json.dumps(
+            {'titleEn': self.LONG_TITLE, 'bodyEn': 'I look at revenue growth first.'})}
+
+    def published(self):
+        with posts.connect(self.path) as db:
+            return posts.queue(db, published=True)['items'][0]
+
+    def test_long_question_title_is_shortened_and_the_answer_gets_english(self):
+        self.assertGreater(len(self.LONG_TITLE), posts.FIELDS['titleEn'])
+        self.assertEqual(translation.run_once(self.path, self.long, ENV, now=1000), 'done')
+        item = self.published()
+        self.assertEqual(item['bodyEn'], 'I look at revenue growth first.')
+        self.assertLessEqual(len(item['titleEn']), posts.FIELDS['titleEn'])
+        self.assertTrue(item['titleEn'].endswith('…'))
+        self.assertTrue(self.LONG_TITLE.startswith(item['titleEn'][:-1]))
+        self.assertEqual(item['bodyJa'], '売上の伸びを先に見ます。')
+        self.assertEqual(item['version'], 2)
+
+    def test_answer_exhausted_by_the_old_length_rule_is_retried_once(self):
+        with translation.connect(self.path) as db:
+            post = db.execute("SELECT id,version FROM editorial_posts WHERE kind='qa'").fetchone()
+            db.execute("DELETE FROM note_translation_resets")
+            db.execute("INSERT INTO note_translation_jobs VALUES(?,?,3,0,'old','retry')", (post['id'], post['version']))
+            db.execute("INSERT INTO note_translation_jobs VALUES('synthetic-note-0009',1,3,0,'old','retry')")
+            db.commit()
+        self.assertEqual(translation.run_once(self.path, self.long, ENV, now=1000), 'done')
+        self.assertTrue(self.published()['bodyEn'])
+        with translation.connect(self.path) as db:
+            self.assertEqual(db.execute("SELECT attempts FROM note_translation_jobs WHERE post_id='synthetic-note-0009'").fetchone()[0], 3)
+            # The reset runs once: a later exhausted job stays exhausted.
+            db.execute("UPDATE note_translation_jobs SET attempts=3,state='retry' WHERE post_id=?", (post['id'],))
+            db.commit()
+        with translation.connect(self.path) as db:
+            self.assertEqual(db.execute('SELECT attempts FROM note_translation_jobs WHERE post_id=?', (post['id'],)).fetchone()[0], 3)
+
+    def test_failure_log_names_the_reason_without_text(self):
+        import contextlib, io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(translation.run_once(self.path, lambda *a: {'status': 'completed', 'output_text': json.dumps(
+                {'titleEn': 'Q', 'bodyEn': 'x' * 7000})}, ENV, now=1000), 'retry')
+            self.assertEqual(translation.run_once(self.path, lambda *a: (_ for _ in ()).throw(RuntimeError('provider body')), ENV, now=1400), 'retry')
+        log = out.getvalue()
+        self.assertIn('note-translation-failed kind=qa backfill=0 reason=invalid-translation', log)
+        self.assertIn('reason=RuntimeError', log)
+        self.assertNotIn('provider body', log)
+        self.assertNotIn('売上', log)
+
+
+class ClipTitleTests(unittest.TestCase):
+    def test_short_titles_are_unchanged_and_long_ones_end_at_a_word(self):
+        self.assertEqual(translation.clip_title('Short question?', 180), 'Short question?')
+        clipped = translation.clip_title('word ' * 60, 180)
+        self.assertLessEqual(len(clipped), 180)
+        self.assertEqual(clipped, ('word ' * 35).strip() + '…')
+        self.assertEqual(len(translation.clip_title('x' * 400, 180)), 180)
