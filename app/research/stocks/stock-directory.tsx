@@ -75,7 +75,7 @@ const searchKept = (q: string) => Date.now() - (searchAnswers.get(q)?.at ?? 0) <
  * started: a touch that only scrolls the list would spend the provider's heavier reads (app/api/research/market/facts/route.ts). */
 function prefetchStock(entry: StockDirectoryEntry) {
   void readProfile(entry.ticker).catch(() => undefined);
-  if (!window.matchMedia("(min-width:1024px)").matches) prewarm(quotesUrl([entry.ticker]));
+  if (!window.matchMedia("(min-width:1024px)").matches) prewarm(quotesUrl([entry.ticker], false, true));
 }
 
 function exchangeLabel(exchange: string) {

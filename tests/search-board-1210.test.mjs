@@ -15,7 +15,7 @@ test("stock search: the chosen card shows its price at once from the row, and ne
   assert.match(read("app/research/stocks/market-workspace.tsx"), /<QuoteCard ticker=\{ticker\} variant="dial" from="search" name=\{name\} star asOf=\{asOf\} seed=\{seed\} \/>/);
   const card = read("app/research/price/quote-card.tsx");
   const polled = card.slice(card.indexOf("function PolledQuoteCard"), card.indexOf("export function QuoteCardView"));
-  assert.match(polled, /useQuotes\(\[ticker\], false, false, false, seed \? \{ quotes: \{ \[ticker\]: seed\.quote \}, at: seed\.at \} : null\)/);
+  assert.match(polled, /useQuotes\(\[ticker\], false, true, false, seed \? \{ quotes: \{ \[ticker\]: seed\.quote \}, at: seed\.at \} : null\)/);
   assert.match(polled, /quote=\{data\?\.\[ticker\]\}/, "the price is passed as soon as it is known");
   assert.doesNotMatch(polled, /holding/);
   // The figures keep their places with placeholders while they are on their way, never 「—」 first.
