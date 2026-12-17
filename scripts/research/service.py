@@ -134,6 +134,9 @@ STARTUP_STALE_MARGIN_SECONDS = 600
 DISCOVERY_POLL_STALE_SECONDS = 240
 PRIORITY_SEC_TICKERS = ("TSM", "MRVL", "ANET", "VRT", "PLTR")
 WEB_PUSH_POLL_SECONDS = 5
+# Dec 17: how recent a detected release must be for the earnings body lane (earnings_body_rows), and how often that lane looks.
+EARNINGS_BODY_WINDOW = timedelta(hours=2)
+EARNINGS_BODY_POLL_SECONDS = 2.0
 # Nov 17: how often the scheduled demo notice (PUSH_DEMO_TARGET_AT) is checked; the first check is right after boot.
 PUSH_DEMO_CHECK_SECONDS = 5
 # Waits before a push request that found the database locked is tried again (Nov 16: preferences answered 503, then 200 on a retry).
@@ -1444,7 +1447,9 @@ class AutomaticMonitor:
                 print(f"indicator-results-unavailable {type(error).__name__} {failure_detail(error)}".rstrip(), flush=True)
             try:
                 # at most every five minutes: a result stays in the headlines for seven days
-                if time.monotonic() - getattr(self, "_economic_archive_at", -1e9) >= 300:
+                # Dec 17: not while a company's results are due (it held the shared lock 10.8 s at 21:00 during MU's release); the
+                # archive keeps results that stay in the headlines for seven days, so a later run loses nothing
+                if time.monotonic() - getattr(self, "_economic_archive_at", -1e9) >= 300 and not self.hot_tickers():
                     self._economic_archive_at = time.monotonic()
                     self.archive_economic_results()
             except Exception as error:
@@ -3454,6 +3459,47 @@ class AutomaticMonitor:
             monitor.write_snapshot(db, self.snapshot_path)
             return result
 
+    def hot_tickers(self):
+        """Companies whose results are due now (off_hours.hot_tickers: from 90 minutes before a scheduled release or call to an hour
+        after it). Empty when the schedule cannot be read."""
+        pacing = getattr(self, "pacing", None)
+        try:
+            return pacing.hot() if pacing is not None else frozenset()
+        except Exception:
+            return frozenset()
+
+    def loop_lock(self):
+        """The shared lock as the discovery and body worker asks for it (Dec 17, MU). While a company's results are due, the worker
+        that finds the release and reads its body goes ahead of the ordinary queue (FairLock.urgent; ordinary holders still get every
+        fourth turn); at any other time it queues as before."""
+        lock = self.db_lock
+        if self.hot_tickers() and hasattr(lock, "urgent"):
+            return lock.urgent()
+        return lock
+
+    def earnings_body_rows(self, hot, excluded_urls=(), limit=2, now=None):
+        """Dec 17 (MU: the 8-K was found at 21:06:35, its exhibit stored at about 21:08:50, behind a 2,153-body backlog whose
+        selection held the lock 4-12 s per batch): the unread bodies of releases just detected for the companies whose results are
+        due, chosen by a small query of their own and read at once, ahead of the backlog. A body on a retry wait keeps it."""
+        if not hot:
+            return []
+        now = now or datetime.now(timezone.utc)
+        since = (now - EARNINGS_BODY_WINDOW).isoformat()
+        tickers = sorted(hot)
+        # read-only and off the shared lock (WAL: a reader neither waits for nor blocks a writer), so looking costs the others nothing
+        db = self.read_only_connection()
+        try:
+            rows = db.execute(
+                "SELECT s.*,e.detected_at AS release_detected_at FROM release_events e JOIN sources s ON s.url=e.url "
+                "WHERE s.ticker IN (%s) AND s.source_mode='remote' AND s.sha256 IS NULL "
+                "AND julianday(e.detected_at)>=julianday(?) "
+                "AND (s.next_fetch_at IS NULL OR julianday(s.next_fetch_at)<=julianday(?)) "
+                "ORDER BY julianday(e.detected_at) DESC LIMIT 20" % ",".join("?" for _ in tickers),
+                (*tickers, since, now.isoformat())).fetchall()
+        finally:
+            db.close()
+        return [row for row in rows if row["url"] not in excluded_urls][:limit]
+
     def body_candidates(self, polled_at=None, *, excluded_urls=(),
                         excluded_tickers=(), excluded_hosts=(), max_candidates=None,
                         excluded_sec_tickers=()):
@@ -3463,7 +3509,7 @@ class AutomaticMonitor:
         )
         due = utc_now()
         polled_at = polled_at or due
-        with self.db_lock, monitor.connect(self.db_path) as db:
+        with self.loop_lock(), monitor.connect(self.db_path) as db:
             backlog = db.execute("""
               SELECT
                 count(*) AS total,
@@ -3767,7 +3813,7 @@ class AutomaticMonitor:
     def save_body_completion(self, batch, completed):
         """Commit and publish one body without waiting for its batch peers."""
         row, _attempted_at, _request_duration_ms, result, error = completed
-        with self.db_lock, monitor.connect(self.db_path) as db:
+        with self.loop_lock(), monitor.connect(self.db_path) as db:
             if error is None:
                 outcome = monitor.save_source_check(db, row, result)["status"]
                 if not result.get("notModified"):
@@ -4234,6 +4280,7 @@ class AutomaticMonitor:
         failure_streak = {job: 0 for job in jobs}
         next_body_fetch = 0.0
         body_admission_due = 0.0
+        next_earnings_body = 0.0
         # Off-hours pacing state: when the usual speed resumes, waits scheduled at the slower pace are pulled in at once.
         pacing = getattr(self, "pacing", None) or off_hours.Pacing(env={"RESEARCH_OFF_HOURS_ENABLED": "false"})
         was_off_hours = pacing.off_hours()
@@ -4294,7 +4341,7 @@ class AutomaticMonitor:
                 return
             first = min(pending_metrics, key=lambda metric: metric[0])
             last = pending_metrics[-1]
-            with self.db_lock, self.discovery_connect() as db:
+            with self.loop_lock(), self.discovery_connect() as db:
                 monitor.record_discovery_poll_batch(
                     db, first[1], last[3], max(0, round((last[2] - first[0]) * 1000)),
                     len(pending_metrics), sum(metric[5] for metric in pending_metrics),
@@ -4335,7 +4382,7 @@ class AutomaticMonitor:
                 "conditionalRequests": 0, "notModifiedResponses": 0,
                 "freshResponses": 0,
             }
-            with self.db_lock, self.discovery_connect() as db:
+            with self.loop_lock(), self.discovery_connect() as db:
                 for ticker, result, links, request_duration_ms in collected:
                     source_cache = discovery_phase_cache(
                         ticker, phase, discovery_caches[ticker],
@@ -4522,6 +4569,26 @@ class AutomaticMonitor:
                         next_body_fetch = body_admission_due
                 body_rows = [row for batch in body_batches for row in batch["remaining"]]
                 body_rows += [row for _batch, row in body_futures.values()]
+                hot = self.hot_tickers()
+                if hot and time.monotonic() >= next_earnings_body:
+                    # Dec 17: a just-detected release of a company whose results are due is read now, ahead of the backlog batch
+                    next_earnings_body = time.monotonic() + EARNINGS_BODY_POLL_SECONDS
+                    try:
+                        urgent_rows = self.earnings_body_rows(hot, excluded_urls={row["url"] for row in body_rows})
+                    except Exception as exc:
+                        print(json.dumps({"event": "earnings-body-lane-failed", "error": type(exc).__name__}), flush=True)
+                        urgent_rows = []
+                    if urgent_rows:
+                        polled_at = utc_now()
+                        body_batches.insert(0, {
+                            "cycle_started": time.monotonic(), "polled_at": polled_at, "rows": list(urgent_rows),
+                            "pending": self.state.get("pendingBodies", 0), "probe_urls": set(), "probe_eligible_at": {},
+                            "completed": [], "saved_outcomes": {}, "saved_at": {}, "failed": False,
+                            "remaining": list(urgent_rows), "in_flight": 0, "earnings": True,
+                        })
+                        body_rows += urgent_rows
+                        print(json.dumps({"event": "earnings-body-lane", "tickers": sorted({row["ticker"] for row in urgent_rows}),
+                                          "rows": len(urgent_rows)}), flush=True)
                 capacity = self.body_batch - len(body_rows)
                 if capacity > 0 and time.monotonic() >= next_body_fetch:
                     try:
