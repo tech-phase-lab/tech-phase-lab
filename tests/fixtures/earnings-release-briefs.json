@@ -658,6 +658,12 @@
      "value": "$31.00 ± $1.00"
     },
     {
+     "key": "guidance-gross-margin",
+     "ja": "次四半期見通し 粗利益率",
+     "en": "Next-quarter guidance Gross margin",
+     "value": "86%"
+    },
+    {
      "key": "guidance-operating-expenses",
      "ja": "次四半期見通し 営業費用",
      "en": "Next-quarter guidance Operating expenses",

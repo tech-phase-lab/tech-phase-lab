@@ -1081,7 +1081,10 @@ def micron_tables(flat, period):
 
     def cash_and_dividend():
         facts = []
-        cash = re.findall(r'Micron ended the (?:year|quarter) with cash, marketable investments, and restricted cash of \$(\d+(?:\.\d+)?) billion', flat)
+        # 'cash, marketable investments, and restricted cash' (Q4 FY26); 'cash, marketable investments in debt securities, and restricted
+        # cash' (Q1 FY27)
+        cash = re.findall(r'Micron ended the (?:year|quarter) with cash, marketable investments(?: in debt securities)?, and restricted cash of '
+                          r'\$(\d+(?:\.\d+)?) billion', flat)
         if len(cash) == 1:
             facts.append(('cash-and-investments', f'${cash[0]}B', None, None, ('現金・有価証券', 'Cash, investments and restricted cash')))
         dividend = re.findall(r'declared a quarterly dividend of \$(\d+\.\d\d) per share', flat)
@@ -1098,8 +1101,11 @@ def micron_tables(flat, period):
         if (want + ' GAAP') not in block:
             return []
         facts = []
-        gm = re.search(r'Gross margin Approximately ' + MU_PCT + r' Approximately ' + MU_PCT, block)
-        if gm:
+        gm = re.search(r'Gross margin Approximately ' + MU_PCT + r'(?: Approximately ' + MU_PCT + r')?(?= Operating expenses)', block)
+        if gm and not gm.group(2):
+            # one figure for both bases (Q1 FY27: 'Gross margin Approximately 87%'): the outlook as printed, no basis named
+            facts.append(('guidance-gross-margin', gm.group(1) + '%', None, None, ('次四半期見通し 粗利益率', 'Next-quarter guidance Gross margin')))
+        elif gm:
             facts += [('guidance-gross-margin', gm.group(1) + '%', None, None, ('次四半期見通し 粗利益率', 'Next-quarter guidance Gross margin')),
                       ('guidance-adjusted-gross-margin', gm.group(2) + '%', None, None, ('次四半期見通し 調整後粗利益率', 'Next-quarter guidance Adjusted gross margin'))]
         opex = re.search(r'Operating expenses Approximately \$(\d+(?:\.\d+)?) billion Approximately \$(\d+(?:\.\d+)?) billion', block)

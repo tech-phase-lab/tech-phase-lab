@@ -3,10 +3,17 @@ tables print, read from the real fiscal Q4 2026 EX-99.1 (SEC 0000723125-26-00001
 unreadable optional section never takes the headline figures down."""
 from pathlib import Path
 import sys
+import hashlib
+import tempfile
 import unittest
+from datetime import datetime, timezone
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts/research'))
 import issuer_result_flash as flash
+import monitor
+import signals
+import web_push
 import release_extras
 
 RAW = (Path(__file__).parent / 'fixtures' / 'micron-ex991-q4fy26-full.txt').read_text()
@@ -112,6 +119,71 @@ class MicronFullCard(unittest.TestCase):
     def test_other_companies_are_untouched(self):
         self.assertEqual(release_extras.micron_tables(' '.join(TEXT.replace('Micron Technology', 'Other Co').replace('MICRON TECHNOLOGY', 'OTHER').split()), 'Q4 FY2026'), [])
         self.assertEqual(release_extras.micron_tables(' '.join(TEXT.split()), None), [])
+
+
+class MicronQ1FY27(unittest.TestCase):
+    """The live release of Dec 17 (0000723125-26-000042, a2027q1ex991-pressrelease.htm): a first quarter (three columns), one gross-margin
+    outlook for both bases, and 'marketable investments in debt securities'."""
+    TEXT = (Path(__file__).parent / 'fixtures' / 'micron-ex991-q1fy27-full.txt').read_text()
+    URL = 'https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm'
+
+    def test_every_figure(self):
+        parsed = release_extras.supplement(self.TEXT, flash.parse_with_sentences('MU', self.TEXT, self.URL))
+        got = {f[0]: (f[1], f[2]) for f in parsed['facts']}
+        self.assertEqual(parsed['period'], 'Q1 FY2027')
+        self.assertEqual(len(got), 34)
+        self.assertEqual(got['revenue'], ('$63.613B', '$13.643B'))
+        self.assertEqual(got['adjusted-eps'], ('$39.93', '$4.77'))
+        self.assertEqual(got['segment-cdbu-revenue'], ('$20.892B', '$2.379B'))
+        self.assertEqual(got['free-cash-flow'], ('$36.515B', '$3.906B'))
+        self.assertEqual(got['cash-and-investments'], ('$119.15B', None))
+        self.assertEqual(got['guidance-gross-margin'], ('87%', None))
+        self.assertNotIn('guidance-adjusted-gross-margin', got)
+        self.assertEqual(got['guidance-revenue'], ('$68.0B \u00b1 $1.5B', None))
+        self.assertEqual(got['guidance-eps'], ('$43.15 \u00b1 $1.00', None))
+        self.assertEqual(got['guidance-adjusted-operating-expenses'], ('$2.39B', None))
+
+
+class StoredQ1CardIsCorrected(unittest.TestCase):
+    """Tonight's MU flash was published at 21:08:53 by the parser without the extra tables (10 figures). The next read of the same
+    stored release by this code fills in the rest as a correction: the first figures, the time it reached the site and the phone alert
+    stay as they were."""
+    URL = 'https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/mu-20261217.htm'
+
+    def test_correction_keeps_published_time_and_figures_and_is_the_same_push_event(self):
+        tmp = tempfile.TemporaryDirectory(); self.addCleanup(tmp.cleanup)
+        path = str(Path(tmp.name) / 'db.sqlite')
+        with monitor.connect(path) as db:
+            signals.schema(db)
+        body = MicronQ1FY27.TEXT; sha = hashlib.sha256(body.encode()).hexdigest()
+        with monitor.connect(path) as db:
+            db.execute('INSERT INTO sources(url,ticker,discovered_at,sha256,sec_acceptance_datetime) VALUES(?,?,?,?,?)',
+                       (self.URL, 'MU', '2026-12-17T21:06:35.842+00:00', sha, '2026-12-17T21:02:00.000Z'))
+            db.execute('INSERT INTO release_events(url,ticker,detected_at) VALUES(?,?,?)', (self.URL, 'MU', '2026-12-17T21:06:35.842+00:00'))
+            db.execute('INSERT INTO source_revisions(url,sha256,observed_at,extracted_text,extracted_chars) VALUES(?,?,?,?,?)',
+                       (self.URL, sha, '2026-12-17T21:08:50+00:00', body, len(body)))
+        # the production code of 21:08 (no Micron tables)
+        with mock.patch.object(release_extras, 'micron_tables', lambda flat, period: []):
+            self.assertEqual(flash.run_once(path, datetime(2026, 12, 17, 21, 8, 53, tzinfo=timezone.utc)), 1)
+        with monitor.connect(path) as db:
+            [first] = flash.public_feed(db, '2026-12-10T00:00:00+00:00')
+            first_public = db.execute('SELECT published_at FROM issuer_result_publications').fetchone()[0]
+        self.assertEqual(len(first['facts']), 10)
+        # after the deploy: the same stored text read again
+        self.assertEqual(flash.run_once(path, datetime(2026, 12, 17, 21, 50, tzinfo=timezone.utc)), 1)
+        self.assertEqual(flash.run_once(path, datetime(2026, 12, 17, 21, 50, 30, tzinfo=timezone.utc)), 0, 'once, not every cycle')
+        with monitor.connect(path) as db:
+            [after] = flash.public_feed(db, '2026-12-10T00:00:00+00:00')
+            published_at = db.execute('SELECT published_at FROM issuer_result_publications').fetchone()[0]
+        self.assertEqual(len(after['facts']), 34)
+        self.assertEqual(after['id'], first['id'])
+        self.assertEqual((after['publishedAt'], after['publicAt']), (first['publishedAt'], first['publicAt']))
+        self.assertEqual(published_at, first_public, 'the time it first reached the site is kept')
+        self.assertTrue({f['key'] for f in first['facts']} <= {f['key'] for f in after['facts']})
+        # one result is one phone alert: the corrected card is the same earnings event (ticker, quarter, month)
+        one, two = (web_push.normalize_event({**item, 'kind': 'earnings'}) for item in (first, after))
+        self.assertIsNotNone(one)
+        self.assertEqual(web_push.event_key(one), web_push.event_key(two))
 
 
 if __name__ == '__main__':
