@@ -2064,7 +2064,30 @@ class AutomaticMonitor:
         version = self.database_version()
         payload = self.compute_company_wire()
         self.wire_cache = (time.monotonic(), version, payload)
+        self.trace_company_wire(payload)
         return payload
+
+    def trace_company_wire(self, payload):
+        """Dec 17 (「掲載されてから10分ぐらいで消えた」): log one `company-wire-dropped` line (row id, ticker, fixed reason code, never a
+        headline) for each row the previous build served that this one no longer shows, or shows in a way the site hides
+        (company_wire.feed_drops). The previous build's rows are kept in memory only, so the first build after a start logs nothing.
+        A failure here never affects the feed."""
+        try:
+            previous = getattr(self, "wire_served", None)
+            current = company_wire.served_marks(payload, previous)
+            if not current and isinstance(payload, dict) and not payload.get("items"):
+                return
+            if any(company_wire.feed_changes(previous, current)):
+                db = company_wire.connect(self.db_path)
+                try:
+                    drops = company_wire.feed_drops(db, previous, current)
+                finally:
+                    db.close()
+                for line in company_wire.drop_lines(drops):
+                    print(line, flush=True)
+            self.wire_served = current
+        except Exception as exc:
+            print(f"company-wire-drop-trace-failed {type(exc).__name__}", flush=True)
 
     def refresh_company_wire(self):
         """One background step: rebuild when something was written since the last build (or it is WIRE_REFRESH_MAX_AGE old),

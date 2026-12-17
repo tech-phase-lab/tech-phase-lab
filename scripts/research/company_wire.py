@@ -697,6 +697,9 @@ NOT_NEWS_EN = tuple(re.compile(pattern, flags) for pattern, flags in (
     (r'\b(?:biggest|big|top) (?:stock )?(?:movers|moves)\b|\bstocks? (?:making|that made)\b.{0,30}\b(?:moves?|midday|premarket)\b'
      r'|\b(?:midday|pre-?market|after-?hours) movers\b', re.I),
     (r'(?:\bTotal (?:Assets|Liabilities)|\bShareholders.? Equity)\s*[–—-]\s*\S', re.I),
+    # Owner, Dec 17: token pages of crypto data sites ("Wrapped Broadcom Tokenized Stock (xStock): Funding, Investors, Team and Key
+    # Events") and "secret weapon" teasers are not company news (the same pattern is in NOT_NEWS, lib/research/wire-stories.ts).
+    (r'\bTokeni[sz]ed Stocks?\b|\bxStocks?\b|\bFunding, Investors,? (?:and )?Team\b|\bsecret weapon\b', re.I),
     (r'\bSymantec (?:Protection|Threat|Security) (?:Bulletin|Intelligence|Report|Research)|\bProtection Bulletin\b', re.I),
     (r'\b(?:only|one) (?:big |key |real )?question\b.{0,40}\b(?:investors?|unanswered|remains)\b|\b(?:doesn.t|does not|fail(?:s|ed)? to) answer\b.{0,40}\bquestion\b', re.I),
     (r'\bwhat\b.{0,60}\b(?:both|each|they|he|she)\b.{0,30}\b(?:said|says|told)\b|^\s*what\b.{0,60}\b(?:said|says|told)\b', re.I),
@@ -1152,7 +1155,22 @@ def validated_translation(title_ja, title):
     factual_validation.validate_reversal(title_ja, title)
     factual_validation.validate_idioms(title_ja, title)
     factual_validation.validate_complete(title_ja)
+    if earnings_timing_changed(title_ja, title):
+        raise ValueError('changed-timing')
     return title_ja
+
+
+# Owner, Dec 17 (「マイクロンまだ決算じゃないけど？」): "ahead of Micron earnings" was translated as 「マイクロン決算を受け」. When the English
+# says the results are still to come, the Japanese must not say the move followed them.
+EARNINGS_AHEAD_EN = re.compile(r'\b(?:ahead of|before|awaits?|awaiting|await|looms?|looming|due|on deck|eyes?|eyeing|to report|set to report)\b'
+                               r'.{0,40}\b(?:earnings|results|report)\b|\b(?:earnings|results)\b.{0,30}\b(?:loom|looms|looming|due|ahead|on deck|next)\b', re.I)
+EARNINGS_AFTER_JA = re.compile(r'決算(?:発表)?(?:を受け|受け[、て]|後[にのは、]|を好感|が好感|好調を受け)')
+
+
+def earnings_timing_changed(title_ja, title):
+    """True when the English headline has the results still ahead and the Japanese says the news followed them."""
+    return bool(EARNINGS_AHEAD_EN.search(title or '') and EARNINGS_AFTER_JA.search(title_ja or '')
+                and not re.search(r'決算(?:発表)?(?:を)?(?:控え|前|待ち|の予定|予定)', title_ja or ''))
 
 
 def rejected_check(code):
@@ -1180,7 +1198,7 @@ def stale_translation(title_ja, title):
         factual_validation.validate_complete(title_ja)
     except ValueError:
         return True
-    return False
+    return earnings_timing_changed(title_ja, title)
 
 
 STALE_REQUEUE_LIMIT = 10
@@ -1652,6 +1670,120 @@ def public_feed(db, now_ts=None):
                                                  'source': 'stocknews', **sentiment_field(r), **summary_fields(r), **event_field(r, events, r['ticker']),
                                                  **({} if on_home else {'topicOnly': True})})
     return {'ok': True, 'items': items}
+
+
+# ---- Why a served headline stopped being shown (owner, Dec 17: 「11時10分のニュースが掲載されてから10分ぐらいで消えたけどなんで？」) ----
+# Nothing recorded which row a build left out, so a headline that vanished could not be explained afterwards. The service keeps the
+# previous build's rows in memory (served_marks) and, after each build, logs one `company-wire-dropped` line per row that left the feed
+# or lost what the site needs to show it (feed_drops): the row id, its ticker, a fixed reason code and, for a same-event group, the
+# article id it was grouped under. Never a headline. Reasons:
+#   aged-out     older than the feed's window (PUBLIC_HOURS, or PUBLIC_TOPIC_HOURS for the topic rows)
+#   cap          still eligible, but newer rows of its company filled PUBLIC_PER_COMPANY / PUBLIC_UNTRANSLATED / the topic caps
+#   requeued     its Japanese headline was removed (requeue_stale_translations) and the row left the feed
+#   ja-removed   still served, but without its Japanese headline (the Japanese pages skip it until it is translated again)
+#   not-news     the model's verdict for its article is now not-news / off-topic / not-event:… (the code itself is logged)
+#   hidden-rule  a local rule now hides it (locally_rejected, LAW_FIRM_SOLICITATION; e.g. a pattern added by a deploy)
+#   pruned       the row is no longer in the database
+#   same-event   still served, but now carries the eventKey of an earlier report: the site shows that group as one row (by=eventKey)
+#   topic-only   still served, but now topicOnly: the home band and list drop it (newer rows took its company's home places)
+#   other        none of the above could be established
+DROP_TRACE_LINES = 40   # lines per build at most; the rest are counted in one company-wire-dropped-more line
+
+
+def served_marks(payload, previous=None, now_ts=None):
+    """{row id: (ticker, has Japanese, eventKey, topicOnly, first served at)} for a /company-wire payload. ``first served at`` is
+    carried over from ``previous`` (the last build's marks), so a drop line can say how long the row was shown."""
+    import time
+    now_ts = time.time() if now_ts is None else now_ts
+    previous = previous or {}
+    marks = {}
+    items = payload.get('items') if isinstance(payload, dict) else None
+    for ticker, rows in (items or {}).items():
+        for row in rows or ():
+            key = row.get('id') if isinstance(row, dict) else None
+            if not key or key in marks:
+                continue
+            before = previous.get(key)
+            marks[key] = (ticker, bool(row.get('titleJa')), row.get('eventKey') or None, bool(row.get('topicOnly')),
+                          before[4] if before else now_ts)
+    return marks
+
+
+def _absent_reason(row, ticker, had_ja, now_ts):
+    if row is None:
+        return 'pruned'
+    reason = row['reason'] or ''
+    if reason in ('not-news', 'off-topic') or reason.startswith(NOT_EVENT):
+        return result_code(reason)
+    if locally_rejected(row, ticker) or LAW_FIRM_SOLICITATION.search(row['title_ja'] or ''):
+        return 'hidden-rule'
+    watched = ticker in WATCHED
+    hours = PUBLIC_HOURS if watched else PUBLIC_TOPIC_HOURS
+    since = (datetime.fromtimestamp(now_ts, timezone.utc) - timedelta(hours=hours)).isoformat()
+    if row['published_at'] < since:
+        return 'aged-out'
+    if had_ja and not row['title_ja']:
+        return 'requeued'
+    if not watched and (row['source'] != 'stocknews' or not row['title_ja']):
+        return 'other'
+    return 'cap'
+
+
+def feed_changes(previous, current):
+    """(row ids of ``previous`` absent from ``current``, row ids still served that lost their Japanese headline or gained an eventKey
+    or topicOnly), from served_marks alone, without reading the database."""
+    if not previous:
+        return [], []
+    absent = [key for key in previous if key not in current]
+    changed = [key for key, mark in current.items() if key in previous and (
+        (previous[key][1] and not mark[1]) or (mark[2] and mark[2] != previous[key][2]) or (mark[3] and not previous[key][3]))]
+    return absent, changed
+
+
+def feed_drops(db, previous, current, now_ts=None):
+    """The rows of ``previous`` (served_marks of the last build) that ``current`` no longer shows, or shows in a way the site hides:
+    a list of {'id', 'ticker', 'reason', 'shownSeconds'[, 'by']}, oldest first served first. Reads the database only for the rows that
+    changed."""
+    import time
+    now_ts = time.time() if now_ts is None else now_ts
+    absent, changed = feed_changes(previous, current)
+    if not absent and not changed:
+        return []
+    rows = {}
+    wanted = absent + changed
+    for start in range(0, len(wanted), 500):
+        part = wanted[start:start + 500]
+        marks = ','.join('?' for _ in part)
+        for r in db.execute(f'''SELECT w.key, w.ticker, w.article, w.source, w.title, w.publisher, w.url, w.published_at, j.title_ja, a.reason
+          FROM company_wire w LEFT JOIN company_wire_article_ja j ON j.article=w.article
+          LEFT JOIN company_wire_article_attempts a ON a.article=w.article WHERE w.key IN ({marks})''', part):
+            rows[r['key']] = r
+    drops = []
+    for key in absent:
+        ticker, had_ja, _, _, first = previous[key]
+        drops.append({'id': key, 'ticker': ticker, 'reason': _absent_reason(rows.get(key), ticker, had_ja, now_ts),
+                      'shownSeconds': max(0, int(now_ts - first))})
+    for key in changed:
+        ticker, has_ja, event, topic_only, first = current[key]
+        before = previous[key]
+        shown = max(0, int(now_ts - first))
+        if before[1] and not has_ja:
+            drops.append({'id': key, 'ticker': ticker, 'reason': 'ja-removed', 'shownSeconds': shown})
+        own = rows[key]['article'] if key in rows else None
+        if event and event != before[2] and event != own:
+            drops.append({'id': key, 'ticker': ticker, 'reason': 'same-event', 'by': event, 'shownSeconds': shown})
+        if topic_only and not before[3]:
+            drops.append({'id': key, 'ticker': ticker, 'reason': 'topic-only', 'shownSeconds': shown})
+    return sorted(drops, key=lambda d: -d['shownSeconds'])
+
+
+def drop_lines(drops, limit=DROP_TRACE_LINES):
+    """The log lines for ``drops`` (feed_drops): one `company-wire-dropped {json}` line each, at most ``limit``, then one
+    `company-wire-dropped-more <count>` line for the rest."""
+    lines = ['company-wire-dropped ' + json.dumps(drop, sort_keys=True, separators=(',', ':')) for drop in drops[:limit]]
+    if len(drops) > limit:
+        lines.append(f'company-wire-dropped-more {len(drops) - limit}')
+    return lines
 
 
 SHOWN_TEXT = ('title', 'publisher', 'summary_en', 'title_ja', 'short_ja', 'short_en', 'summary_ja')
