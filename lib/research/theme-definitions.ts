@@ -16,9 +16,9 @@ export type ThemeDefinition = { id: string; group: GroupId; ja: string; en: stri
 
 // Every name fits one line of the ranking and of the theme page's title at 360px, without a badge (owner, Dec 7 and Dec 17). Owner, Dec 17
 // (「金枠もないんだからさ」「全部確認して」「長すぎて2行にしないようにね」): clipped words are written out where the full name still fits one line
-// (太陽光・再生エネルギー in the owner's wording, 石油・ガス大手, 油田サービス, 資産運用・投資ファンド, バイオテクノロジー, 公益事業, ...); a full form
+// (太陽光・再生エネルギー in the owner's wording, 石油・ガス大手, 油田サービス, バイオテクノロジー, 公益事業, ...); a full form
 // that would wrap at 360px keeps its short form (暗号資産関連, "Asset managers & PE", "Infrastructure", "Machinery"). Established terms
-// stay (LNG, REIT, インフラ, レアメタル); 量子コンピュータ is written without the long vowel mark, as in the stock search; 「サイバーセキュリティ」 stays whole.
+// stay (LNG, REIT, インフラ, レアメタル, and 資産運用・PE: owner, Dec 17 「無駄に長くしなくていい」); 量子コンピュータ is written without the long vowel mark, as in the stock search; 「サイバーセキュリティ」 stays whole.
 // Under すべて / All a badge that no longer fits beside a long name stays out of view (themes.module.css .whoOneLine).
 export const THEMES: readonly ThemeDefinition[] = [
   { group: "tech", id: "ai-chips", ja: "AI半導体", en: "AI chips", tickers: ["NVDA", "AMD", "AVGO", "MRVL", "TSM", "ARM"] },
@@ -51,7 +51,7 @@ export const THEMES: readonly ThemeDefinition[] = [
   { group: "finance", id: "regional-banks", ja: "地方銀行", en: "Regional banks", tickers: ["KEY", "RF", "HBAN", "CFG", "FITB", "MTB"] },
   { group: "finance", id: "payments", ja: "決済", en: "Payments", tickers: ["V", "MA", "PYPL", "AXP", "COF"] },
   { group: "finance", id: "insurance", ja: "保険", en: "Insurance", tickers: ["PGR", "TRV", "CB", "ALL", "AIG"] },
-  { group: "finance", id: "asset-managers", ja: "資産運用・投資ファンド", en: "Asset managers & PE", tickers: ["BX", "KKR", "APO", "BLK", "ARES"] },
+  { group: "finance", id: "asset-managers", ja: "資産運用・PE", en: "Asset managers & PE", tickers: ["BX", "KKR", "APO", "BLK", "ARES"] },
   { group: "finance", id: "crypto", ja: "暗号資産関連", en: "Crypto & blockchain", tickers: ["COIN", "MSTR", "MARA", "CLSK", "RIOT"] },
   { group: "finance", id: "exchanges", ja: "取引所", en: "Exchanges", tickers: ["ICE", "CME", "NDAQ", "CBOE"] },
   // Health & biotech
