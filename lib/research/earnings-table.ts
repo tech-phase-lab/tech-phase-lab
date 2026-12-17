@@ -106,7 +106,8 @@ function valueOf(key: string, fact: ResultFact): { actual: TableRow["actual"]; p
   if (fact.value.endsWith("%") && /^-?\d+(?:\.\d+)?%$/.test(fact.value)) { const t = fact.value.replace(/^-/, "−"); return { actual: { ja: t, en: t }, parsed: null }; }
   const parsed = parseFigure(fact.value);
   if (!parsed) return null;
-  if (PER_SHARE.has(key)) return { actual: perShare(parsed.value, parsed.currency || "$"), parsed };
+  // a per-share amount outside EPS (Micron's quarterly dividend, Dec 17) is written as one
+  if (PER_SHARE.has(key) || /per share$/i.test(fact.en)) return { actual: perShare(parsed.value, parsed.currency || "$"), parsed };
   return { actual: { ja: moneyJa(parsed.value, parsed.currency || "$"), en: moneyEn(parsed.value, parsed.currency || "$") }, parsed };
 }
 

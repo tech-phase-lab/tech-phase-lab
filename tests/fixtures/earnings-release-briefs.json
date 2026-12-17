@@ -445,6 +445,189 @@
      }
     },
     {
+     "key": "operating-expenses",
+     "ja": "営業費用",
+     "en": "Operating expenses",
+     "value": "$1.738B",
+     "comparisons": {
+      "yearAgo": "$1.339B"
+     }
+    },
+    {
+     "key": "adjusted-operating-expenses",
+     "ja": "調整後営業費用",
+     "en": "Adjusted operating expenses",
+     "value": "$1.518B",
+     "comparisons": {
+      "yearAgo": "$1.133B"
+     }
+    },
+    {
+     "key": "adjusted-operating-income",
+     "ja": "調整後営業利益",
+     "en": "Adjusted operating income",
+     "value": "$33.681B",
+     "comparisons": {
+      "yearAgo": "$2.49B"
+     }
+    },
+    {
+     "key": "adjusted-net-income",
+     "ja": "調整後純利益",
+     "en": "Adjusted net income",
+     "value": "$28.857B",
+     "comparisons": {
+      "yearAgo": "$2.181B"
+     }
+    },
+    {
+     "key": "segment-cmbu-revenue",
+     "ja": "クラウドメモリー",
+     "en": "Cloud Memory",
+     "value": "$13.769B",
+     "comparisons": {
+      "yearAgo": "$3.386B"
+     }
+    },
+    {
+     "key": "segment-cmbu-gross-margin",
+     "ja": "クラウドメモリー 粗利益率",
+     "en": "Cloud Memory gross margin",
+     "value": "83%",
+     "comparisons": {
+      "yearAgo": "58%"
+     }
+    },
+    {
+     "key": "segment-cmbu-operating-margin",
+     "ja": "クラウドメモリー 営業利益率",
+     "en": "Cloud Memory operating margin",
+     "value": "78%",
+     "comparisons": {
+      "yearAgo": "46%"
+     }
+    },
+    {
+     "key": "segment-cdbu-revenue",
+     "ja": "コアデータセンター",
+     "en": "Core Data Center",
+     "value": "$11.524B",
+     "comparisons": {
+      "yearAgo": "$1.53B"
+     }
+    },
+    {
+     "key": "segment-cdbu-gross-margin",
+     "ja": "コアデータセンター 粗利益率",
+     "en": "Core Data Center gross margin",
+     "value": "87%",
+     "comparisons": {
+      "yearAgo": "38%"
+     }
+    },
+    {
+     "key": "segment-cdbu-operating-margin",
+     "ja": "コアデータセンター 営業利益率",
+     "en": "Core Data Center operating margin",
+     "value": "83%",
+     "comparisons": {
+      "yearAgo": "20%"
+     }
+    },
+    {
+     "key": "segment-mcbu-revenue",
+     "ja": "モバイル・クライアント",
+     "en": "Mobile & Client",
+     "value": "$11.521B",
+     "comparisons": {
+      "yearAgo": "$3.255B"
+     }
+    },
+    {
+     "key": "segment-mcbu-gross-margin",
+     "ja": "モバイル・クライアント 粗利益率",
+     "en": "Mobile & Client gross margin",
+     "value": "87%",
+     "comparisons": {
+      "yearAgo": "24%"
+     }
+    },
+    {
+     "key": "segment-mcbu-operating-margin",
+     "ja": "モバイル・クライアント 営業利益率",
+     "en": "Mobile & Client operating margin",
+     "value": "86%",
+     "comparisons": {
+      "yearAgo": "15%"
+     }
+    },
+    {
+     "key": "segment-aebu-revenue",
+     "ja": "車載・組み込み",
+     "en": "Auto & Embedded",
+     "value": "$4.634B",
+     "comparisons": {
+      "yearAgo": "$1.127B"
+     }
+    },
+    {
+     "key": "segment-aebu-gross-margin",
+     "ja": "車載・組み込み 粗利益率",
+     "en": "Auto & Embedded gross margin",
+     "value": "79%",
+     "comparisons": {
+      "yearAgo": "26%"
+     }
+    },
+    {
+     "key": "segment-aebu-operating-margin",
+     "ja": "車載・組み込み 営業利益率",
+     "en": "Auto & Embedded operating margin",
+     "value": "75%",
+     "comparisons": {
+      "yearAgo": "11%"
+     }
+    },
+    {
+     "key": "operating-cash-flow",
+     "ja": "営業キャッシュフロー",
+     "en": "Operating cash flow",
+     "value": "$25.388B",
+     "comparisons": {
+      "yearAgo": "$4.609B"
+     }
+    },
+    {
+     "key": "capex",
+     "ja": "設備投資（純額）",
+     "en": "Capital expenditures, net",
+     "value": "$7.084B",
+     "comparisons": {
+      "yearAgo": "$2.66B"
+     }
+    },
+    {
+     "key": "free-cash-flow",
+     "ja": "調整後フリーキャッシュフロー",
+     "en": "Adjusted free cash flow",
+     "value": "$18.304B",
+     "comparisons": {
+      "yearAgo": "$1.949B"
+     }
+    },
+    {
+     "key": "cash-and-investments",
+     "ja": "現金・有価証券",
+     "en": "Cash, investments and restricted cash",
+     "value": "$30.2B"
+    },
+    {
+     "key": "dividends",
+     "ja": "四半期配当（1株あたり）",
+     "en": "Quarterly dividend per share",
+     "value": "$0.15"
+    },
+    {
      "key": "gross-margin",
      "ja": "粗利益率",
      "en": "Gross margin",
@@ -463,12 +646,6 @@
      }
     },
     {
-     "key": "adjusted-net-income",
-     "ja": "調整後純利益",
-     "en": "Adjusted net income",
-     "value": "$28.86B"
-    },
-    {
      "key": "guidance-revenue",
      "ja": "次四半期見通し 売上高",
      "en": "Next-quarter guidance Revenue",
@@ -479,6 +656,30 @@
      "ja": "次四半期見通し 調整後EPS",
      "en": "Next-quarter guidance Adjusted EPS",
      "value": "$31.00 ± $1.00"
+    },
+    {
+     "key": "guidance-gross-margin",
+     "ja": "次四半期見通し 粗利益率",
+     "en": "Next-quarter guidance Gross margin",
+     "value": "86%"
+    },
+    {
+     "key": "guidance-operating-expenses",
+     "ja": "次四半期見通し 営業費用",
+     "en": "Next-quarter guidance Operating expenses",
+     "value": "$1.86B"
+    },
+    {
+     "key": "guidance-adjusted-operating-expenses",
+     "ja": "次四半期見通し 調整後営業費用",
+     "en": "Next-quarter guidance Adjusted operating expenses",
+     "value": "$1.65B"
+    },
+    {
+     "key": "guidance-eps",
+     "ja": "次四半期見通し EPS",
+     "en": "Next-quarter guidance EPS",
+     "value": "$30.73 ± $1.00"
     }
    ],
    "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000013/a2026q3ex991-pressrelease.htm",
@@ -546,6 +747,189 @@
      }
     },
     {
+     "key": "operating-expenses",
+     "ja": "営業費用",
+     "en": "Operating expenses",
+     "value": "$3.296B",
+     "comparisons": {
+      "yearAgo": "$1.4B"
+     }
+    },
+    {
+     "key": "adjusted-operating-expenses",
+     "ja": "調整後営業費用",
+     "en": "Adjusted operating expenses",
+     "value": "$2.568B",
+     "comparisons": {
+      "yearAgo": "$1.214B"
+     }
+    },
+    {
+     "key": "adjusted-operating-income",
+     "ja": "調整後営業利益",
+     "en": "Adjusted operating income",
+     "value": "$44.636B",
+     "comparisons": {
+      "yearAgo": "$3.955B"
+     }
+    },
+    {
+     "key": "adjusted-net-income",
+     "ja": "調整後純利益",
+     "en": "Adjusted net income",
+     "value": "$38.398B",
+     "comparisons": {
+      "yearAgo": "$3.469B"
+     }
+    },
+    {
+     "key": "segment-cmbu-revenue",
+     "ja": "クラウドメモリー",
+     "en": "Cloud Memory",
+     "value": "$16.283B",
+     "comparisons": {
+      "yearAgo": "$4.543B"
+     }
+    },
+    {
+     "key": "segment-cmbu-gross-margin",
+     "ja": "クラウドメモリー 粗利益率",
+     "en": "Cloud Memory gross margin",
+     "value": "83%",
+     "comparisons": {
+      "yearAgo": "59%"
+     }
+    },
+    {
+     "key": "segment-cmbu-operating-margin",
+     "ja": "クラウドメモリー 営業利益率",
+     "en": "Cloud Memory operating margin",
+     "value": "76%",
+     "comparisons": {
+      "yearAgo": "48%"
+     }
+    },
+    {
+     "key": "segment-cdbu-revenue",
+     "ja": "コアデータセンター",
+     "en": "Core Data Center",
+     "value": "$18.002B",
+     "comparisons": {
+      "yearAgo": "$1.577B"
+     }
+    },
+    {
+     "key": "segment-cdbu-gross-margin",
+     "ja": "コアデータセンター 粗利益率",
+     "en": "Core Data Center gross margin",
+     "value": "90%",
+     "comparisons": {
+      "yearAgo": "41%"
+     }
+    },
+    {
+     "key": "segment-cdbu-operating-margin",
+     "ja": "コアデータセンター 営業利益率",
+     "en": "Core Data Center operating margin",
+     "value": "85%",
+     "comparisons": {
+      "yearAgo": "25%"
+     }
+    },
+    {
+     "key": "segment-mcbu-revenue",
+     "ja": "モバイル・クライアント",
+     "en": "Mobile & Client",
+     "value": "$13.114B",
+     "comparisons": {
+      "yearAgo": "$3.76B"
+     }
+    },
+    {
+     "key": "segment-mcbu-gross-margin",
+     "ja": "モバイル・クライアント 粗利益率",
+     "en": "Mobile & Client gross margin",
+     "value": "90%",
+     "comparisons": {
+      "yearAgo": "36%"
+     }
+    },
+    {
+     "key": "segment-mcbu-operating-margin",
+     "ja": "モバイル・クライアント 営業利益率",
+     "en": "Mobile & Client operating margin",
+     "value": "88%",
+     "comparisons": {
+      "yearAgo": "29%"
+     }
+    },
+    {
+     "key": "segment-aebu-revenue",
+     "ja": "車載・組み込み",
+     "en": "Auto & Embedded",
+     "value": "$6.824B",
+     "comparisons": {
+      "yearAgo": "$1.434B"
+     }
+    },
+    {
+     "key": "segment-aebu-gross-margin",
+     "ja": "車載・組み込み 粗利益率",
+     "en": "Auto & Embedded gross margin",
+     "value": "84%",
+     "comparisons": {
+      "yearAgo": "31%"
+     }
+    },
+    {
+     "key": "segment-aebu-operating-margin",
+     "ja": "車載・組み込み 営業利益率",
+     "en": "Auto & Embedded operating margin",
+     "value": "79%",
+     "comparisons": {
+      "yearAgo": "20%"
+     }
+    },
+    {
+     "key": "operating-cash-flow",
+     "ja": "営業キャッシュフロー",
+     "en": "Operating cash flow",
+     "value": "$43.973B",
+     "comparisons": {
+      "yearAgo": "$5.73B"
+     }
+    },
+    {
+     "key": "capex",
+     "ja": "設備投資（純額）",
+     "en": "Capital expenditures, net",
+     "value": "$10.774B",
+     "comparisons": {
+      "yearAgo": "$4.927B"
+     }
+    },
+    {
+     "key": "free-cash-flow",
+     "ja": "調整後フリーキャッシュフロー",
+     "en": "Adjusted free cash flow",
+     "value": "$33.199B",
+     "comparisons": {
+      "yearAgo": "$803M"
+     }
+    },
+    {
+     "key": "cash-and-investments",
+     "ja": "現金・有価証券",
+     "en": "Cash, investments and restricted cash",
+     "value": "$73.48B"
+    },
+    {
+     "key": "dividends",
+     "ja": "四半期配当（1株あたり）",
+     "en": "Quarterly dividend per share",
+     "value": "$0.15"
+    },
+    {
      "key": "gross-margin",
      "ja": "粗利益率",
      "en": "Gross margin",
@@ -574,6 +958,36 @@
      "ja": "次四半期見通し 調整後EPS",
      "en": "Next-quarter guidance Adjusted EPS",
      "value": "$38.15 ± $1.00"
+    },
+    {
+     "key": "guidance-gross-margin",
+     "ja": "次四半期見通し 粗利益率",
+     "en": "Next-quarter guidance Gross margin",
+     "value": "85.95%"
+    },
+    {
+     "key": "guidance-adjusted-gross-margin",
+     "ja": "次四半期見通し 調整後粗利益率",
+     "en": "Next-quarter guidance Adjusted gross margin",
+     "value": "86.25%"
+    },
+    {
+     "key": "guidance-operating-expenses",
+     "ja": "次四半期見通し 営業費用",
+     "en": "Next-quarter guidance Operating expenses",
+     "value": "$2.31B"
+    },
+    {
+     "key": "guidance-adjusted-operating-expenses",
+     "ja": "次四半期見通し 調整後営業費用",
+     "en": "Next-quarter guidance Adjusted operating expenses",
+     "value": "$2.06B"
+    },
+    {
+     "key": "guidance-eps",
+     "ja": "次四半期見通し EPS",
+     "en": "Next-quarter guidance EPS",
+     "value": "$37.84 ± $1.00"
     }
    ],
    "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000018/a2026q4ex991-pressrelease.htm",

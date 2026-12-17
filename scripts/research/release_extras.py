@@ -11,6 +11,7 @@ Rules (no model, no estimate):
 - the prior-year figure is kept only when the same sentence states it ("compared to $283.6 million");
 - a stated growth rate ("grew 25% year-over-year") is kept as the release states it.
 """
+import json
 import re
 from decimal import Decimal
 
@@ -954,6 +955,173 @@ def cash_flow_sentences(flat):
     return out
 
 
+MU_CELL = r'\$? ?(\(?[\d,]+\)?)'
+MU_PCT = r'(\d+(?:\.\d+)?) ?%'
+# Micron's business units as its 'Quarterly Business Unit Financial Results' table names them (fiscal 2026 onwards)
+MU_UNITS = (('cmbu', 'Cloud Memory', ('クラウドメモリー', 'Cloud Memory')),
+            ('cdbu', 'Core Data Center', ('コアデータセンター', 'Core Data Center')),
+            ('mcbu', 'Mobile and Client', ('モバイル・クライアント', 'Mobile & Client')),
+            ('aebu', 'Automotive and Embedded', ('車載・組み込み', 'Auto & Embedded')))
+
+
+def _mu_millions(cell):
+    """'(10,774)' -> Decimal(10774) as a positive outflow; '33,199' -> Decimal(33199)."""
+    return Decimal(cell.strip('()').replace(',', ''))
+
+
+def _mu_money(value):
+    return flash.money_millions(value)
+
+
+def _mu_section(flat, label, fn):
+    try:
+        return fn()
+    except Exception:  # noqa: BLE001 - one unreadable section never takes the others (or the flash) down
+        print(json.dumps({'event': 'micron-extra-unreadable', 'section': label}), flush=True)
+        return []
+
+
+def micron_tables(flat, period):
+    """Micron's results release (owner, Dec 17: 「取得できる範囲は全部書くように」): everything its fixed tables print beyond the
+    statement the table parser reads. Each section is read on its own and left out when its layout or totals do not check out:
+    - 'Quarterly Financial Results': GAAP and non-GAAP operating expenses, non-GAAP operating income and net income;
+    - 'Quarterly Business Unit Financial Results': revenue of the four units (their sum must be the quarter's revenue) with their
+      gross and operating margins;
+    - the cash-flow reconciliation: operating cash flow, capital expenditures (net) and adjusted free cash flow (OCF - capex = FCF);
+    - cash, marketable investments and restricted cash, and the quarterly dividend declared;
+    - the Business Outlook table: gross margin, operating expenses and GAAP EPS (the revenue and non-GAAP EPS come from the parser).
+    Every figure is the release's own; nothing is computed except the checks."""
+    if 'micron technology' not in flat[:4000].lower() or not period:
+        return []
+    m = re.fullmatch(r'Q([1-4]) FY(20\d\d)', period)
+    if not m:
+        return []
+    quarter, year = int(m.group(1)), int(m.group(2))
+    tag = f'FQ{quarter}-{year % 100:02d}'
+    out = []
+
+    def summary():
+        at = flat.find('Quarterly Financial Results (in millions')
+        if at < 0:
+            return []
+        block = flat[at:at + 1200]
+        if not re.search(r'GAAP\(\d\) Non-GAAP\(\d\) ' + tag + r' FQ\d-\d\d FQ\d-\d\d ' + tag, block):
+            return []
+        six = r' ' + r' '.join([r'\$? ?([\d,]+)'] * 6)
+        row = lambda label: re.search(r'(?<![\w-])' + label + six + r'(?![\d,])', block)
+        revenue, opex, op, net = row('Revenue'), row('Operating expenses'), row('Operating income'), row('Net income')
+        if not (revenue and opex and op and net):
+            return []
+        r = [_mu_millions(c) for c in revenue.groups()]
+        e, o, n = ([_mu_millions(c) for c in x.groups()] for x in (opex, op, net))
+        gross = row('Gross margin')
+        if not gross:
+            return []
+        g = [_mu_millions(c) for c in gross.groups()]
+        # each basis: gross margin - operating expenses = operating income, for this quarter and a year earlier
+        if r[0] != r[3] or any(abs(g[i] - e[i] - o[i]) > 1 for i in (0, 2, 3, 5)):
+            return []
+        return [('operating-expenses', _mu_money(e[0]), _mu_money(e[2]), None, ('営業費用', 'Operating expenses')),
+                ('adjusted-operating-expenses', _mu_money(e[3]), _mu_money(e[5]), None, ('調整後営業費用', 'Adjusted operating expenses')),
+                ('adjusted-operating-income', _mu_money(o[3]), _mu_money(o[5]), None),
+                ('adjusted-net-income', _mu_money(n[3]), _mu_money(n[5]), None)]
+
+    def units():
+        at = flat.find('Quarterly Business Unit Financial Results')
+        if at < 0:
+            return []
+        block = flat[at:at + 1400]
+        if not block.startswith('Quarterly Business Unit Financial Results ' + tag):
+            return []
+        total = re.search(r'Quarterly Financial Results \(in millions[^$]{0,200}?Revenue \$ ([\d,]+) \$ [\d,]+ \$ ([\d,]+)', flat)
+        facts, now, ago = [], Decimal(0), Decimal(0)
+        for code, name, labels in MU_UNITS:
+            rev = re.search(name + r' Business Unit Revenue \$ ([\d,]+) \$ [\d,]+ \$ ([\d,]+)(?: Gross margin ' + MU_PCT + r' ' + MU_PCT + r' '
+                            + MU_PCT + r'(?: Operating margin ' + MU_PCT + r' ' + MU_PCT + r' ' + MU_PCT + r')?)?', block)
+            if not rev:
+                return []
+            cur, prior = _mu_millions(rev.group(1)), _mu_millions(rev.group(2))
+            now, ago = now + cur, ago + prior
+            ja, en = labels
+            facts.append((f'segment-{code}-revenue', _mu_money(cur), _mu_money(prior), None, labels))
+            if rev.group(3):
+                facts.append((f'segment-{code}-gross-margin', rev.group(3) + '%', rev.group(5) + '%', None, (ja + ' 粗利益率', en + ' gross margin')))
+            if rev.group(6):
+                facts.append((f'segment-{code}-operating-margin', rev.group(6) + '%', rev.group(8) + '%', None, (ja + ' 営業利益率', en + ' operating margin')))
+        # the four units are nearly the whole company: their revenue adds up to the quarter's, less a small unprinted remainder
+        # ('All Other': $6M of $54,229M in Q4 FY26); a misread row is far outside half a percent
+        if not total:
+            return []
+        for units_sum, whole in ((now, _mu_millions(total.group(1))), (ago, _mu_millions(total.group(2)))):
+            if not -4 <= whole - units_sum <= max(Decimal(4), whole * Decimal('0.005')):
+                return []
+        return facts
+
+    def cash_flow():
+        at = flat.find('GAAP net cash provided by operating activities')
+        if at < 0:
+            return []
+        block = flat[at:at + 900]
+        three = r' \$? ?(\(?[\d,]+\)?) \$? ?(\(?[\d,]+\)?) \$? ?(\(?[\d,]+\)?)'
+        ocf = re.match(r'GAAP net cash provided by operating activities' + three, block)
+        capex = re.search(r'Investments in capital expenditures, net' + three, block)
+        fcf = re.search(r'Adjusted free cash flow' + three, block)
+        if not (ocf and capex and fcf) or any(c.startswith('(') for c in (*ocf.groups(), *fcf.groups())):
+            return []
+        o, c, f = ([_mu_millions(x) for x in m.groups()] for m in (ocf, capex, fcf))
+        if any(abs(o[i] - c[i] - f[i]) > 1 for i in (0, 2)):
+            return []
+        # the highlights state the quarter's capex in billions ("$10.77 billion for the fourth quarter"): it must agree
+        stated = re.search(r'Investments in capital expenditures, net(?:\(\d\))? were \$(\d+(?:\.\d+)?) billion for the', flat)
+        if stated and abs(Decimal(stated.group(1)) * 1000 - c[0]) > Decimal('5.5'):
+            return []
+        return [('operating-cash-flow', _mu_money(o[0]), _mu_money(o[2]), None),
+                ('capex', _mu_money(c[0]), _mu_money(c[2]), None, ('設備投資（純額）', 'Capital expenditures, net')),
+                ('free-cash-flow', _mu_money(f[0]), _mu_money(f[2]), None, ('調整後フリーキャッシュフロー', 'Adjusted free cash flow'))]
+
+    def cash_and_dividend():
+        facts = []
+        # 'cash, marketable investments, and restricted cash' (Q4 FY26); 'cash, marketable investments in debt securities, and restricted
+        # cash' (Q1 FY27)
+        cash = re.findall(r'Micron ended the (?:year|quarter) with cash, marketable investments(?: in debt securities)?, and restricted cash of '
+                          r'\$(\d+(?:\.\d+)?) billion', flat)
+        if len(cash) == 1:
+            facts.append(('cash-and-investments', f'${cash[0]}B', None, None, ('現金・有価証券', 'Cash, investments and restricted cash')))
+        dividend = re.findall(r'declared a quarterly dividend of \$(\d+\.\d\d) per share', flat)
+        if len(set(dividend)) == 1:
+            facts.append(('dividends', f'${dividend[0]}', None, None, ('四半期配当（1株あたり）', 'Quarterly dividend per share')))
+        return facts
+
+    def outlook():
+        want = f'FQ{quarter % 4 + 1}-{(year + (quarter == 4)) % 100:02d}'
+        at = flat.find('Business Outlook The following table presents Micron')
+        if at < 0:
+            return []
+        block = flat[at:at + 700]
+        if (want + ' GAAP') not in block:
+            return []
+        facts = []
+        gm = re.search(r'Gross margin Approximately ' + MU_PCT + r'(?: Approximately ' + MU_PCT + r')?(?= Operating expenses)', block)
+        if gm and not gm.group(2):
+            # one figure for both bases (Q1 FY27: 'Gross margin Approximately 87%'): the outlook as printed, no basis named
+            facts.append(('guidance-gross-margin', gm.group(1) + '%', None, None, ('次四半期見通し 粗利益率', 'Next-quarter guidance Gross margin')))
+        elif gm:
+            facts += [('guidance-gross-margin', gm.group(1) + '%', None, None, ('次四半期見通し 粗利益率', 'Next-quarter guidance Gross margin')),
+                      ('guidance-adjusted-gross-margin', gm.group(2) + '%', None, None, ('次四半期見通し 調整後粗利益率', 'Next-quarter guidance Adjusted gross margin'))]
+        opex = re.search(r'Operating expenses Approximately \$(\d+(?:\.\d+)?) billion Approximately \$(\d+(?:\.\d+)?) billion', block)
+        if opex:
+            facts += [('guidance-operating-expenses', f'${opex.group(1)}B', None, None, ('次四半期見通し 営業費用', 'Next-quarter guidance Operating expenses')),
+                      ('guidance-adjusted-operating-expenses', f'${opex.group(2)}B', None, None, ('次四半期見通し 調整後営業費用', 'Next-quarter guidance Adjusted operating expenses'))]
+        eps = re.search(r'Diluted earnings per share \$(\d+\.\d\d) \u00b1 \$(\d+\.\d\d) \$\d+\.\d\d \u00b1 \$\d+\.\d\d', block)
+        if eps:
+            facts.append(('guidance-eps', f'${eps.group(1)} \u00b1 ${eps.group(2)}', None, None, ('次四半期見通し EPS', 'Next-quarter guidance EPS')))
+        return facts
+
+    for label, fn in (('summary', summary), ('units', units), ('cash-flow', cash_flow), ('cash', cash_and_dividend), ('outlook', outlook)):
+        out += _mu_section(flat, label, fn)
+    return out
+
+
 def supplement(text, parsed):
     """`parsed` with the extra figures appended (keys it already has are kept as they are). Never raises: on any error the
     table parser's result is returned unchanged."""
@@ -976,7 +1144,7 @@ def supplement(text, parsed):
         period = parsed.get('period')
         more = oracle_reconciliation(flat) + reconciled_non_gaap(flat, parsed['facts']) + cash_flow_sentences(flat)
         outlook_more = oracle_outlook(flat, period) + eps_targets(flat, period) + margin_outlooks(flat, period)
-        for fact in [(*f, None) if len(f) == 3 else f for f in parsed.get('tables', [])] + table_margins(flat) + nebius_statement(flat) + broadcom_highlights(flat) + tsmc_table(flat) + more + sentence_facts(head) + table_guidance(flat) + stated + common + outlook_more:
+        for fact in [(*f, None) if len(f) == 3 else f for f in parsed.get('tables', [])] + micron_tables(flat, period) + table_margins(flat) + nebius_statement(flat) + broadcom_highlights(flat) + tsmc_table(flat) + more + sentence_facts(head) + table_guidance(flat) + stated + common + outlook_more:
             if fact[0] in have:
                 # the same figure without its year-earlier value: a table that prints both fills it in (TSMC's gross margin)
                 i = next(i for i, f in enumerate(facts_now) if f[0] == fact[0])
