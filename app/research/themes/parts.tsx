@@ -122,9 +122,9 @@ export function DivergingChart({ rows, ja, mono = false, onSelect }: { rows: Cha
     <div className={styles.scale}><span className={styles.scaleDown}>← {ja ? "下落" : "Down"} {falling}</span><span className={styles.scaleZero}>0</span><span className={styles.scaleUp}>{ja ? "上昇" : "Up"} {rows.length - falling} →</span></div>
     <ol>{rows.map(row => { const content = <>
         {row.rank !== undefined && <span className={`${styles.rankDot} ${row.rank === 1 ? styles.rankGold : ""}`}>{row.rank}</span>}
-        {/* English: the badge always takes the line under the name, so every row has the same shape (owner, Dec 17: some EN rows were one line,
-            others two). Japanese is unchanged. */}
-        <span className={`${styles.who} ${row.rank === undefined ? styles.whoWide : ""} ${row.tag && !ja ? styles.whoStacked : ""}`}><strong className={mono ? styles.ticker : undefined}>{row.name}</strong>{row.sub && <span className={styles.sub}>{row.sub}</span>}{row.tag && <em className={styles.tag}>{row.tag}</em>}</span>
+        {/* With a genre badge (すべて / All), the row stays one line: a badge that would not fit beside the name is left out of view instead of
+            taking a second line (owner, Dec 17: 「2行はやめてくれ。全部1行統一」). */}
+        <span className={`${styles.who} ${row.rank === undefined ? styles.whoWide : ""} ${row.tag ? styles.whoOneLine : ""}`}><strong className={mono ? styles.ticker : undefined}>{row.name}</strong>{row.sub && <span className={styles.sub}>{row.sub}</span>}{row.tag && <em className={styles.tag}>{row.tag}</em>}</span>
         <span className={`${styles.figure} ${toneClass(row.value)}`}>{signed(row.value)}</span>
         <span className={styles.track} aria-hidden="true"><i className={styles.mid} />
           <b className={`${styles.bar} ${shown(row.value) < 0 ? styles.barDown : styles.barUp}`} style={{ width: `${Math.abs(row.value) / widest * 48}%` }} /></span>
