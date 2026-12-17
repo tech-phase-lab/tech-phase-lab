@@ -5,7 +5,7 @@ import { ProLockCard } from "../treasure-hunt/screen";
 import PageHeading from "../page-heading";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount, useResearchOwner } from "../member-display-provider";
 import { useResearchLanguage } from "../use-research-language";
-import { GROUPS, THEMES, groupOf, themesOf, tickersOf, type GroupFilter } from "@/lib/research/theme-definitions";
+import { GROUPS, THEMES, rowTag, themesOf, tickersOf, type GroupFilter } from "@/lib/research/theme-definitions";
 import { rankThemes, sampleStockReturns } from "@/lib/research/theme-ranking";
 import { themeDetailHref, themeGroupParam } from "@/lib/research/theme-return";
 import { BasisLine, DataProblem, DivergingChart, PeriodPills, UpdateLine, usePeriod, useThemeData, type ThemeData } from "./parts";
@@ -139,7 +139,7 @@ export default function ThemeRankingScreen() {
       {(state === "error" || state === "sign-in" || state === "pro-required") && !sample && <DataProblem state={state} ja={ja} onRetry={retry} />}
       {((state === "ready" && data) || sample) && shown && <>
         {sample && <p role="status" className={styles.sample}><b>SAMPLE</b>{t("見た目の確認用の見本です。実際の株価ではありません（運営者のみに表示）", "A look at the finished screen with made-up numbers — not real prices (owner only).")}<button type="button" onClick={() => setSample(false)}>{t("閉じる", "Close")}</button></p>}
-        {rows.length ? <DivergingChart ja={ja} rows={rows.map(row => ({ id: row.id, rank: row.rank, value: row.value, href: themeDetailHref(row.id, group), name: ja ? row.ja : row.en, tag: ja ? groupOf(row.group)?.ja : groupOf(row.group)?.tag }))} />
+        {rows.length ? <DivergingChart ja={ja} rows={rows.map(row => ({ id: row.id, rank: row.rank, value: row.value, href: themeDetailHref(row.id, group), name: ja ? row.ja : row.en, tag: rowTag(row.group, group, ja) }))} />
           : <p className={styles.empty}>{t("この期間のランキングを作れるだけのデータがありません。", "Not enough data to rank this period.")}</p>}
         <div className={styles.fine}>
           {!sample && <UpdateLine data={shown} ja={ja} />}

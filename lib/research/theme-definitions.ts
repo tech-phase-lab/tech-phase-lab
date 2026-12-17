@@ -1,15 +1,16 @@
 /** Theme Ranking (PRO): the high-tech themes and their member stocks, edited here and nowhere else.
  * Equal-weighted: every member counts the same, so one large stock cannot decide a theme's rank. */
 export type GroupId = "tech" | "resources" | "finance" | "health" | "consumer" | "defensive" | "industrials";
-/** `tag`: the short English badge on a ranking row (owner, Dec 17: 「略すなりさ」); `en` stays the genre wheel's and the theme page's name. */
-export const GROUPS: readonly { id: GroupId; ja: string; en: string; tag: string }[] = [
-  { id: "tech", ja: "ハイテク", en: "Technology", tag: "Technology" },
-  { id: "resources", ja: "資源・エネルギー", en: "Energy & natural resources", tag: "Energy" },
-  { id: "finance", ja: "金融", en: "Financials", tag: "Financials" },
-  { id: "health", ja: "ヘルスケア・バイオ", en: "Healthcare & biotech", tag: "Healthcare" },
-  { id: "consumer", ja: "消費・小売", en: "Consumer & retail", tag: "Consumer" },
-  { id: "defensive", ja: "高配当", en: "High dividend", tag: "High dividend" },
-  { id: "industrials", ja: "産業・防衛", en: "Industrials & defense", tag: "Industrials" },
+/** `tagJa` / `tag`: the short badge on a ranking row, shown only under すべて / All (owner, Dec 17: 「ハイテク選んだら全部ハイテクだろ？」
+ * 「全部1行統一」). `ja` / `en` stay the genre wheel's and the theme page's names. */
+export const GROUPS: readonly { id: GroupId; ja: string; en: string; tagJa: string; tag: string }[] = [
+  { id: "tech", ja: "ハイテク", en: "Technology", tagJa: "ハイテク", tag: "Tech" },
+  { id: "resources", ja: "資源・エネルギー", en: "Energy & natural resources", tagJa: "資源", tag: "Energy" },
+  { id: "finance", ja: "金融", en: "Financials", tagJa: "金融", tag: "Financials" },
+  { id: "health", ja: "ヘルスケア・バイオ", en: "Healthcare & biotech", tagJa: "ヘルスケア", tag: "Health" },
+  { id: "consumer", ja: "消費・小売", en: "Consumer & retail", tagJa: "消費", tag: "Consumer" },
+  { id: "defensive", ja: "高配当", en: "High dividend", tagJa: "高配当", tag: "High dividend" },
+  { id: "industrials", ja: "産業・防衛", en: "Industrials & defense", tagJa: "産業", tag: "Industry" },
 ];
 export type ThemeDefinition = { id: string; group: GroupId; ja: string; en: string; tickers: readonly string[] };
 
@@ -80,5 +81,11 @@ export const THEME_TICKERS: readonly string[] = [...new Set(THEMES.flatMap(theme
 export type GroupFilter = GroupId | "all";
 export const isGroupFilter = (value: unknown): value is GroupFilter => value === "all" || isGroupId(value);
 export const groupOf = (id: string) => GROUPS.find(group => group.id === id);
+/** A ranking row's genre badge: only under すべて / All (a chosen genre would put the same badge on every row). */
+export const rowTag = (group: GroupId, filter: GroupFilter, ja: boolean) => {
+  if (filter !== "all") return undefined;
+  const found = groupOf(group);
+  return found && (ja ? found.tagJa : found.tag);
+};
 export const themeById = (id: string) => THEMES.find(theme => theme.id === id);
 export const isGroupId = (value: unknown): value is GroupId => GROUPS.some(group => group.id === value);
