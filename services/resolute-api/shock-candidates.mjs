@@ -584,12 +584,13 @@ export function publishedArticle(candidate,{stars,source,moves,edition,rizel=nul
  return parseRiskArticle({id:candidate.id,url:candidate.url,publishedAt:candidate.publishedAt,market,stars,ja:candidate.ja,en:candidate.en,quoteId:null,
   judge:{source:candidate.suggested.by,reason:candidate.suggested.reason},pick:{source},...(rizel?{rizel}:{})});
 }
-/** A story the owner added, as a published article: the owner's text and ★, no measured numbers, with its RIZEL line. */
+/** A story the owner added, as a published article: the owner's text and ★, with its RIZEL line; no measured numbers unless the story
+ * carries the day's reading (HQ's stories, Dec 18: 今日やること read a +4% day as flat because these had none). */
 export const ADDED_FALLBACK_URL='https://techphase.app/resolute/news';
 export function addedArticle(added,day){
  const date=new Date(added.addedAt),tokyo=new Date(date.getTime()+9*3600000),ja=`${tokyo.getUTCFullYear()}年${tokyo.getUTCMonth()+1}月${tokyo.getUTCDate()}日`,en=new Intl.DateTimeFormat('en-US',{timeZone:'Asia/Tokyo',year:'numeric',month:'long',day:'numeric'}).format(date);
  const source=added.publisher??(added.url?new URL(added.url).hostname.replace(/^www\./,''):'RESOLUTE');
- return parseRiskArticle({id:hash(`resolute-owner-added:${day}:${added.id}`),url:added.url??ADDED_FALLBACK_URL,publishedAt:added.addedAt,market:{index:'nas100',session:null,reading:null},stars:added.stars,
+ return parseRiskArticle({id:hash(`resolute-owner-added:${day}:${added.id}`),url:added.url??ADDED_FALLBACK_URL,publishedAt:added.addedAt,market:added.market??{index:'nas100',session:null,reading:null},stars:added.stars,
   ja:withClosingQuestion({title:added.ja.title,source,content:added.ja.summary,date:ja},'ja'),en:withClosingQuestion({title:added.en.title,source,content:added.en.summary,date:en},'en'),quoteId:null,pick:{source:'owner'}});
 }
 /** Publishes the day: the owner's picks when they arrived by the deadline (candidates and the owner's own added stories), else the service's own top picks from all the news up to

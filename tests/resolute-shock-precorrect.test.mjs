@@ -87,3 +87,62 @@ test('a refused story request is not a crash; other failures still are (owner, D
   const src=(await import('node:fs')).readFileSync(new URL('../scripts/resolute-shock-precorrect.mjs', import.meta.url),'utf8');
   assert.match(src,/process\.exitCode=REFUSED_STEPS\.has\(e\?\.step\)&&e instanceof FixError\?0:1/);
 });
+
+// Dec 18: the owner's title and RIZEL line for the published 12/18 story 1, and the day's readings for HQ's stories.
+test('Dec 18: replace mode rewrites story 1 of a published day, keeps stories 2 and 3, and gives every story the day\'s reading', async () => {
+ const {replacePublished,main}=await import('../scripts/resolute-shock-precorrect.mjs');
+ const {addedArticle}=await import('../services/resolute-api/shock-candidates.mjs');
+ const {parseAdded}=await import('../lib/resolute/shock-picks.ts');
+ const {newsOf}=await import('../lib/resolute/today-plan-facts.ts');
+ const {todayDirection}=await import('../lib/resolute/today-plan.ts');
+ const {readFileSync}=await import('node:fs');
+ const file=JSON.parse(readFileSync(new URL('../data/resolute-shock-precorrect.json',import.meta.url),'utf8'));
+ const day='2026-12-18',now=new Date('2026-12-17T23:40:00Z');
+ const old=file.expect.map((t,i)=>({...addedArticle(parseAdded({id:'o'+String(i).repeat(20),url:`https://example.com/${i}`,publisher:'P',ja:{title:t,summary:'要約です。'},en:{title:'T',summary:'S.'},stars:i===2?4:3,addedAt:'2026-12-17T21:00:00Z'}),day),rizel:{ja:`線${i}です。`,en:'Line.',by:'ai'}}));
+ assert.equal(todayDirection(newsOf(old)).direction,'flat','before: no reading, a +4% day reads flat');
+ const reading={from:'2026-12-16',nas100:{changePercent:4.1,multiple:3,same:90,total:100},sox:{changePercent:6.2,multiple:3,same:38,total:40},fearChange:-20};
+ const cand={id:'c'.repeat(64),rank:1,group:'company',publishedAt:'2026-12-17T15:00:00Z',url:'https://example.com/n',source:{title:'Nvidia',tickers:['NVDA'],publisher:'R'},suggested:{stars:4,by:'ai',reason:{ja:'理由',en:'r'}},
+  ja:{title:'エヌビディア',source:'R',content:'要約です。',date:'2026年12月18日'},en:{title:'Nvidia',source:'R',content:'Summary.',date:'December 18, 2026'},
+  market:{index:'company',session:'2026-12-17',reading:{...reading,company:{changePercent:12.1,multiple:4,intraday:12.5}},company:{ticker:'NVDA',basket:'sox'}}};
+ let stored=old;const writes=[];
+ const client=()=>({connect:async()=>{},end:async()=>{},query:async(sql,args)=>{
+  if(/current_database/.test(sql))return {rows:[{name:'resolute'}]};
+  if(/^SELECT articles FROM resolute\.risk_days/.test(sql))return {rows:[{articles:stored}]};
+  if(/^SELECT candidates/.test(sql))return {rows:[{candidates:[cand]}]};
+  if(/today_plans/.test(sql))return {rows:[{headline:'むやみに動かない',n:5}]};
+  if(/^UPDATE resolute\.risk_days/.test(sql)){writes.push(args);assert.equal(args[3],JSON.stringify(stored));stored=JSON.parse(args[1]);return {rows:[{day}]};}
+  return {rows:[]};}});
+ const env={RESOLUTE_SHOCK_PRECORRECT_DB_URL:'postgresql://u:p@postgres.railway.internal:5432/resolute'};
+ const dry=await main(env,client,()=>{},()=>JSON.stringify(file),now);
+ assert.equal(dry.state,'REPLACE_DRY_RUN');assert.equal(writes.length,0);
+ assert.deepEqual(dry.after.map(a=>a.title),['マイクロン決算、全て予想超えだが時間外-5%',file.expect[1],file.expect[2]]);
+ assert.equal(dry.after[0].rizel,'期待値が大きすぎたのと、直前の相場で約8%上昇したことによる利確売りと予想。大事なのは今夜の米国市場。それまでは慌てない。');
+ assert.equal(dry.after[0].rizelBy,'owner');
+ assert.ok(dry.checks[0].ok&&dry.checks[0].rizelParse&&dry.checks[0].titleLength===22);
+ assert.deepEqual(dry.after.map(a=>a.market.index),['company','nas100','company']);
+ assert.equal(dry.after[2].market.own,12.1,'NVDA gets its own measured move');
+ assert.equal(dry.direction.after.direction,'up');
+ assert.deepEqual(dry.after.map(a=>a.stars),[3,3,4]);
+ for(const i of [1,2])assert.deepEqual([dry.after[i].summary,dry.after[i].rizel],[dry.before[i].summary,dry.before[i].rizel]);
+ const r=await replacePublished(client(),{...file,mode:'replace-apply'},true,now);
+ assert.equal(r.state,'REPLACED');assert.equal(writes.length,1);
+ assert.equal(stored[0].id,old[0].id);assert.match(stored[0].ja.content,/約5%下落しました。\nこのニュースで/);
+ assert.equal((await replacePublished(client(),file,true,now)).state,'NOTHING_TO_DO','a second run changes nothing');
+ stored=old.slice(0,2);
+ await assert.rejects(replacePublished(client(),file,false,now),e=>e.step==='unexpected-edition');
+ assert.equal((await main(env,()=>{throw Error('no connection on another day');},()=>{},()=>JSON.stringify({...file,day:'2026-12-17'}),now)).state,'DISABLED');
+});
+test('Dec 18: an HQ story saved before the publish carries the day\'s reading into the published article', async () => {
+ const {readStories}=await import('../scripts/resolute-shock-precorrect.mjs');
+ assert.throws(()=>readStories(JSON.stringify([{...story,market:{index:'dow'}}]),DAY,NOW),e=>e.step==='invalid-stories');
+ const reading={from:'2026-12-15',nas100:{changePercent:-0.9,multiple:1,same:60,total:100},sox:null,fearChange:5};
+ const cand={..._cand('f'.repeat(64)),ja:{title:'記事',source:'R',content:'要約です。',date:'2026年12月17日'},en:{title:'Story',source:'R',content:'Summary.',date:'December 16, 2026'},market:{index:'nas100',session:'2026-12-16',reading}};
+ const row={candidates:[cand],added:[],planned:[],revision:1,published_at:null};
+ const env={RESOLUTE_SHOCK_PRECORRECT_DAY:DAY,RESOLUTE_SHOCK_PRECORRECT_STORIES:JSON.stringify([{...story,market:{index:'nas100'}}])};
+ const c=client(row);const r=await runFix(c,'apply',env,NOW);
+ assert.equal(r.publish[0].market.nas100,-0.9);
+ const after={...row,picks:JSON.parse(c.saved[0][1]),added:JSON.parse(c.saved[0][2]),picked_at:c.saved[0][3]};
+ const {articles}=redoPublishedArticles({row:after,day:DAY});
+ assert.equal(articles[0].market.reading.nas100.changePercent,-0.9);
+ assert.equal(articles[0].market.session,'2026-12-16');
+});

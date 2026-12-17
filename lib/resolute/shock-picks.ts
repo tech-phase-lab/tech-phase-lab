@@ -47,7 +47,9 @@ export function parseCandidate(v: unknown): ShockCandidate {
 }
 /** A story the owner added (owner, Nov 27: sometimes none of the candidates can be published): drafted from the owner's screenshots
  * and / or pasted text (the owner may edit the draft), with the owner's ★. `url` is the source link when the owner gave one. */
-export type AddedStory = { id: string; url: string | null; publisher: string | null; ja: { title: string; summary: string }; en: { title: string; summary: string }; stars: number; addedAt: string };
+/** market (HQ's stories, Dec 18): the day's measured reading the story is shown with (a candidate's own market, or the day's index /
+ * basket reading), so the edition's direction counts it like a candidate story. Absent: published unmeasured (as before). */
+export type AddedStory = { id: string; url: string | null; publisher: string | null; ja: { title: string; summary: string }; en: { title: string; summary: string }; stars: number; addedAt: string; market?: RiskMarket };
 const ADDED_ID = /^o[a-f0-9]{20}$/, SUMMARY = /^[^<>\u0000]{1,400}$/;
 export function parseAdded(v: unknown): AddedStory {
   const x = v as AddedStory;
@@ -56,7 +58,7 @@ export function parseAdded(v: unknown): AddedStory {
   if (x.url !== null && x.url !== undefined) { const u = new URL(x.url); if (u.protocol !== 'https:' || u.username || u.password || u.href.length > 2048) throw Error('INVALID_ADDED'); url = u.href; }
   if (!(x.publisher === null || x.publisher === undefined || typeof x.publisher === 'string' && TEXT.test(x.publisher))) throw Error('INVALID_ADDED');
   for (const l of ['ja', 'en'] as const) { const c = x[l]; if (!c || typeof c.title !== 'string' || !TEXT.test(c.title.trim()) || typeof c.summary !== 'string' || !SUMMARY.test(c.summary.trim())) throw Error('INVALID_ADDED'); }
-  return { id: x.id, url, publisher: x.publisher?.trim() || null, ja: { title: x.ja.title.trim(), summary: x.ja.summary.trim() }, en: { title: x.en.title.trim(), summary: x.en.summary.trim() }, stars: x.stars, addedAt: new Date(x.addedAt).toISOString() };
+  return { id: x.id, url, publisher: x.publisher?.trim() || null, ja: { title: x.ja.title.trim(), summary: x.ja.summary.trim() }, en: { title: x.en.title.trim(), summary: x.en.summary.trim() }, stars: x.stars, addedAt: new Date(x.addedAt).toISOString(), ...(x.market !== undefined && x.market !== null ? { market: parseRiskMarket(x.market) } : {}) };
 }
 /** The owner's answer: 1 to maxStories distinct stories of the day (candidates or the owner's own added stories), each with ★1–5,
  * in the owner's order. Throws otherwise. */
