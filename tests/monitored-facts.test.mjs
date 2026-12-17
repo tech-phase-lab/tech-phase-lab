@@ -108,7 +108,7 @@ test("wiring: members never ask the provider for a monitored company's facts; th
   assert.match(job, /factsDue\(stats, MONITORED_STATS_PER_MINUTE/);
   assert.match(job, /factsDue\(earnings, MONITORED_EARNINGS_PER_MINUTE/);
   assert.match(job, /readStatFacts\(t, "warm", spend\)/);
-  assert.match(job, /readNextEarnings\(t, today, "warm"\)/);
+  assert.match(job, /readNextEarnings\(t, today, "warm", reported\.get\(t\)\)/);
   assert.match(job, /if \(isBudgetError\(error\)\) \{ if \(asked\) spent -= cost; \}/, "a refusal is not counted as spent");
   // The statistics read still takes the comparison's stored copy first (no credit), and asks the provider through the allocator's tier.
   assert.match(data, /if \(stored\) return stored\.payload;\n  spend\?\.\(\);\n  return call\("statistics", \{ symbol: providerSymbol\(ticker\) \}, tier\);/);

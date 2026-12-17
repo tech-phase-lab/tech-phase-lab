@@ -44,10 +44,11 @@ test("facts: statistics and the earnings date are read separately through the sh
 
 test("facts route: an incomplete answer is never cached by the CDN; the page asks again in a minute and keeps its last facts", () => {
   const route = read("app/api/research/market/facts/route.ts");
-  assert.match(route, /"Cache-Control": complete \? "public, s-maxage=300, stale-while-revalidate=600" : "no-store"/);
+  assert.match(route, /const cache = !complete \? "no-store" : nextEarningsSoon\(facts\.nextEarnings, Date\.now\(\)\) \? "public, s-maxage=60" : "public, s-maxage=300, stale-while-revalidate=600"/);
+  assert.match(route, /"Cache-Control": cache/);
   assert.match(route, /ok: true, complete, facts/);
   const hook = read("app/research/price/use-market.ts");
-  assert.match(hook, /const factsRetry = \{ ms: 60_000, when: \(body: Record<string, unknown>\) => body\.complete === false \}/);
+  assert.match(hook, /const factsRetry = \{ ms: 60_000, when: \(body: Record<string, unknown>\) => body\.complete === false \|\| /);
   assert.match(hook, /pickFacts, 6 \* 3600_000, false, undefined, factsRetry, initial\)/);
   assert.match(hook, /if \(retry && \(picked === null \|\| retry\.when\(body\)\)\) wait = retry\.ms;/);
 });
@@ -84,7 +85,8 @@ test("次回決算: a date when announced, 未発表 / TBA when none is announce
   assert.equal(nextEarningsText({ nextEarnings: null, nextEarningsKnown: false }, "ja"), "—");
   assert.equal(nextEarningsText({ nextEarnings: null }, "en"), "—");
   assert.equal(nextEarningsText(null, "ja"), "—");
-  assert.match(facts(), /nextEarningsKnown: own !== null \|\| earnings !== null/);
+  // Dec 18: the rule lives in nextEarningsFacts (tests/next-earnings-reported.test.mjs); a calendar date whose results are out counts as looked up.
+  assert.match(read("lib/research/market-quote.ts"), /nextEarningsKnown: own !== null \|\| nextEarningsFromSite\(ticker, events, today\) !== null \|\| stored !== undefined/);
   for (const file of ["app/research/price/quote-card.tsx", "app/research/price/quote-detail.tsx"]) {
     const ui = read(file);
     assert.doesNotMatch(ui, /dateJa\(facts/, file);
