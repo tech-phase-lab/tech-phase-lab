@@ -19,6 +19,12 @@ import threading
 import time
 
 SLOW_HOLD_SECONDS = 3.0
+# Dec 17 (MU results, 21:02 SEC acceptance -> 21:06:35 detection -> 21:08:53 on the site): the discovery and body worker waited in line
+# behind archive_economic_results (10.8 s), body_candidates (4-12 s), check_signal_source, snapshot and the push reads, five to eight
+# waiters deep. An urgent waiter (the earnings path, only while a company's results are due: service.AutomaticMonitor.urgent_lock)
+# goes ahead of the ordinary queue; it still waits for the current holder. So that nothing ordinary can wait for ever, after
+# URGENT_STREAK urgent grants in a row with an ordinary waiter queued, the oldest ordinary waiter goes next.
+URGENT_STREAK = 3
 
 
 def _caller(depth):
@@ -39,24 +45,26 @@ class FairLock:
         self._clock = clock
         self._condition = threading.Condition(threading.Lock())
         self._waiters = collections.deque()
+        self._urgent = collections.deque()
+        self._urgent_streak = 0
         self._held = False
         self._holder = None
         self._held_at = 0.0
         self._waited = 0.0
 
-    def acquire(self, blocking=True, timeout=-1, _depth=2):
+    def acquire(self, blocking=True, timeout=-1, _depth=2, urgent=False):
         asked = self._clock()
         with self._condition:
-            if not self._held and not self._waiters:
-                self._take(asked, asked, _depth)
+            if not self._held and not self._waiters and not self._urgent:
+                self._take(asked, asked, _depth, urgent)
                 return True
             if not blocking:
                 return False
             ticket = object()
-            self._waiters.append(ticket)
+            (self._urgent if urgent else self._waiters).append(ticket)
             deadline = None if timeout is None or timeout < 0 else asked + timeout
             try:
-                while self._held or self._waiters[0] is not ticket:
+                while self._held or self._next() is not ticket:
                     remaining = None if deadline is None else deadline - self._clock()
                     if remaining is not None and remaining <= 0:
                         self._leave(ticket)
@@ -65,19 +73,34 @@ class FairLock:
             except BaseException:
                 self._leave(ticket)
                 raise
-            self._waiters.popleft()
-            self._take(asked, self._clock(), _depth)
+            (self._urgent if urgent else self._waiters).popleft()
+            self._take(asked, self._clock(), _depth, urgent)
             return True
+
+    def _next(self):
+        """The waiter served next: the oldest urgent one, unless ordinary waiters have let URGENT_STREAK urgent grants go first."""
+        if self._urgent and not (self._waiters and self._urgent_streak >= URGENT_STREAK):
+            return self._urgent[0]
+        if self._waiters:
+            return self._waiters[0]
+        return self._urgent[0] if self._urgent else None
 
     def _leave(self, ticket):
         """A waiter that gives up leaves the queue; the next one may be able to go now."""
-        try:
-            self._waiters.remove(ticket)
-        except ValueError:
-            pass
+        for queue in (self._waiters, self._urgent):
+            try:
+                queue.remove(ticket)
+            except ValueError:
+                pass
         self._condition.notify_all()
 
-    def _take(self, asked, now, depth):
+    def urgent(self):
+        """`with lock.urgent():` the same lock, asked for ahead of the ordinary queue."""
+        return _Urgent(self)
+
+    def _take(self, asked, now, depth, urgent=False):
+        # an urgent grant counts towards the streak only while an ordinary waiter is passed over
+        self._urgent_streak = self._urgent_streak + 1 if urgent and self._waiters else 0
         self._held = True
         self._held_at = now
         self._waited = now - asked
@@ -110,4 +133,17 @@ class FairLock:
 
     def __exit__(self, *_exc):
         self.release()
+        return False
+
+
+class _Urgent:
+    def __init__(self, lock):
+        self.lock = lock
+
+    def __enter__(self):
+        self.lock.acquire(_depth=3, urgent=True)
+        return True
+
+    def __exit__(self, *_exc):
+        self.lock.release()
         return False
