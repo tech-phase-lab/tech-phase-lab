@@ -5,7 +5,7 @@ import {editionIntake,summarizeCandidate,japaneseSummary,publishedArticle,addedA
 import {sendOwnerMail,WITHHELD_REASON_JA} from './shock-owner-mail.mjs';
 import {saveRiskDay} from './rizel-daily-review.mjs';
 import {aiCache,loadAiCache} from './shock-ai-cache.mjs';
-import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,roundupHeadline,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineEndings,lineOpening,lineTerms,titleEcho,openingKey,openingShape,titleSubject,companyShock,causeMeasureKey,OWN_MOVE_REASON} from '../../lib/resolute/shock-redo.ts';
+import {redoStars,redoLineIssues,gateIssues,choosePublished,finalPlan,wrapMention,isWrapTitle,roundupHeadline,REDO_POLICY,tableStars,sameTopic,badSourceUrl,FUTURES,scoredOnOwnSession,isForeignMarketStory,normalizeJaNames,STAR_BANDS,redoTitleIssues,redoTitleFallback,REDO_TITLE_MAX,REDO_TITLE_ONE_LINE,REDO_RECENT_DAYS,rescueStars,titleCompanies,RESCUE_MAX_STARS,SOFT_LINE_CODES,EDITION_REPEAT_CODES,lineBans,lineEndings,lineOpening,lineTerms,titleEcho,openingKey,openingShape,titleSubject,companyShock,causeMeasureKey,OWN_MOVE_REASON} from '../../lib/resolute/shock-redo.ts';
 import {priorityRank,priorityTopics} from '../../lib/resolute/shock-priority.ts';
 import {COMPANY_STARS,plainTitleEnding,usedThemeLabels} from '../../lib/resolute/shock-redo.ts';
 import {summaryStyleIssues,repairSummaryStyle,cleanSourceLabel,SUMMARY_STYLE_RULE} from '../../lib/resolute/summary-style.ts';
@@ -406,7 +406,7 @@ export async function recentLineKinds(pool,day,days=REDO_RECENT_DAYS){
 
 // ---- 2b. The headline (owner, Dec 5). ----
 /** The headline rule, given with the summary and to the headline redraft. */
-export const REDO_TITLE_RULE=`For this list, ja.title follows this rule instead of the length above: one short plain Japanese line of at most ${REDO_TITLE_MAX} characters that says the cause or the point of the news. `
+export const REDO_TITLE_RULE=`For this list, ja.title follows this rule instead of the length above: one plain Japanese headline that says the cause or the point of the news: aim for at most ${REDO_TITLE_ONE_LINE} characters (one line on the card); if that would drop what happened (for example the word 決算 for an earnings story), use up to ${REDO_TITLE_MAX} characters (two lines), never more. `
  +'A story about one company names that company first, in its usual Japanese name: Bad: 「決算提出の遅れ観測で株価急落」 Good: 「エヌビディア、決算提出の遅れ観測で株価急落」. '
  +'A story about two companies names both first: Bad: 「メガマージャー交渉が決裂」 Good: 「テスラとスペースX、合併交渉が決裂」. Never a vague coined word (メガマージャー, メガディール, 大型案件) in place of the names. '
  +'No list of tickers or company names, no 「人名：」 or other 「〜：」 prefix, no 「〜の理由」 headline style, and never two clauses joined by a space. '
