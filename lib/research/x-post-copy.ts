@@ -79,7 +79,10 @@ const ORDER = ["revenue", "eps", "adjusted-eps", "net-income", "operating-income
 // the short form (owner, Dec 2: revenue, both EPS, net income both ways, the non-GAAP gross margin, segments and the outlook stay in it)
 const SECONDARY = new Set(["gross-margin", "operating-margin", "adjusted-operating-income", "communications-revenue", "guidance-gross-margin",
   "guidance-eps", "guidance-operating-expenses", "guidance-adjusted-operating-expenses", "adjusted-ebitda", "operating-cash-flow",
-  "free-cash-flow", "capex", "share-repurchases", "cash", "cash-and-investments", "guidance-fy-adjusted-eps"]);
+  "free-cash-flow", "capex", "share-repurchases", "cash", "cash-and-investments", "guidance-fy-adjusted-eps",
+  // Dec 17 (Micron's full card): operating expenses, the dividend and a segment's margins stay out of the short form
+  "operating-expenses", "adjusted-operating-expenses", "dividends", "guidance-adjusted-gross-margin"]);
+const secondary = (key: string) => SECONDARY.has(key) || /^segment-[a-z]+-(?:gross|operating)-margin$/.test(key);
 const rank = (key: string) => key.startsWith("guidance-") || key === "capex-guidance" ? 100 : ORDER.includes(key) ? ORDER.indexOf(key) : 50;
 /** The EPS names of the results table (owner, Nov 28): 「EPS」, and 「EPS（調整後）」 only for the adjusted figure. */
 const EPS_NAME: Record<string, string> = { eps: "EPS", "adjusted-eps": "EPS（調整後）" };
@@ -133,6 +136,8 @@ function line(fact: ResultFact, consensus: EpsConsensus | null, consensusKey: st
   const stated = (fact.comparisons as { growth?: string } | undefined)?.growth;
   const g = growth(v, yearAgoOf(fact));
   const yoy = stated && /^[+-]\d/.test(stated) ? `前年比${stated.replace("％", "%")}` : g === null ? "" : `前年比${signed(g)}`;
+  // a per-share amount outside EPS (Micron's quarterly dividend, Dec 17): 「四半期配当（1株あたり） 0.15ドル」, never 0万ドル
+  if (!EPS_NAME[fact.key] && /per share$/i.test(fact.en)) return { mark: "✅", text: `${fact.ja} ${perShareText(v)}` };
   if (EPS_NAME[fact.key]) {
     const name = fact.key === "eps" && gaapNamed ? "EPS（GAAP）" : EPS_NAME[fact.key];
     if (consensus && consensusKey === fact.key) return { mark: forecastMark(v, consensus.estimate), text: `${name} ${perShareText(v)}（市場予想${perShareText(consensus.estimate)}${yoy ? `、${yoy}` : ""}）` };
@@ -164,7 +169,7 @@ const LABEL: Record<string, string> = { "gross-margin": "粗利益率（GAAP）"
  * when no figure can be written. */
 export function buildXPost(brief: Pick<ResultBrief, "ticker" | "period" | "facts">, consensus: EpsConsensus | null, mode: XPostMode, consensusKey: string | null = null): string | null {
   // the short form keeps the figures a reader needs first (revenue, EPS, the result, the key business figure, the guidance)
-  const facts = brief.facts.filter(fact => mode !== "short" || !SECONDARY.has(fact.key)).map((fact, index) => ({ fact, index })).sort((a, b) => rank(a.fact.key) - rank(b.fact.key) || a.index - b.index).map(item => item.fact);
+  const facts = brief.facts.filter(fact => mode !== "short" || !secondary(fact.key)).map((fact, index) => ({ fact, index })).sort((a, b) => rank(a.fact.key) - rank(b.fact.key) || a.index - b.index).map(item => item.fact);
   const key = consensusKey ?? "eps";
   const keys = new Set(brief.facts.map(f => f.key));
   const rows = facts.map(f => withOutlookConsensus(f, line(f, consensus, key, keys))).filter((r): r is Line => r !== null)

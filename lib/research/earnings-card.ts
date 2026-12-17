@@ -125,7 +125,8 @@ function draftOf(fact: ResultFact, label: Text, basis: Text | null): Draft | nul
   }
   const n = num(fact.value);
   if (!n) return null;
-  const share = isPerShare(fact.key);
+  // a per-share amount outside EPS (Micron's quarterly dividend, Dec 17) is written as one, never as 0万ドル
+  const share = isPerShare(fact.key) || /per share$/i.test(fact.en);
   const est = num(c?.consensus), ago = num(c?.yearAgo);
   return { key: fact.key, label, basis, kind: share ? "share" : "money", now: n.value, before: ago?.value ?? null,
     ...(ago ? { beforeText: share ? perShare(ago.value, ago.currency) : money(ago) } : {}),
@@ -181,6 +182,12 @@ const LABEL: Record<string, Text> = {
   "cash-and-investments": { ja: "現金・短期投資", en: "Cash and short-term investments" }, arr: { ja: "ARR", en: "ARR" },
   "adjusted-ebitda": { ja: "EBITDA", en: "EBITDA" },
 };
+/** A figure the release defines its own way keeps that name (Micron, Dec 17): net capex, cash with long-term investments, a dividend per share. */
+const OWN_LABEL: Record<string, Text> = {
+  "Capital expenditures, net": { ja: "設備投資（純額）", en: "Capex, net" },
+  "Cash, investments and restricted cash": { ja: "現金・有価証券", en: "Cash and investments" },
+  "Quarterly dividend per share": { ja: "1株配当", en: "Dividend per share" },
+};
 const LOSS: Record<string, Text> = { "operating-income": { ja: "営業損失", en: "Operating loss" }, "net-income": { ja: "純損失", en: "Net loss" } };
 const SEGMENTS = ["data-center-revenue", "communications-revenue"];
 const METRICS = ["eps", "gross-margin", "operating-income", "operating-margin", "net-income"];
@@ -231,6 +238,15 @@ export function earningsCard(facts: ResultFact[], points: ReleasePoint[] = [], e
   // segments as the release names them: MRVL's end markets, and any `segment-*-revenue` (Broadcom's two segments, Dec 2)
   for (const key of [...SEGMENTS, ...facts.map(f => f.key).filter(k => /^segment-[a-z]+-revenue$/.test(k))])
     add("segments", key, LABEL[key] ?? { ja: byKey.get(key)?.ja ?? key, en: byKey.get(key)?.en ?? key }, null);
+  // a segment's own margins, where the release prints them (Micron's business units, Dec 17): one line under its row
+  for (const d of drafts.segments) {
+    const unit = /^segment-([a-z]+)-revenue$/.exec(d.key)?.[1];
+    const gm = unit ? pctNum(byKey.get(`segment-${unit}-gross-margin`)?.value) : null, om = unit ? pctNum(byKey.get(`segment-${unit}-operating-margin`)?.value) : null;
+    if (gm === null && om === null) continue;
+    const parts = [gm === null ? null : { ja: `粗利益率${percent(gm)}`, en: `Gross margin ${percent(gm)}` }, om === null ? null : { ja: `営業利益率${percent(om)}`, en: `Operating margin ${percent(om)}` }]
+      .filter((p): p is Text => p !== null);
+    d.note = { ja: parts.map(p => p.ja).join("・"), en: parts.map(p => p.en).join(", ") };
+  }
   const gross = [...drafts.segments];
   if (revenueNum && revenueNum.value > 0) for (const d of gross) d.share = `${Math.round(d.now / revenueNum.value * 100)}%`;
   // outlook: adjusted where the release gives it, the GAAP outlook under その他の数字
@@ -256,8 +272,13 @@ export function earningsCard(facts: ResultFact[], points: ReleasePoint[] = [], e
   }
   const rank = (key: string) => { const i = ["revenue", "revenue-growth", "gross-margin", "operating-margin", "operating-expenses", "eps"].indexOf(key.replace(/^guidance-(?:fy-)?(?:adjusted-)?/, "")); return (key.includes("-fy-") ? 10 : 0) + (i < 0 ? 6 : i); };
   drafts.outlook.sort((a, b) => rank(a.key) - rank(b.key));
-  for (const key of ["operating-cash-flow", "capex", "free-cash-flow", "share-repurchases", "dividends", "cash", "cash-and-investments", "arr", "adjusted-ebitda"])
-    add("others", key, LABEL[key], key === "adjusted-ebitda" ? ADJ : null);
+  // operating expenses (Micron, Dec 17): adjusted first, GAAP under it
+  if (byKey.has("adjusted-operating-expenses")) add("others", "adjusted-operating-expenses", LABEL["operating-expenses"], ADJ);
+  add("others", "operating-expenses", LABEL["operating-expenses"], byKey.has("adjusted-operating-expenses") ? GAAP : null);
+  for (const key of ["operating-cash-flow", "capex", "free-cash-flow", "share-repurchases", "dividends", "cash", "cash-and-investments", "arr", "adjusted-ebitda"]) {
+    const own = OWN_LABEL[byKey.get(key)?.en ?? ""];
+    add("others", key, own ?? LABEL[key], key === "adjusted-ebitda" || /^Adjusted /.test(byKey.get(key)?.en ?? "") ? ADJ : null);
+  }
 
   const mode: EarningsCard["mode"] = [...drafts.results, ...drafts.outlook].some(d => d.consensus !== null) ? "consensus" : "yoy";
   const row = (d: Draft, digits: number): CardRow => {

@@ -310,7 +310,21 @@ export function staleResults(ticker: string, title: string, publishedAt: string)
 const POST_RESULTS_JA = /決算(?:発表)?(?:を受け|受け[、て]|後[にのは、]|を好感|が好感|好調を受け)/;
 const NEAR_MS = 4 * 24 * 3_600_000;
 const timedReleases = new Map<string, number[]>();
-for (const event of calendarEvents) if (event.kind === "earnings" && event.ticker) timedReleases.set(event.ticker, [...(timedReleases.get(event.ticker) ?? []), Date.parse(event.startsAt)]);
+/** When the results themselves are out (Dec 17, MU): an after-close event (flagged, or a call at or after 16:00 New York time) has its
+ * results at the 16:00 close of that New York day, not at the call. Micron's 4:30 p.m. call is half an hour after its release, and
+ * 「マイクロン決算を受け株価上昇」 written in that half hour is about results that are out. Any other event keeps its own time. */
+const NEW_YORK = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+export function resultsTime(startsAt: string, afterClose = false) {
+  const at = Date.parse(startsAt);
+  if (!Number.isFinite(at)) return at;
+  const p = Object.fromEntries(NEW_YORK.formatToParts(new Date(at)).map(x => [x.type, x.value]));
+  const local = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), Number(p.hour), Number(p.minute));
+  const offset = local - Math.floor(at / 60_000) * 60_000;  // New York's offset from UTC at that instant (negative)
+  if (!afterClose && Number(p.hour) < 16) return at;
+  const close = Date.UTC(Number(p.year), Number(p.month) - 1, Number(p.day), 16, 0) - offset;
+  return Math.min(at, close);
+}
+for (const event of calendarEvents) if (event.kind === "earnings" && event.ticker) timedReleases.set(event.ticker, [...(timedReleases.get(event.ticker) ?? []), resultsTime(event.startsAt, Boolean((event as { afterClose?: boolean }).afterClose))]);
 export function prematureResults(ticker: string, title: string, publishedAt: string) {
   if (!POST_RESULTS_JA.test(title)) return false;
   const at = Date.parse(publishedAt), times = timedReleases.get(ticker) ?? [];

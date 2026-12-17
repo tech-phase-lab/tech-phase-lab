@@ -67,9 +67,12 @@ test('NVDA Q3 FY27: 会社予想 is the Aug 26 outlook; the consensus stays on t
 test('MU Q4 FY26: the outlook in Micron\'s own form (midpoint ± dollars), 会社予想 from the Jun 24 release', () => {
   const { latest, outlook, table } = card('MU');
   assert.equal(rows(table)[0], '売上高 542.29億ドル +379% （会社予想 500億ドル±10億ドル）');
-  assert.deepEqual(rows(table).slice(-2), ['次四半期売上 615億ドル±15億ドル', '次四半期EPS（調整後） 38.15ドル±1.00ドル']);
+  // Dec 17: the whole Business Outlook table (gross margin, operating expenses, GAAP EPS) besides revenue and the adjusted EPS
+  assert.deepEqual(rows(table).slice(-7), ['次四半期売上 615億ドル±15億ドル', '次四半期粗利益率 85.95%', '次四半期粗利益率（調整後） 86.25%',
+    '次四半期営業費用 23.1億ドル', '次四半期営業費用（調整後） 20.6億ドル', '次四半期EPS 37.84ドル±1.00ドル', '次四半期EPS（調整後） 38.15ドル±1.00ドル']);
+  assert.ok(rows(table).includes('コアデータセンター 180.02億ドル +1,042%') && rows(table).includes('四半期配当（1株あたり） 0.15ドル'));
   // the table's YoY with a thousands separator, as the X copy writes it
-  assert.ok(rows(table).includes('営業利益 437.51億ドル +1,097%'));
+  assert.ok(rows(table).includes('営業利益（GAAP） 437.51億ドル +1,097%') && rows(table).includes('営業利益（調整後） 446.36億ドル +1,029%'));
   assert.ok(rows(table).includes('EPS（調整後） 33.42ドル +1,003%'));
   // Dec 2: Micron's 「Percent of revenue」 row, GAAP and non-GAAP, with the year-ago column
   assert.ok(rows(table).includes('粗利益率（GAAP） 86.8% +42.1pt') && rows(table).includes('粗利益率（調整後） 87.0% +41.3pt'));
@@ -78,9 +81,14 @@ test('MU Q4 FY26: the outlook in Micron\'s own form (midpoint ± dollars), 会�
 ✅売上高 542.29億ドル（前年比+379%）
 ✅EPS（GAAP） 32.87ドル（前年比+1,061%）
 ✅EPS（調整後） 33.42ドル（前年比+1,003%）
-✅純利益 377.01億ドル（前年比+1,078%）
-✅営業利益 437.51億ドル（前年比+1,097%）
+✅純利益（GAAP） 377.01億ドル（前年比+1,078%）
+✅営業利益（GAAP） 437.51億ドル（前年比+1,097%）
+✅純利益（調整後） 383.98億ドル（前年比+1,007%）
 ✅粗利益率（調整後） 87.0%（前年比+41.3pt）
+✅クラウドメモリー 162.83億ドル（前年比+258%）
+✅コアデータセンター 180.02億ドル（前年比+1,042%）
+✅モバイル・クライアント 131.14億ドル（前年比+249%）
+✅車載・組み込み 68.24億ドル（前年比+376%）
 ✅次四半期売上見通し 615億ドル±15億ドル
 ✅次四半期調整後EPS見通し 38.15ドル±1.00ドル`);
 });

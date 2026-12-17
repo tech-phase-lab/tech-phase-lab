@@ -174,8 +174,9 @@ export default function EarningsResultTable({ ticker, releasedAt, facts, brief =
       <h3 className={calendarStyles.cardSection}>{ja ? "事業別の売上" : "Revenue by segment"}</h3>
       <table className={calendarStyles.cardTable}>
         <thead><tr><th scope="col">{ja ? "事業" : "Segment"}</th><th scope="col">{ja ? "売上" : "Revenue"}</th><th scope="col">{ja ? "構成比" : "Share"}</th><th scope="col">{ja ? "前年比" : "YoY"}</th></tr></thead>
-        <tbody>{card.segments.map(r => <tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
-          <td className={calendarStyles.cardEst}>{r.share ?? ""}</td><Yoy row={r} lang={lang} /></tr>)}</tbody>
+        <tbody>{card.segments.map(r => [<tr key={r.key}><Name row={r} lang={lang} /><td className={calendarStyles.cardActual}><DotMark dot={r.dot} />{r.actual[lang]}</td>
+          <td className={calendarStyles.cardEst}>{r.share ?? ""}</td><Yoy row={r} lang={lang} /></tr>,
+          r.note ? <tr key={`${r.key}-note`} className={calendarStyles.cardNote}><td colSpan={4}>{prose(r.note[lang])}</td></tr> : null])}</tbody>
       </table>
     </>}
     {!!card.outlook.length && <>
