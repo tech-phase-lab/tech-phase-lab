@@ -91,7 +91,8 @@ test("22 tracked stocks on a computer: picker frame, price card ~400px and the m
 test("Whale Tracks buybacks: no gold frame; every row is the same plain card, the amount stays gold", () => {
   const screen = read("../app/research/whales/screen.tsx");
   assert.doesNotMatch(screen, /goldCard/);
-  assert.match(screen, /<StockRowLink href=\{stockHref\(row\.ticker\)\} className=\{styles\.card\}>\n\s*<StockLogo ticker=\{row\.ticker\} className=\{styles\.logo\} full \/>\n\s*<span className=\{styles\.names\}>\n\s*<b className=\{styles\.ticker\}>\{row\.ticker\}<\/b>\n\s*<span className=\{styles\.company\}>\{row\.kind === "authorization"/);
+  // Dec 17: a DART row (SK hynix, Samsung) links to its filing; every row keeps the same plain card.
+  assert.match(screen, /<StockRowLink href=\{row\.url \?\? stockHref\(row\.ticker\)\} external=\{row\.url !== undefined\} className=\{styles\.card\} title=\{buybackTitle\(row, ja\)\}>\n\s*<StockLogo ticker=\{row\.ticker\} className=\{styles\.logo\} full \/>\n\s*<span className=\{styles\.names\}>\n\s*<b className=\{styles\.ticker\}>\{row\.ticker\}<\/b>\n\s*<span className=\{styles\.company\}>\{buybackLine\(row, ja\)\}/);
   const css = read("../app/research/whales/whales.module.css");
   assert.doesNotMatch(css, /goldCard/);
   assert.match(css, /\.stack \.amount \{ margin:0; font-size:17px; color:var\(--gold\); \}/);

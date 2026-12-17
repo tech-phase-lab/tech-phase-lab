@@ -1,0 +1,17 @@
+{
+ "note": "Shaped exactly like the OpenDART guide's response fields (list.json DS001/2019001, tsstkAqDecsn.json DS005/2020038, tsstkAqTrctrCnsDecsn.json DS005/2020040; https://opendart.fss.or.kr/guide/main.do, read 2026-12-17). Receipt numbers and report names are real DART filings; every amount, date field and purpose below is SYNTHETIC test data (no key existed to read the real values).",
+ "list_SKHY_B": {"status": "000", "message": "정상", "page_no": 1, "page_count": 100, "total_count": 2, "total_page": 1, "list": [
+   {"corp_cls": "Y", "corp_name": "SK하이닉스", "corp_code": "00164779", "stock_code": "000660", "report_nm": "주요사항보고서(자기주식취득결정)", "rcept_no": "20261028000014", "flr_nm": "SK하이닉스", "rcept_dt": "20261028", "rm": ""},
+   {"corp_cls": "Y", "corp_name": "SK하이닉스", "corp_code": "00164779", "stock_code": "000660", "report_nm": "주요사항보고서(자기주식취득결정)", "rcept_no": "20260819000254", "flr_nm": "SK하이닉스", "rcept_dt": "20260819", "rm": ""}]},
+ "list_SKHY_E": {"status": "000", "message": "정상", "page_no": 1, "page_count": 100, "total_count": 1, "total_page": 1, "list": [
+   {"corp_cls": "Y", "corp_name": "SK하이닉스", "corp_code": "00164779", "stock_code": "000660", "report_nm": "자기주식취득결과보고서", "rcept_no": "20261026000259", "flr_nm": "SK하이닉스", "rcept_dt": "20261026", "rm": ""}]},
+ "list_SSNLF_B": {"status": "013", "message": "조회된 데이타가 없습니다."},
+ "list_SSNLF_E": {"status": "013", "message": "조회된 데이타가 없습니다."},
+ "tsstkAqDecsn_SKHY": {"status": "000", "message": "정상", "list": [
+   {"rcept_no": "20260819000254", "corp_cls": "Y", "corp_code": "00164779", "corp_name": "SK하이닉스", "aqpln_stk_ostk": "1,000,000", "aqpln_stk_estk": "-", "aqpln_prc_ostk": "2,000,000,000,000", "aqpln_prc_estk": "-", "aqexpd_bgd": "2026년 08월 20일", "aqexpd_edd": "2026년 12월 18일", "hdexpd_bgd": "-", "hdexpd_edd": "-", "aq_pp": "주주가치 제고", "aq_mth": "유가증권시장을 통한 장내 직접 취득", "cs_iv_bk": "", "aq_dd": "2026년 08월 19일"},
+   {"rcept_no": "20261028000014", "corp_cls": "Y", "corp_code": "00164779", "corp_name": "SK하이닉스", "aqpln_stk_ostk": "500,000", "aqpln_stk_estk": "-", "aqpln_prc_ostk": "1,500,000,000,000", "aqpln_prc_estk": "-", "aqexpd_bgd": "2026년 10월 29일", "aqexpd_edd": "2027년 01월 28일", "hdexpd_bgd": "-", "hdexpd_edd": "-", "aq_pp": "주주가치 제고", "aq_mth": "유가증권시장을 통한 장내 직접 취득", "cs_iv_bk": "", "aq_dd": "2026년 10월 28일"}]},
+ "tsstkAqTrctrCnsDecsn_SKHY": {"status": "013", "message": "조회된 데이타가 없습니다."},
+ "tsstkAqDecsn_SSNLF": {"status": "013", "message": "조회된 데이타가 없습니다."},
+ "tsstkAqTrctrCnsDecsn_SSNLF": {"status": "013", "message": "조회된 데이타가 없습니다."},
+ "document_20261026000259": "자기주식 취득 결과 보고서 1. 취득 내역 취득 기간 2026.08.20 ~ 2026.10.23 취득 주식수 보통주 1,000,000 취득가액 총액 1,950,000,000,000 원 2. 처분 계획 없음"
+}
