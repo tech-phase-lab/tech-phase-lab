@@ -205,7 +205,7 @@
 .sheetTitle { margin:0 0 14px; text-align:center; font-size:15px; font-weight:800; color:#eef3f6; }
 .shapes { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
 .shapeOption { display:flex; flex-direction:column; align-items:center; gap:4px; padding:16px 8px 14px; border:1px solid #26333f; border-radius:16px; background:#16202b; color:#dfe7ee; font-family:inherit; cursor:pointer; }
-.shapeOption[aria-pressed=true] { border-color:#3ddbab; background:#122a26; }
+/* Owner, Dec 17: the sheet opens with neither shape framed (the shape last chosen is no longer highlighted). */
 .shapeOption b { margin-top:6px; font-size:14px; font-weight:800; }
 .shapeOption small { font-size:10.5px; color:#93a3b0; }
 .shapeTall, .shapeSquare { display:block; box-sizing:border-box; border:2px solid #3ddbab; border-radius:5px; }
