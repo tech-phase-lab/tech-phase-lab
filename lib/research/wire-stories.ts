@@ -223,6 +223,13 @@ const NOT_NEWS = [
   // ("Wrapped Broadcom Tokenized Stock (xStock): Funding, Investors, Team and Key Events") and "secret weapon" teasers
   // ("エヌビディアの秘密兵器ASML、突然トラブルに直面") are not company news.
   /\bTokeni[sz]ed Stocks?\b|\bxStocks?\b|\bFunding, Investors,? (?:and )?Team\b|トークン化(?:株式|株)|資金調達、投資家、チーム|\bsecret weapon\b|秘密兵器/i,
+  // Owner, Dec 17 (「またGoogleのニュース…いらない。」): personal-wealth stories about an investor's old bet ("家族に伝わる25万ドルの習慣：
+  // ジェフ・ベゾスの両親は1995年にアマゾンに賭け、彼は1998年にグーグルに賭け … メランダ・フレンチ・ゲイツより裕福に") name a company
+  // without being news about it. Matched by the wealth comparison, a "family/money habit" or a bet placed before 2020, never by the company.
+  /\b(?:richer|wealthier) than\b|\b(?:family|money|wealth|millionaire|billionaire) habits?\b|\$[\d,.]+\s?[KkMm]?\s(?:family\s)?habit\b|\bbet\b.{0,30}\bon [A-Z][\w.&'’-]*(?: [A-Z][\w.&'’-]*)? in (?:19\d\d|20[01]\d)\b|より(?:も)?裕福|(?:家族|一家|家庭)に伝わる.{0,20}習慣|(?:19\d\d|20[01]\d)年に.{0,30}に賭け/i,
+  // Owner, Dec 17: a profile of who decides which projects survive ("Sergey Brin Is Deciding Which AI Projects Live or Die at Google: FT",
+  // 「サージェイ・ブリン、GoogleでどのAIプロジェクトを存続させるか決定中」) reports a deliberation, not a decision. Only this story pattern.
+  /\b(?:decid|choos|pick)\w* which\b.{0,60}\b(?:live or die|survives?)\b|どの.{0,30}を(?:存続|生き残ら)させるか(?:を)?(?:決定|決め|選)/i,
 ];
 /** Owner, Nov 24 (ハイテク速報「こういうニュースはいらない」): Google News rows from social media and personal newsletters, opinion and
  * prediction mills and consumer how-to blogs (owner, Dec 9: also commentary sites such as Fair Observer and Deepwater, and the consumer-hardware
