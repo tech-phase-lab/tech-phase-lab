@@ -43,7 +43,7 @@ export default function ThemeRankingSample({ lang }: { lang: "ja" | "en" }) {
     <GenreWheel value={group} onChange={setGroup} ja={ja} />
     <PeriodPills period={period} onChange={setPeriod} ja={ja} />
     <BasisLine data={data} period={period} ja={ja} />
-    <DivergingChart ja={ja} onSelect={setOpen} rows={rows.map(item => ({ id: item.id, rank: item.rank, value: item.value, href: "", name: ja ? item.ja : item.en, tag: ja ? groupOf(item.group)?.ja : groupOf(item.group)?.en }))} />
+    <DivergingChart ja={ja} onSelect={setOpen} rows={rows.map(item => ({ id: item.id, rank: item.rank, value: item.value, href: "", name: ja ? item.ja : item.en, tag: ja ? groupOf(item.group)?.ja : groupOf(item.group)?.tag }))} />
     {/* Prod check, Dec 15: the footer of the real screen (themes/screen.tsx); the ordering note the owner removed there is gone here too. */}
     <div className={themeStyles.fine}>
       <UpdateLine data={data} ja={ja} />

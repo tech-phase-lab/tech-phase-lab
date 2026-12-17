@@ -1,14 +1,15 @@
 /** Theme Ranking (PRO): the high-tech themes and their member stocks, edited here and nowhere else.
  * Equal-weighted: every member counts the same, so one large stock cannot decide a theme's rank. */
 export type GroupId = "tech" | "resources" | "finance" | "health" | "consumer" | "defensive" | "industrials";
-export const GROUPS: readonly { id: GroupId; ja: string; en: string }[] = [
-  { id: "tech", ja: "ハイテク", en: "Technology" },
-  { id: "resources", ja: "資源・エネルギー", en: "Energy & natural resources" },
-  { id: "finance", ja: "金融", en: "Financials" },
-  { id: "health", ja: "ヘルスケア・バイオ", en: "Healthcare & biotech" },
-  { id: "consumer", ja: "消費・小売", en: "Consumer & retail" },
-  { id: "defensive", ja: "高配当", en: "High dividend" },
-  { id: "industrials", ja: "産業・防衛", en: "Industrials & defense" },
+/** `tag`: the short English badge on a ranking row (owner, Dec 17: 「略すなりさ」); `en` stays the genre wheel's and the theme page's name. */
+export const GROUPS: readonly { id: GroupId; ja: string; en: string; tag: string }[] = [
+  { id: "tech", ja: "ハイテク", en: "Technology", tag: "Technology" },
+  { id: "resources", ja: "資源・エネルギー", en: "Energy & natural resources", tag: "Energy" },
+  { id: "finance", ja: "金融", en: "Financials", tag: "Financials" },
+  { id: "health", ja: "ヘルスケア・バイオ", en: "Healthcare & biotech", tag: "Healthcare" },
+  { id: "consumer", ja: "消費・小売", en: "Consumer & retail", tag: "Consumer" },
+  { id: "defensive", ja: "高配当", en: "High dividend", tag: "High dividend" },
+  { id: "industrials", ja: "産業・防衛", en: "Industrials & defense", tag: "Industrials" },
 ];
 export type ThemeDefinition = { id: string; group: GroupId; ja: string; en: string; tickers: readonly string[] };
 
