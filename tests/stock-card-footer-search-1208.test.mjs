@@ -61,7 +61,7 @@ test("a pressed result starts its profile and its light price read before the cl
   assert.match(directory, /onPrefetch=\{prefetchStock\}/);
   const prefetch = directory.slice(directory.indexOf("function prefetchStock"), directory.indexOf("function exchangeLabel"));
   assert.match(prefetch, /readProfile\(entry\.ticker\)/);
-  assert.match(prefetch, /if \(!window\.matchMedia\("\(min-width:1024px\)"\)\.matches\) prewarm\(quotesUrl\(\[entry\.ticker\]\)\);/);
+  assert.match(prefetch, /if \(!window\.matchMedia\("\(min-width:1024px\)"\)\.matches\) prewarm\(quotesUrl\(\[entry\.ticker\], false, true\)\);/);
   assert.doesNotMatch(prefetch, /factsUrl|facts\?/, "the figures cost the provider's heavier reads");
   // The card's first read takes a warm answer (10 seconds, used once); later reads ask again as before.
   assert.match(market, /const WARM_MS = 10_000;/);
