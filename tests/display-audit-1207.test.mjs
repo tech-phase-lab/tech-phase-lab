@@ -58,15 +58,16 @@ test("calendar: the English heading is the home and menu name, Market Calendar (
 
 test("theme names are short enough for one line, the same everywhere (owner, Dec 7)", () => {
   const byId = Object.fromEntries(THEMES.map(theme => [theme.id, theme]));
-  assert.deepEqual([byId.crypto.ja, byId.crypto.en], ["暗号資産関連", "Crypto"]);
-  assert.deepEqual([byId.quantum.ja, byId.quantum.en], ["量子コンピュータ", "Quantum"]);
-  assert.deepEqual([byId.cybersecurity.ja, byId["chip-equipment"].en, byId.optical.en], ["サイバーセキュリティ", "Chip equipment", "Photonics"]);
-  assert.deepEqual([byId.silver.en, byId.copper.en, byId.nuclear.en, byId.infrastructure.en, byId.machinery.en], ["Silver miners", "Copper & metals", "Nuclear & uranium", "Infrastructure", "Machinery"]);
+  assert.deepEqual([byId.crypto.ja, byId.crypto.en], ["暗号資産関連", "Crypto & blockchain"]); // owner, Dec 17: EN written out
+  assert.deepEqual([byId.quantum.ja, byId.quantum.en], ["量子コンピュータ", "Quantum computing"]);
+  assert.deepEqual([byId.cybersecurity.ja, byId["chip-equipment"].en, byId.optical.en], ["サイバーセキュリティ", "Chipmaking equipment", "Optics & photonics"]);
+  assert.deepEqual([byId.silver.en, byId.copper.en, byId.nuclear.en, byId.infrastructure.en, byId.machinery.en], ["Silver & precious metals", "Copper & critical metals", "Nuclear power & uranium", "Infrastructure", "Machinery"]);
   for (const theme of [...THEMES, ...SEARCH_THEMES]) assert.doesNotMatch(theme.ja, /コンピューター/, theme.id);
   assert.equal(SEARCH_THEMES.find(theme => theme.id === "security").ja, "サイバーセキュリティ");
   assert.match(read("app/research/themes/themes.module.css"), /@media \(max-width:374px\) \{ \.row \{ column-gap:8px; padding-left:12px; padding-right:12px; \} \}/);
   assert.match(read("app/research/stocks/stock-theme-discovery.module.css"), /@media\(max-width:374px\)\{\.panel\{grid-template-columns:136px minmax\(0,1fr\)\}\.themes button\{padding-left:10px;padding-right:6px\}\}/);
-  for (const theme of THEMES) { assert.ok([...theme.ja].length <= 10, theme.ja); assert.ok(theme.en.length <= 19, theme.en); }
+  // Owner, Dec 17: written out where the full name still fits one line at 360px (measured; tests/theme-names-1217.test.mjs).
+  for (const theme of THEMES) { assert.ok([...theme.ja].length <= 11, theme.ja); assert.ok(theme.en.length <= 24, theme.en); }
 });
 
 test("whale tracks: an insider's line is the senior role and 「計画」, one line (owner, Dec 7)", () => {
