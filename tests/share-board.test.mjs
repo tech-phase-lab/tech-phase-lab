@@ -476,9 +476,9 @@ test("6-1202 §2: square heatmap: 半導体 on the left half, the other groups s
 });
 test("6-1202 §2: square board 2 × 4 (3 × 4 with twelve), info left and chart right; レバETF the same eight rows, lower", () => {
   const css = css6();
-  assert.match(css, /\.cardSquare \.tile \{ grid-template-columns:minmax\(0,1fr\) minmax\(0,1fr\); grid-template-rows:minmax\(0,1fr\) auto;/);
-  assert.match(css, /\.cardSquare \.tileChart \{ grid-column:2; grid-row:1 \/ 3;/, "the chart with its high and low on the right");
-  assert.match(css, /\.cardSquare \.tilePrice, \.cardSquare \.tileNote \{ grid-column:1; grid-row:2;/);
+  assert.match(css, /\.cardSquare \.gridMega \.tile \{ display:grid; grid-template-columns:max-content max-content minmax\(0,1fr\) 52\.8%; grid-template-rows:auto auto 1fr;/);
+  assert.match(css, /\.cardSquare \.gridMega \.tileChart \{ grid-column:4; grid-row:1 \/ 4;/, "the chart with its high and low on the right");
+  assert.match(css, /\.cardSquare \.gridMega \.tilePrice \{ grid-column:1 \/ 4; grid-row:3;/);
   assert.match(css, /\.gridMega \{ grid-template-columns:repeat\(2,minmax\(0,1fr\)\); \}/, "メガテック 2 columns, the others 3, both 4 rows");
   assert.match(css, /\.grid \{[^}]*grid-template-rows:repeat\(4,minmax\(0,1fr\)\)/);
   assert.equal(BOARD_TICKERS.mega.length + 1, 8); assert.equal(BOARD_TICKERS.semis.length, 12);
@@ -533,7 +533,7 @@ test("the session's first bar draws its open (at 9:30) to the price shown (at no
   const one = alignedTile("NVDA", quote, [bar("09:30", 100.2, 101.8, 99.9, 101.1)], now);
   assert.deepEqual(one.points, [100.2, 101.5], "two points only: the bar's open and the price");
   assert.equal(one.xs[0], 0, "the open at the window's start (9:30)");
-  assert.ok(Math.abs(one.xs[1] - (6 * 60 + 39) / (15 * 60)) < 1e-9, "the price at now in the 9:30–9:45 window");
+  assert.equal(one.xs[1], 1, "the price at now, the right edge (owner, Dec 16: a line stopping part-way looked cut off)");
   assert.equal(one.high, 101.8);
   assert.equal(one.low, 99.9);
   const above = alignedTile("NVDA", { ...quote, price: 102.4 }, [bar("09:30", 100.2, 101.8, 99.9, 101.1)], now);
@@ -623,7 +623,7 @@ test("chart-1min-open-1215: no line only without a 1-minute bar; one bar draws i
   const one = alignedTile("NVDA", quote, [...yesterday, ...first], now);
   assert.deepEqual(one.points, [first[0].open, 100.6], "one bar: its open at 9:30, then the price");
   assert.equal(one.xs[0], 0);
-  assert.ok(near(one.xs[1], 45_000 / (15 * 60_000)), "the price at now in the 9:30–9:45 window");
+  assert.equal(one.xs[1], 1, "the price at now, the right edge (owner, Dec 16)");
   assert.equal(alignedTile("NVDA", quote, c1mBars(OPEN_MIN, 2), c1mAt("14:31:30")).points.length, 3, "two bars: both closes, then the price");
 });
 test("chart-1min-open-1215: the watchlist row draws the same 1-minute bars from 9:30 to now", () => {
@@ -650,4 +650,72 @@ test("chart-1min-open-1215: wiring — the 1-minute copy (1min, 60 bars, no prep
   assert.match(server, /keepOneMinute = !oneMinute && stored\?\.interval === "1min" && !fiveMinuteCovers\(bars, stored\.bars\)/);
   assert.equal(SHARE_PER_RUN, 16);
   assert.equal(SHARE_CHART_AGE_MS, 5 * 60_000);
+});
+
+test("share-square-final-1217 §A-1: the square's twelve-stock board is 4 × 3 with the tall card's tile; the old square tile rules are gone", () => {
+  const css = css6();
+  assert.match(css, /\.cardSquare \.grid:not\(\.gridMega\) \{ grid-template-columns:repeat\(4,minmax\(0,1fr\)\); grid-template-rows:repeat\(3,minmax\(0,1fr\)\); \}/);
+  assert.doesNotMatch(css, /\.cardSquare \.(tile|tileTop|tileName|tileChange|tileChart|tilePrice|tileAverage|tileNote|hilo)\b/, "every square tile rule is .gridMega's");
+  assert.doesNotMatch(css, /\.cardSquare \.grid:not\(\.gridMega\) \./, "the twelve-stock tiles keep the tall card's own rules");
+  assert.match(css, /\.grid \{[^}]*grid-template-columns:repeat\(3,minmax\(0,1fr\)\); grid-template-rows:repeat\(4,minmax\(0,1fr\)\)/, "the tall card stays 3 × 4");
+});
+test("share-square-final-1217 §A-2: メガテック's square tile — ticker and a round change badge, the name under them, the price at the bottom left, the chart on the right 52.8%", () => {
+  const css = css6();
+  const block = css.slice(css.indexOf("/* 株価ボード（12銘柄）"), css.indexOf("/* レバETF:"));
+  for (const rule of [
+    ".cardSquare .gridMega .tile { display:grid; grid-template-columns:max-content max-content minmax(0,1fr) 52.8%; grid-template-rows:auto auto 1fr; column-gap:0; padding:7px 8px 8px 8.5px; }",
+    ".cardSquare .gridMega .tileTop { display:contents; }",
+    ".cardSquare .gridMega .tileName b { grid-column:1; grid-row:1; align-self:center; font-size:12px; line-height:1.15; }",
+    ".cardSquare .gridMega .tileName b.long { font-size:12px; }",
+    ".cardSquare .gridMega .tileName small { grid-column:1 / 4; grid-row:2; margin-top:1px; font-size:6.4px; line-height:1.2; overflow:hidden; }",
+    ".cardSquare .gridMega .tileChange { grid-column:2; grid-row:1; align-self:center; margin:0 0 0 6px; padding:0 5.5px; height:15.3px; line-height:15.3px; border-radius:999px; font-size:9px; }",
+    ".cardSquare .gridMega .tileChange.up { background:rgba(47,211,155,.15); }",
+    ".cardSquare .gridMega .tileChange.down { background:rgba(255,95,111,.15); }",
+    ".cardSquare .gridMega .tileChange.flat { background:rgba(195,204,212,.12); }",
+    ".cardSquare .gridMega .tilePrice { grid-column:1 / 4; grid-row:3; align-self:end; margin:0; text-align:left; font-size:15.3px; }",
+    ".cardSquare .gridMega .tileChart { grid-column:4; grid-row:1 / 4; margin:2px 0 0; }",
+    ".cardSquare .gridMega .hilo { font-size:6.4px; }",
+    ".cardSquare .gridMega .tileAverage .tileName b { grid-column:1 / 4; grid-row:1; font-size:10.6px; white-space:nowrap; }",
+    ".cardSquare .gridMega .tileAverage .tileName small { display:none; }",
+    ".cardSquare .gridMega .tileAverage .tileNote { grid-column:1 / 4; grid-row:2; margin:1px 0 0; text-align:left; font-size:6.4px; line-height:1.2; color:#8d9eab; }",
+    ".cardSquare .gridMega .tileAverage .tileChange { grid-column:1; grid-row:3; align-self:end; justify-self:start; margin:0; height:17px; line-height:17px; padding:0 7px; font-size:11px; }",
+  ]) assert.ok(block.includes(rule + "\n"), rule);
+  assert.match(css, /\.tileChange i \{ font-style:normal; font-size:\.62em;/, "the % stays small");
+});
+test("share-square-final-1217 §B1: a 3px dot with an 8px glow on the line's end in the square only (never past the chart's right edge, never without a line)", () => {
+  const css = css6(), screen = screen6();
+  assert.match(screen, /<TileChart tile=\{tile\} percent=\{average\} ja=\{ja\} square=\{square\} \/>/);
+  assert.match(screen, /\{square \? <div className=\{styles\.tileSvg\}>\{svg\}<span className=\{styles\.tileDotGlow \+ down\} style=\{end\} \/><span className=\{styles\.tileDot \+ down\} style=\{end\} \/><\/div> : svg\}/, "the tall card keeps the bare svg");
+  assert.match(screen, /const end = \{ left: `min\(\$\{x\(points\.length - 1\)\}%, calc\(100% - 4px\)\)`, top: `\$\{y\(points\[points\.length - 1\]\) \/ 60 \* 100\}%`, transform: "translate\(-50%,-50%\)" \};/);
+  const chart = screen.slice(screen.indexOf("function TileChart("), screen.indexOf("// ---- B ヒートマップ ----"));
+  assert.ok(chart.indexOf('data-chart="none"') < chart.indexOf("tileDot"), "no dot without a line");
+  assert.match(css, /\.tileSvg \{ position:relative; min-height:0; \}/);
+  assert.match(css, /\.tileSvg svg \{ width:100%; height:100%; \}/);
+  assert.match(css, /\.tileDot \{ width:3px; height:3px; background:#2fd39b; \}/);
+  assert.match(css, /\.tileDotGlow \{ width:8px; height:8px; background:rgba\(47,211,155,\.28\); \}/);
+  assert.match(css, /\.tileDot\.tileDotDown \{ background:#ff5f6f; \}/);
+  assert.match(css, /\.tileDotGlow\.tileDotDown \{ background:rgba\(255,95,111,\.28\); \}/);
+  assert.match(css, /\.tileDot, \.tileDotGlow \{ position:absolute; border-radius:50%;/);
+  assert.doesNotMatch(css, /\.tileDot[^{]*\{[^}]*box-shadow/, "the saved image paints no shadows");
+});
+test("share-square-final-1217 §B3: the square's fill slants in at its left edge (the saved image keeps no mask); the line and the previous close are untouched", () => {
+  const screen = screen6();
+  assert.match(screen, /<path d=\{`\$\{line\}L\$\{x\(points\.length - 1\)\.toFixed\(2\)\} 60L\$\{\(x\(0\) \+ \(square \? 16 : 0\)\)\.toFixed\(2\)\} 60Z`\} fill=\{`url\(#f\$\{id\}\)`\} \/>/);
+  assert.doesNotMatch(screen, /<mask/, "no mask: paint-card redraws the chart in the image's own pixels, where a 100 × 60 mask would hide the fill");
+  assert.match(screen, /<path d=\{line\} className=\{up \? styles\.lineUp : styles\.lineDown\} \/>/);
+});
+test("share-square-final-1217 §B2: the square's height is at least 0.8% of the previous close, widened about its middle; the high / low shown stay the data's", () => {
+  const screen = screen6();
+  assert.match(screen, /if \(square\) \{\n    const minSpan = percent \? 0\.8 : \(prev \?\? hi\) \* 0\.008;\n    if \(hi - lo < minSpan\) \{ const mid = \(hi \+ lo\) \/ 2; hi = mid \+ minSpan \/ 2; lo = mid - minSpan \/ 2; \}\n  \}\n  const span = hi - lo \|\| Math\.abs\(hi\) \* 0\.01 \|\| 1;\n  const top = hi \+ span \* 0\.08, bottom = lo - span \* 0\.08;/);
+  assert.match(screen, /<span className=\{styles\.hilo\}><span>\{tile\?\.high != null \? label\(tile\.high\) : ""\}<\/span><span>\{tile\?\.low != null \? label\(tile\.low\) : ""\}<\/span><\/span>/);
+  // The same arithmetic: a 0.12% first bar fills 0.8%, a 3.2% one keeps its own range.
+  const range = (points, prev, square) => {
+    let hi = Math.max(...points, prev), lo = Math.min(...points, prev);
+    if (square) { const minSpan = prev * 0.008; if (hi - lo < minSpan) { const mid = (hi + lo) / 2; hi = mid + minSpan / 2; lo = mid - minSpan / 2; } }
+    return [hi, lo];
+  };
+  const [hi, lo] = range([100, 100.12], 100, true);
+  assert.ok(Math.abs(hi - lo - 0.8) < 1e-9 && Math.abs((hi + lo) / 2 - 100.06) < 1e-9);
+  assert.deepEqual(range([350, 361.2], 350, true), [361.2, 350]);
+  assert.deepEqual(range([100, 100.12], 100, false), [100.12, 100], "the tall card is unchanged");
 });

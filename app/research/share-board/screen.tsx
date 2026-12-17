@@ -243,7 +243,7 @@ function Tile({ id, ja, tile, average = false, square = false }: { id: string; j
       <span className={styles.tileName}><b className={tileLabel(id, ja).length > 5 ? styles.long : undefined}>{tileLabel(id, ja)}</b><small ref={name}>{tileName(id, ja)}</small></span>
       <span className={`${styles.tileChange} ${tone(change)}`}>{sharePercent(change)}{change !== null && <i>%</i>}</span>
     </div>
-    <TileChart tile={tile} percent={average} ja={ja} />
+    <TileChart tile={tile} percent={average} ja={ja} square={square} />
     {average ? <p className={styles.tileNote}>{ja ? "7銘柄の平均" : "Average of 7 stocks"}</p> : <p className={styles.tilePrice}>{sharePrice(tile?.price)}</p>}
   </article>;
 }
@@ -252,7 +252,7 @@ function Tile({ id, ja, tile, average = false, square = false }: { id: string; j
  * across the full width while the session runs, 9:30–16:00 after it; lib/research/share-board.ts tileWindow), ends at the price shown, and the high / low are the same bars' with that
  * price included. A tile with no line for the price's session shows no grid and no high / low, only 「チャート更新中」: never a mismatched chart. */
 /** `percent`: the line is in % (メガテック平均), and so are its high and low. */
-function TileChart({ tile, percent = false, ja }: { tile: BoardTile | undefined; percent?: boolean; ja: boolean }) {
+function TileChart({ tile, percent = false, ja, square = false }: { tile: BoardTile | undefined; percent?: boolean; ja: boolean; square?: boolean }) {
   const label = (value: number) => percent ? `${sharePercent(value)}%` : sharePrice(value);
   const id = useId().replace(/:/g, "");
   const points = tile?.points ?? [];
@@ -261,20 +261,34 @@ function TileChart({ tile, percent = false, ja }: { tile: BoardTile | undefined;
   const prev = tile?.previousClose ?? null;
   const up = (tile?.percentChange ?? 0) >= 0;
   const values = [...points, ...(prev !== null ? [prev] : []), ...(tile?.high != null ? [tile.high] : []), ...(tile?.low != null ? [tile.low] : [])];
-  const hi = Math.max(...values), lo = Math.min(...values), span = hi - lo || Math.abs(hi) * 0.01 || 1;
+  let hi = Math.max(...values), lo = Math.min(...values);
+  // The square card (owner pack share-square-final-1217 §B2): the height is at least 0.8% of the previous close (0.8 points for %), widened
+  // about its middle, so a small move just after the open does not fill the whole height. The high / low shown stay the data's own.
+  if (square) {
+    const minSpan = percent ? 0.8 : (prev ?? hi) * 0.008;
+    if (hi - lo < minSpan) { const mid = (hi + lo) / 2; hi = mid + minSpan / 2; lo = mid - minSpan / 2; }
+  }
+  const span = hi - lo || Math.abs(hi) * 0.01 || 1;
   const top = hi + span * 0.08, bottom = lo - span * 0.08;
   const y = (v: number) => (top - v) / (top - bottom) * 60;
   const x = (i: number) => xs[i] * 100;
   // Owner, Dec 11 (訂正版, the 12/2 05:44 card): straight segments through every 5-minute close (the watchlist row's points), never smoothed.
   const line = points.map((v, i) => `${i ? "L" : "M"}${x(i).toFixed(2)} ${y(v).toFixed(2)}`).join("");
+  const svg = <svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id={`f${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={up ? "#2fd39b" : "#ff5f6f"} stopOpacity=".42" /><stop offset="1" stopColor={up ? "#2fd39b" : "#ff5f6f"} stopOpacity="0" /></linearGradient></defs>
+    {[12, 24, 36, 48].map(g => <line key={g} x1="0" x2="100" y1={g} y2={g} className={styles.gridLine} />)}
+    {/* The square card (share-square-final-1217 §B3): the fill's lower-left corner moves 16 in, so its left edge slants instead of ending in a
+      * thin vertical line (a mask is not kept in the saved image, whose chart is redrawn in its own pixels: paint-card.ts svgImage). */}
+    <path d={`${line}L${x(points.length - 1).toFixed(2)} 60L${(x(0) + (square ? 16 : 0)).toFixed(2)} 60Z`} fill={`url(#f${id})`} />
+    {prev !== null && <line x1="0" x2="100" y1={y(prev)} y2={y(prev)} className={styles.prevLine} />}
+    <path d={line} className={up ? styles.lineUp : styles.lineDown} />
+  </svg>;
+  // The square card (share-square-final-1217 §B1): a dot on the line's last point, the price now; its glow is its own faint disc (the saved
+  // image paints backgrounds and rounding, not shadows). Its centre stays 4px inside the chart's right edge, off the high's label.
+  const end = { left: `min(${x(points.length - 1)}%, calc(100% - 4px))`, top: `${y(points[points.length - 1]) / 60 * 100}%`, transform: "translate(-50%,-50%)" };
+  const down = up ? "" : ` ${styles.tileDotDown}`;
   return <div className={styles.tileChart} data-chart="line">
-    <svg viewBox="0 0 100 60" preserveAspectRatio="none" aria-hidden="true">
-      <defs><linearGradient id={`f${id}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={up ? "#2fd39b" : "#ff5f6f"} stopOpacity=".42" /><stop offset="1" stopColor={up ? "#2fd39b" : "#ff5f6f"} stopOpacity="0" /></linearGradient></defs>
-      {[12, 24, 36, 48].map(g => <line key={g} x1="0" x2="100" y1={g} y2={g} className={styles.gridLine} />)}
-      <path d={`${line}L${x(points.length - 1).toFixed(2)} 60L${x(0).toFixed(2)} 60Z`} fill={`url(#f${id})`} />
-      {prev !== null && <line x1="0" x2="100" y1={y(prev)} y2={y(prev)} className={styles.prevLine} />}
-      <path d={line} className={up ? styles.lineUp : styles.lineDown} />
-    </svg>
+    {square ? <div className={styles.tileSvg}>{svg}<span className={styles.tileDotGlow + down} style={end} /><span className={styles.tileDot + down} style={end} /></div> : svg}
     <span className={styles.hilo}><span>{tile?.high != null ? label(tile.high) : ""}</span><span>{tile?.low != null ? label(tile.low) : ""}</span></span>
   </div>;
 }

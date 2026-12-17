@@ -6,7 +6,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  BOARD_SETS, BOARD_SYMBOLS, BOARD_TICKERS, SHARE_PER_RUN, SHARE_RETRY_MS, alignedTile, aroundTheClock, megaAverage, shareBoardDue, storedTileBars, tileBehind, tileBars, tileWindow,
+  BOARD_SETS, BOARD_SYMBOLS, BOARD_TICKERS, SHARE_OPEN_PER_RUN, SHARE_PER_RUN, SHARE_RETRY_MS, alignedTile, aroundTheClock, megaAverage, shareBoardDue, storedTileBars, tileBehind, tileBars, tileWindow,
 } from "../lib/research/share-board.ts";
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -67,7 +67,10 @@ test("the first minutes: one bar draws its open to the price (share-chart-open-1
   assert.equal(tile.points[0], today[0].close, "the 9:30 bar's close, as the watchlist row draws it");
   assert.ok(tile.points.length >= 3);
   assert.equal(tile.xs.at(-1), 1, "two bars at 9:40: 9:30 to now, the right edge");
-  assert.equal(tileWindow("NVDA", now, 1).end - tileWindow("NVDA", now, 1).start, 15 * 60_000, "one bar: 9:30–9:45");
+  // Owner, Dec 16 23:36 JST: a one-bar line stopped part-way (9:30–9:45); one bar now spans 9:30 to now, the full width, too.
+  assert.equal(tileWindow("NVDA", now, 1).end - tileWindow("NVDA", now, 1).start, now - Date.parse(`${TODAY}T14:30:00Z`), "one bar: 9:30 to now");
+  const single = alignedTile("NVDA", fixture.symbols.NVDA.quote, today.slice(0, 1), now);
+  assert.deepEqual(single.xs, [0, 1], "one bar: from the left edge to the right edge");
   // A copy with no bar of today yet: nothing drawn, read again after a minute.
   const none = alignedTile("NVDA", fixture.symbols.NVDA.quote, barsOf("NVDA").filter(bar => !bar.at.startsWith(TODAY)), Date.parse(`${TODAY}T14:30:40Z`));
   assert.equal(none.points.length, 0);
@@ -98,11 +101,13 @@ test("メガテック平均: its line and its number come from the same stocks a
 });
 
 test("the minute job: a copy behind its window is read again after a minute, within SHARE_PER_RUN; stored copies stay small", () => {
-  const taken = Object.fromEntries(BOARD_SYMBOLS.map(id => [`chart:${id}`, NOW - SHARE_RETRY_MS]));
-  assert.deepEqual(shareBoardDue(taken, [], NOW), [], "current copies a minute old are not read");
-  const due = shareBoardDue(taken, [], NOW, SHARE_PER_RUN, new Set(["AVGO", "MU"]));
+  // After 10:00 New York time (NOW is 9:43, inside the 1-minute window: see the next test).
+  const LATER = NOW + 30 * 60_000;
+  const taken = Object.fromEntries(BOARD_SYMBOLS.map(id => [`chart:${id}`, LATER - SHARE_RETRY_MS]));
+  assert.deepEqual(shareBoardDue(taken, [], LATER), [], "current copies a minute old are not read");
+  const due = shareBoardDue(taken, [], LATER, SHARE_PER_RUN, new Set(["AVGO", "MU"]));
   assert.deepEqual(due.map(job => job.id).sort(), ["AVGO", "MU"]);
-  const all = shareBoardDue(taken, [], NOW, SHARE_PER_RUN, new Set(BOARD_SYMBOLS));
+  const all = shareBoardDue(taken, [], LATER, SHARE_PER_RUN, new Set(BOARD_SYMBOLS));
   assert.equal(all.length, SHARE_PER_RUN, "never more than SHARE_PER_RUN credits a minute");
   const stored = storedTileBars("NVDA", barsOf("NVDA"));
   assert.ok(new Set(stored.map(bar => bar.at.slice(0, 10))).size <= 2 && stored.every(bar => bar.at.slice(11) >= "09:30" && bar.at.slice(11) < "16:00"));
@@ -111,6 +116,17 @@ test("the minute job: a copy behind its window is read again after a minute, wit
   assert.match(server, /shareBoardDue\(taken, \[\.\.\.extra, \.\.\.BOARD_READ_QUOTES\], now, SHARE_PER_RUN, behind\)/);
   assert.match(server, /tiles\[id\] = alignedTile\(id, quote\(id\), snapshot\?\.charts\[id\]\?\.bars \?\? \[\], now\);/);
   assert.match(server, /asOf: q\.asOf/, "the quote's own session travels with it");
+});
+
+test("owner, Dec 16 23:36 JST: from 9:30 to 10:00 every stock and ETF tile is read each minute, all of them in one minute", () => {
+  const stocks = BOARD_SYMBOLS.filter(id => !aroundTheClock(id));
+  const minuteOld = Object.fromEntries(BOARD_SYMBOLS.map(id => [`chart:${id}`, NOW - SHARE_RETRY_MS]));
+  const due = shareBoardDue(minuteOld, [], NOW);
+  assert.deepEqual(due.map(job => job.id).sort(), [...stocks].sort(), "every stock and ETF chart a minute old, none of the 24-hour ones");
+  assert.ok(stocks.length > SHARE_PER_RUN && due.length === stocks.length, "more than SHARE_PER_RUN in one minute");
+  assert.ok(shareBoardDue(minuteOld, [], NOW).length <= SHARE_OPEN_PER_RUN);
+  const fresh = Object.fromEntries(BOARD_SYMBOLS.map(id => [`chart:${id}`, NOW - 30_000]));
+  assert.deepEqual(shareBoardDue(fresh, [], NOW), [], "a copy half a minute old is current");
 });
 
 test("the tile: no grid and no high / low without a line; points placed by time", () => {
