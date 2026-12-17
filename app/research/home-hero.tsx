@@ -9,7 +9,7 @@ import styles from "./home-hero.module.css";
 /** Today's date in the site's zone: Japan time in Japanese, U.S. Eastern in English (owner, Nov 17). */
 export const dateLabel = (lang: Language, now: number | Date = new Date()) => formatDisplay(now, lang, { month: lang === "ja" ? "long" : "short", day: "numeric", weekday: "short" });
 
-/** Home heading: date, market state, one-line headline. Visual only. The market
+/** Home heading: date, market state, one-line headline (EN shortened to fit one line on a phone, owner Dec 17; never a smaller font). Visual only. The market
  * state comes from the clock and the NYSE holiday calendar (lib/research/us-market-session). */
 export default function HomeHero({ lang }: { lang: Language }) {
   const ja = lang === "ja";
@@ -31,7 +31,7 @@ export default function HomeHero({ lang }: { lang: Language }) {
       {session ? <b className={session === "regular" ? undefined : styles.idle}><i aria-hidden="true" />{labels[session][ja ? 0 : 1]}</b> : <b className={styles.idle}><i aria-hidden="true" /></b>}
       <span>{date}</span>
     </p>
-    <h1 id="research-page-title" className={ja ? styles.ja : styles.en}>{ja ? <>米国株の変化を、<em>先読み</em>する。</> : <><em>What’s next</em> for US stocks?</>}</h1>
+    <h1 id="research-page-title" className={ja ? styles.ja : styles.en}>{ja ? <>米国株の変化を、<em>先読み</em>する。</> : <><em>Next</em> for US stocks?</>}</h1>
     <p className={styles.sub}>{ja ? "速報・決算・資金の流れをひとつの画面で" : "News, earnings & money flows."}</p>
   </header>;
 }

@@ -95,7 +95,9 @@ export function BasisLine({ data, period, ja }: { data: ThemeData | null; period
   if (!m) return null;
   const day = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])));
   const label = ja ? `${Number(m[2])}/${Number(m[3])}(${"日月火水木金土"[day.getUTCDay()]})` : day.toLocaleDateString("en-US", { month: "short", day: "numeric", weekday: "short", timeZone: "UTC" });
-  const unit = period === "1d" ? (ja ? "前営業日の終値からの騰落" : "change from the previous close") : (ja ? `${periodLabel(period, true)}の騰落` : `${periodLabel(period, false)} change`);
+  // One line on a phone (owner, Dec 17: 「1行にしたい 削ってもいいから」): the 1D unit is as short as the others ("1D change" / 前営業日比),
+  // never a smaller font or tighter spacing; checked at 360-430px with the longest dates.
+  const unit = ja ? (period === "1d" ? "前営業日比" : `${periodLabel(period, true)}の騰落`) : `${periodLabel(period, false)} change`;
   if (data && isLiveBasis(data.asOf, data.fetchedAt)) {
     const clock = liveBasisClock(data.fetchedAt, ja ? "ja" : "en");
     return <p className={styles.basis}>{ja ? <><b>{clock}</b> 時点（取引中） ・ {unit}</> : <>As of <b>{clock}</b> (market open) · {unit}</>}</p>;
