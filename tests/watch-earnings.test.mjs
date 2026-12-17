@@ -12,7 +12,10 @@ test('watch API strips paid analysis for free, expired, unavailable and spoofed 
  const p=watchEarningsPayload(raw,{status:'signed-in',plan:'pro',accessExpiresAt:200},100);assert.equal(p.snapshot.cards.length,4);assert.equal(p.snapshot.publishedAt,null);assert.equal(p.snapshot.sourceToDetectionMs,null);
 });
 test('watch boundary rejects wrong company, source, quarter and clocks',()=>{
- for(const patch of [{ticker:'NVDA'},{sourceUrl:'https://evil.test/results'},{sourceUrl:'https://x@investors.micron.com/results'},{periodOrder:8109},{detectedAt:'2026-10-05'},{processingMs:-1},{method:'llm'}])assert.throws(()=>watchEarningsPayload({...raw,snapshot:{...raw.snapshot,...patch}},{status:'signed-out',plan:'free'}));
+ // Dec 17 (FQ1 FY27): the monitor's snapshot comes from Micron's own SEC 8-K when the newsroom page has not arrived.
+ const sec='https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/mu-20261217.htm';
+ assert.equal(watchEarningsPayload({...raw,snapshot:{...raw.snapshot,sourceUrl:sec}},{status:'signed-out',plan:'free'}).snapshot.sourceUrl,sec);
+ for(const patch of [{ticker:'NVDA'},{sourceUrl:'https://evil.test/results'},{sourceUrl:'https://x@investors.micron.com/results'},{sourceUrl:'https://www.sec.gov/Archives/edgar/data/1045810/000104581026000001/nvda.htm'},{sourceUrl:'https://www.sec.gov.evil.test/Archives/edgar/data/723125/x.htm'},{periodOrder:8109},{detectedAt:'2026-10-05'},{processingMs:-1},{method:'llm'}])assert.throws(()=>watchEarningsPayload({...raw,snapshot:{...raw.snapshot,...patch}},{status:'signed-out',plan:'free'}));
  assert.equal(watchEarningsPayload({ok:true,status:'waiting',snapshot:null},{status:'signed-out',plan:'free'}).snapshot,null);
 });
 

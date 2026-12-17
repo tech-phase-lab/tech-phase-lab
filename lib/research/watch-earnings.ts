@@ -60,13 +60,15 @@ export function parseDive(raw:unknown):Dive|null{
   return {numbers,summary:numbers?summary:null,summaryAt:numbers&&summary?summaryAt:null,failed:!!r.summaryReason&&!summary};
  }catch{return null;}
 }
+/** Micron's newsroom, or (Dec 17, FQ1 FY27: the newsroom page never reached the monitor) its own SEC 8-K under CIK 723125. */
+const micronSource=(url:URL)=>url.hostname==='investors.micron.com'||(url.hostname==='www.sec.gov'&&url.pathname.startsWith('/Archives/edgar/data/723125/'));
 export function watchEarningsPayload(raw:unknown,member:Member,now=Date.now()):WatchEarningsFeed {
  const r=object(raw);if(r.ok!==true||!['ready','waiting','partial'].includes(String(r.status)))throw Error('Invalid feed');
  const paid=member.status==='signed-in'&&member.plan==='pro'&&Number.isFinite(member.accessExpiresAt)&&member.accessExpiresAt!>now;
  const base={ok:true as const,status:r.status as WatchEarningsFeed['status'],accessExpiresAt:paid?member.accessExpiresAt!:0};
  if(r.snapshot===null)return {...base,snapshot:null};
  const s=object(r.snapshot);const url=new URL(str(s.sourceUrl,2000));
- if(url.protocol!=='https:'||url.hostname!=='investors.micron.com'||url.username||url.password||s.ticker!=='MU'||s.method!=='deterministic-issuer-numbers')throw Error('Invalid source');
+ if(url.protocol!=='https:'||!micronSource(url)||url.username||url.password||s.ticker!=='MU'||s.method!=='deterministic-issuer-numbers')throw Error('Invalid source');
  const revision=str(s.revision,64);if(!/^[a-f0-9]{64}$/.test(revision))throw Error('Invalid revision');
  const period=str(s.period,20);const match=/^FQ([1-4]) (20\d{2})$/.exec(period);
  if(!match||s.periodOrder!==Number(match[2])*4+Number(match[1]))throw Error('Invalid quarter');
