@@ -1626,14 +1626,25 @@ def public_feed(db, now_ts=None):
           FROM company_wire w LEFT JOIN company_wire_article_ja j ON j.article=w.article
           LEFT JOIN company_wire_article_attempts a ON a.article=w.article
           WHERE w.ticker=? AND w.published_at>=? AND COALESCE(a.reason,'') NOT IN ('not-news','off-topic')
-          AND COALESCE(a.reason,'') NOT LIKE 'not-event:%' ORDER BY w.published_at DESC LIMIT 120''',
-                          (ticker, since)).fetchall()
-        rows = [r for r in map(shown_row, rows) if not locally_rejected(r, ticker) and not LAW_FIRM_SOLICITATION.search(r['title_ja'] or '')]
+          AND COALESCE(a.reason,'') NOT LIKE 'not-event:%' ORDER BY w.published_at DESC, w.key''',
+                          (ticker, since))
         # Oct 16: the Japanese view shows only translated headlines, so a company whose newest ten were
         # all still untranslated (or rejected) looked stale. Keep the newest translated ones in their own
         # allowance, plus a few untranslated ones for the English view.
-        translated = [r for r in rows if r['title_ja']][:PUBLIC_PER_COMPANY]
-        untranslated = [r for r in rows if not r['title_ja']][:PUBLIC_UNTRANSLATED]
+        # Dec 17 (company-wire-dropped: one SKHY headline left with "cap" and came back four times in half an hour): the query
+        # was cut at the newest 120 rows before the rows that are never shown were left out, so untranslated copies and locally
+        # rejected rows used up that limit; a translated headline near its end left whenever a new row arrived and came back when
+        # the model judged a newer row not news. Only rows that are shown count toward the allowances now (newest first, ties by key).
+        translated, untranslated = [], []
+        for raw in rows:
+            r = shown_row(raw)
+            if locally_rejected(r, ticker) or LAW_FIRM_SOLICITATION.search(r['title_ja'] or ''):
+                continue
+            pool, cap = (translated, PUBLIC_PER_COMPANY) if r['title_ja'] else (untranslated, PUBLIC_UNTRANSLATED)
+            if len(pool) < cap:
+                pool.append(r)
+            if len(translated) >= PUBLIC_PER_COMPANY and len(untranslated) >= PUBLIC_UNTRANSLATED:
+                break
         rows = sorted(translated + untranslated, key=lambda r: r['published_at'], reverse=True)
         if rows:
             # Owner, Nov 15: the home shows the Stock News API stories, so each row says where it came from ("stocknews", "yahoo", "gnews").
@@ -1650,7 +1661,7 @@ def public_feed(db, now_ts=None):
     extra = db.execute(f'''SELECT w.ticker, w.key, w.article, w.source, w.title, w.publisher, w.url, w.origin, w.published_at, w.sentiment, w.summary_en,
       j.title_ja, j.short_ja, j.short_en, j.summary_ja
       FROM company_wire w JOIN company_wire_article_ja j ON j.article=w.article WHERE w.published_at>=? AND w.source='stocknews'
-      AND w.ticker NOT IN ({marks}) ORDER BY w.published_at DESC LIMIT 3000''', (topic_since, *sorted(WATCHED))).fetchall()
+      AND w.ticker NOT IN ({marks}) ORDER BY w.published_at DESC, w.key LIMIT 3000''', (topic_since, *sorted(WATCHED))).fetchall()
     # The home's band and list keep what they showed before Dec 6 (the owner has not changed the home): a row is marked topicOnly
     # unless it is within PUBLIC_HOURS and among its company's newest PUBLIC_PER_COMPANY such rows, the window and cap of before. The
     # site shows a topicOnly row on 注目トピック only.
