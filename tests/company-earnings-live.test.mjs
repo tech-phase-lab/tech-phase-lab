@@ -148,3 +148,18 @@ test('a reported EPS in the file is compared with the release\'s diluted EPS, an
   facts:[{key:'revenue',ja:'売上高',en:'Revenue',value:'€11.662B'},{key:'eps',ja:'EPS（基本）',en:'Basic EPS',value:'€12.95'},{key:'adjusted-eps',ja:'x',en:'x',value:'€99.00'}]};
  assert.equal(sectionReport(asml,{release:null,hold:null},[flash]).checks.flashEps,true);
 });
+
+test('a monthly sales report is not a quarter: it neither replaces nor holds the page (TSMC, Dec 2026)',()=>{
+ // Production, Dec 17: TSMC's November revenue (6-K of Dec 10, researchId ir-monthly-*) held its Q3 2026 page as "not-issuer-table".
+ const monthly={researchId:'ir-monthly-128384264721706',kind:'earnings',ticker:'TSM',period:'2026-11',url:'https://www.sec.gov/Archives/edgar/data/1046179/000104617926000870/tsm-revenue20261210.htm',
+  publisher:'TSMC IR (SEC 6-K)',publishedAt:'2026-12-10T11:27:27.271+00:00',method:null,facts:[{key:'revenue',ja:'売上高',en:'Revenue',value:'NT$343.6B'}]};
+ const shown={ticker:'TSM',period:'Q3 2026',releasedOn:'2026-10-15',currency:'TWD'};
+ const at=Date.parse('2026-12-17T23:00:00Z');
+ assert.deepEqual(liveRelease([monthly],shown,at),{release:null,hold:null});
+ // a quarter's table flash beside it still replaces the page's quarter
+ const q4={...NVDA,ticker:'TSM',researchId:'ir-flash-1',period:'Q4 2026',publishedAt:'2027-01-15T06:00:00.000+00:00',url:'https://www.sec.gov/Archives/edgar/data/1046179/x/y.htm',
+  facts:[{key:'revenue',ja:'売上高',en:'Revenue',value:'NT$1100.5B'},{key:'eps',ja:'EPS（希薄化後）',en:'Diluted EPS',value:'NT$19.50'}]};
+ const later={...monthly,researchId:'ir-monthly-2',period:'2027-01',publishedAt:'2027-02-10T08:00:00.000+00:00'};
+ const decision=liveRelease([later,q4],shown,Date.parse('2027-02-11T00:00:00Z'));
+ assert.equal(decision.hold,null);assert.equal(decision.release?.period,'Q4 2026');
+});

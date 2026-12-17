@@ -430,6 +430,11 @@ def avgo(f, url, before_previous, report=None, events=None, previous=None):
                'grossMargin': {'current': float(gm0), 'previous': float(gm1)},
                'guidance': {'low': float(g.values[0]), 'high': float(g.values[0]), 'grossMarginPercent': None}, 'segments': None}
     semis, soft, ai = f['semis'], f['software'], f['ai']
+    # the AI change as the release states it: QoQ when printed, else YoY (Q4 FY2026, Dec 2026, states YoY only)
+    qoq_ai = len(ai.raws) > 2
+    ai_ja = f'前期比+{ai.raws[2]}%' if qoq_ai else f'前年同期比+{ai.raws[1]}%'
+    ai_en = f'up {ai.raws[2]}% from the previous quarter' if qoq_ai else f'up {ai.raws[1]}% from a year earlier'
+    ai_short_en = f'up {ai.raws[2]}% QoQ' if qoq_ai else f'up {ai.raws[1]}% YoY'
     prev_segments = {s['key']: s for s in ((previous or {}).get('numbers') or {}).get('segments') or []}
     prev_quotes = {e['field']: e for e in (previous or {}).get('evidence') or []}
     seg_prev = {k: Decimal(str(v['revenue'])) for k, v in prev_segments.items()}
@@ -475,10 +480,10 @@ def avgo(f, url, before_previous, report=None, events=None, previous=None):
     d_total = r0 - r1
     growth_sections = [
         {'key': 'happened', 'text': c((f'半導体部門の売上は{usd(sp)["ja"]}から{usd(s0)["ja"]}へ、{usd(s0 - sp)["ja"]}増えました。' if sp else f'半導体部門の売上は{usd(s0)["ja"]}でした。')
-                                      + f'そのうちAI半導体の売上は{usd(ai.values[0])["ja"]}で、前期比+{ai.raws[2]}%です。'
+                                      + f'そのうちAI半導体の売上は{usd(ai.values[0])["ja"]}で、{ai_ja}です。'
                                       + (f'部門の営業利益率は{margins["semis"][1]}%から{margins["semis"][0]}%になりました。' if margins else ''),
                                       (f'Semiconductor solutions revenue rose from {usd(sp)["en"]} to {usd(s0)["en"]}, up {usd(s0 - sp)["en"]}. ' if sp else f'Semiconductor solutions revenue was {usd(s0)["en"]}. ')
-                                      + f'AI semiconductor revenue within it was {usd(ai.values[0])["en"]}, up {ai.raws[2]}% from the previous quarter.'
+                                      + f'AI semiconductor revenue within it was {usd(ai.values[0])["en"]}, {ai_en}.'
                                       + (f' The segment operating margin went from {margins["semis"][1]}% to {margins["semis"][0]}%.' if margins else ''))}]
     soft_prev = seg_prev.get('software')
     if sp and d_total > 0:
@@ -495,7 +500,7 @@ def avgo(f, url, before_previous, report=None, events=None, previous=None):
               'chips': [{'tone': 'up', 'text': c(f'部門売上 {sign(change(s0, sp))}', f'Segment revenue {sign(change(s0, sp))}')} if sp else
                         {'tone': 'up', 'text': c(f'部門売上 前年同期比 {sign(change(s0, semis.values[2]))}', f'Segment revenue {sign(change(s0, semis.values[2]))} YoY')}]
                        + ([{'tone': 'down' if margins['semis'][0] < margins['semis'][1] else 'up', 'text': c(f'部門営業利益率 {margins["semis"][1]}% → {margins["semis"][0]}%', f'Segment operating margin {margins["semis"][1]}% → {margins["semis"][0]}%')}]
-                          if margins else [{'tone': 'gold', 'text': c(f'AI半導体 前期比 +{ai.raws[2]}%', f'AI semiconductors +{ai.raws[2]}% QoQ')}]),
+                          if margins else [{'tone': 'gold', 'text': c(f'AI半導体 {ai_ja.replace("+", " +")}', f'AI semiconductors +{ai.raws[2 if qoq_ai else 1]}% {"QoQ" if qoq_ai else "YoY"}')}]),
               'sections': growth_sections}
     om0, om1 = q(op.values[0] / r0 * 100, 1), q(op.values[1] / r1 * 100, 1)
     changes = {
@@ -556,8 +561,8 @@ def avgo(f, url, before_previous, report=None, events=None, previous=None):
                                        f"The non-GAAP operating margin outlook is about {go}%, {'below' if go < om0 else 'above'} this quarter's roughly {om0}%. No gross margin outlook was given.")},
             {'key': 'view', 'text': c('次の決算で、売上とAI半導体の売上が見通しに届くかを確かめます。', 'The next report will show whether revenue and AI semiconductor revenue meet the outlook.')}]}
     conclusion = [
-        c(f'売上は{usd(r0)["ja"]}で、前期から約{q(qoq, 0)}%増えました。けん引したのはAI半導体({usd(ai.values[0])["ja"]}、前期比+{ai.raws[2]}%)です。',
-          f'Revenue was {usd(r0)["en"]}, up about {q(qoq, 0)}% from the previous quarter, led by AI semiconductors ({usd(ai.values[0])["en"]}, up {ai.raws[2]}% QoQ).'),
+        c(f'売上は{usd(r0)["ja"]}で、前期から約{q(qoq, 0)}%増えました。けん引したのはAI半導体({usd(ai.values[0])["ja"]}、{ai_ja})です。',
+          f'Revenue was {usd(r0)["en"]}, up about {q(qoq, 0)}% from the previous quarter, led by AI semiconductors ({usd(ai.values[0])["en"]}, {ai_short_en}).'),
         c(f'一方、調整後粗利益率は{gm1}%から{gm0}%になりました。' + (f'売上の約{report["topFive"].values[0]}%は上位5社の最終顧客です。' if 'topFive' in report else ''),
           f'Meanwhile, non-GAAP gross margin went from {gm1}% to {gm0}%.' + (f' About {report["topFive"].values[0]}% of revenue came from the top five end customers.' if 'topFive' in report else '')),
         c(f'会社は次期の売上を約{usd(g.values[0])["ja"]}、そのうちAI半導体を{usd(gai)["ja"]}と見込んでいます。', f'The company expects next-quarter revenue of about {usd(g.values[0])["en"]}, including {usd(gai)["en"]} of AI semiconductor revenue.')]
