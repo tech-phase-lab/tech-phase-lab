@@ -7,11 +7,14 @@ export const StaysInSample = createContext(false);
 
 /** A stock row of a PRO tool: a link to the stock page, or, inside a sample, a plain block marked data-pro-only, which the sample
  * frame answers with its small 「PROで使えます」 (a Next link would navigate on its own before the frame could stop it). */
-export default function StockRowLink({ href, className, title, children, ...aria }: {
-  href: string; className?: string; title?: string; children: ReactNode; "aria-label"?: string;
+/** `external`: a source outside the site (a DART filing, Dec 17), opened in a new tab. */
+export default function StockRowLink({ href, className, title, children, external = false, ...aria }: {
+  href: string; className?: string; title?: string; children: ReactNode; external?: boolean; "aria-label"?: string;
 }) {
   const still = useContext(StaysInSample);
   return still
     ? <div className={className} title={title} data-pro-only="" role="group" {...aria}>{children}</div>
-    : <Link href={href} className={className} title={title} {...aria}>{children}</Link>;
+    : external
+      ? <a href={href} className={className} title={title} target="_blank" rel="noopener noreferrer" {...aria}>{children}</a>
+      : <Link href={href} className={className} title={title} {...aria}>{children}</Link>;
 }

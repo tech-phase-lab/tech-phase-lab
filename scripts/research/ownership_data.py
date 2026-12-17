@@ -8,7 +8,8 @@
 3. Insider trades: SEC Form 4 XML. Open-market buys (P) and sells (S) are 'open-market'; every other code is stored as 'other'.
    10b5-1: the form's Rule 10b5-1 checkbox, else a footnote that names the plan.
 4. Buybacks: XBRL cash paid (PaymentsForRepurchaseOfCommonStock and kin) per quarter, the monthly issuer-purchases table of each
-   10-Q/10-K, and new authorizations announced in 8-K exhibits (EDGAR full-text search).
+   10-Q/10-K, and new authorizations announced in 8-K exhibits (EDGAR full-text search). SK hynix and Samsung Electronics file in
+   Korea: their buyback decisions and result reports come from DART (dart_buybacks.py; the 'dart' job runs only with OPENDART_API_KEY).
 
 SEC: User-Agent with the owner's contact, at most 8 requests a second across threads. A ticker that fails is recorded in
 ownership_issues and skipped; the run continues. Off unless OWNERSHIP_DATA_ENABLED=true (service.py).
@@ -20,7 +21,7 @@ autocommit mode: every statement is its own short transaction, so no lock is eve
 service.py runs run-due in a separate, lower-priority (nice) process, so its CPU, memory or a crash never reach the monitor.
 
 Usage:
-  python3 scripts/research/ownership_data.py run --db .research-private/ownership.sqlite [--job 13f|short|form4|buyback] [--tickers NVDA,MU]
+  python3 scripts/research/ownership_data.py run --db .research-private/ownership.sqlite [--job 13f|short|form4|buyback|dart] [--tickers NVDA,MU]
   python3 scripts/research/ownership_data.py report --db .research-private/ownership.sqlite [--tickers NVDA,MU]
 """
 from datetime import date, datetime, timedelta, timezone
@@ -66,7 +67,7 @@ FILINGS_PER_TICKER = 2     # 10-Q/10-K documents read per ticker the first time
 FTS_LOOKBACK_DAYS = 730
 BATCH_PAUSE = 0.5          # seconds between tickers (low priority: the monitor's own lanes come first)
 YIELD_ROWS = 20_000        # a 13F INFOTABLE row count after which the parser briefly sleeps
-INTERVALS = {'form4': 3600, 'short': 6 * 3600, '13f': 24 * 3600, 'buyback': 24 * 3600}
+INTERVALS = {'form4': 3600, 'short': 6 * 3600, '13f': 24 * 3600, 'buyback': 24 * 3600, 'dart': 15 * 60}
 ADS_TITLES = re.compile(r'\bADS\b|\bADR\b|DEPOSITARY|SPONSORED', re.I)
 
 _sec_lock = threading.Lock()
@@ -275,6 +276,8 @@ def connect(path):
     for name, kind in (('check_status', 'TEXT'), ('market_cap', 'REAL'), ('checked_at', 'TEXT')):
         if name not in columns:  # added Nov 22 (owner: hide an amount above 20% of the market value, keep it for audit)
             db.execute(f'ALTER TABLE ownership_buyback_authorizations ADD COLUMN {name} {kind}')
+    import dart_buybacks
+    dart_buybacks.schema(db)
     return db
 
 
@@ -1231,15 +1234,30 @@ def run_buyback(db, tickers, config, ciks, stop_event=None):
     return ','.join(f'{k}={v}' for k, v in counts.items())
 
 
+def run_dart(db, tickers, config, ciks, stop_event=None):
+    """SK hynix and Samsung Electronics buybacks on DART (dart_buybacks.py): with OPENDART_API_KEY, the filing list and the figures.
+    The keyless RSS part runs in the monitor (service.py run_dart_buybacks), not here."""
+    import dart_buybacks
+    return dart_buybacks.run_enrich(db)
+
+
+def dart_key_set():
+    try:
+        import dart_api
+        return dart_api.key()[0] == 'set'
+    except Exception:
+        return False
+
+
 # ---- orchestration --------------------------------------------------------------------------------------------------------
 
-JOBS = {'form4': run_form4, 'buyback': run_buyback, 'short': run_short, '13f': run_13f}
+JOBS = {'form4': run_form4, 'buyback': run_buyback, 'short': run_short, '13f': run_13f, 'dart': run_dart}
 
 
 def run_job(db, job, tickers=None, stop_event=None, **options):
     config = load_config()
     tickers = tickers or universe(config)
-    ciks = resolve_ciks(tickers, config)
+    ciks = {} if job == 'dart' else resolve_ciks(tickers, config)  # the DART job reads no SEC data
     started = iso()
     try:
         detail = JOBS[job](db, tickers, config, ciks, stop_event=stop_event, **options)
@@ -1253,13 +1271,16 @@ def run_job(db, job, tickers=None, stop_event=None, **options):
 
 
 def run_due(db_path, stop_event=None, now=None):
-    """One pass of every job whose interval has passed since its last success (Form 4 first: it also queues 10-Q/10-K)."""
+    """One pass of every job whose interval has passed since its last success (Form 4 before buybacks: it also queues 10-Q/10-K)."""
     now = now or utc_now()
     db = connect(db_path)
     try:
-        for job in ('form4', 'buyback', 'short', '13f'):
+        # 'dart' first: a few quick requests, so a long 13F pass in the same run never delays a Korean buyback filing's figures
+        for job in ('dart', 'form4', 'buyback', 'short', '13f'):
             if stop_event is not None and stop_event.is_set():
                 return
+            if job == 'dart' and not dart_key_set():
+                continue  # no OPENDART_API_KEY: no request and no log line here (the monitor logs the key state once at start)
             last = last_success(db, job)
             if last and (now - datetime.fromisoformat(last.replace('Z', '+00:00'))).total_seconds() < INTERVALS[job]:
                 continue
@@ -1335,6 +1356,8 @@ def public_payload(db, companies=None, today=None):
             seen.add(r['ticker'])
             buybacks.append(named(r['ticker'], {'kind': 'quarter', 'date': r['filed'] or r['period_end'], 'start': r['period_start'],
                                                 'end': r['period_end'], 'amount': r['value']}))
+    import dart_buybacks  # SK hynix and Samsung Electronics file in Korea: their DART filings, amounts in KRW
+    buybacks.extend(dart_buybacks.payload_rows(db, today))
     buybacks.sort(key=lambda b: b['date'] or '', reverse=True)
     return {'ok': bool(institutional or short or trades or buybacks), 'institutionalAsOf': period, 'shortAsOf': settlement,
             'institutional': institutional, 'short': short, 'insiders': trades, 'buybacks': buybacks}
@@ -1361,6 +1384,8 @@ def report(db, tickers):
             'remaining': q('SELECT as_of, amount_usd, source FROM ownership_buyback_remaining WHERE ticker=? ORDER BY as_of DESC LIMIT 3'),
             'authorizations': q('SELECT filed, amount_usd, sentence FROM ownership_buyback_authorizations WHERE ticker=? ORDER BY filed DESC LIMIT 3'),
             'issues': q('SELECT job, reason FROM ownership_issues WHERE ticker=?'),
+            'dart': q('SELECT rcept_no, kind, trust, filed, amount_krw, planned_start, planned_end, detail_status FROM ownership_dart_filings '
+                      'WHERE ticker=? ORDER BY filed DESC LIMIT 6'),
         }
     return out
 
@@ -1385,7 +1410,7 @@ def main(argv=None):
     if args.command == 'report':
         print(json.dumps(report(db, tickers or universe()), ensure_ascii=False, indent=1))
         return 0
-    for job in [args.job] if args.job else ['form4', 'buyback', 'short', '13f']:
+    for job in [args.job] if args.job else ['form4', 'buyback', 'short', '13f', 'dart']:
         run_job(db, job, tickers=tickers)
     return 0
 

@@ -73,6 +73,7 @@ import earnings_dive_generate
 import earnings_reconcile
 import result_fallback
 import dart_api
+import dart_buybacks
 import dart_watch
 import earnings_announce
 import earnings_history
@@ -1028,6 +1029,7 @@ class AutomaticMonitor:
         self.feed_watchdog_thread = self.supervisor.thread("feed-watchdog", self.run_feed_watchdog)
         self.weekly_thread = self.supervisor.thread("weekly-auto-draft-clock", self.run_weekly)
         self.ownership_thread = self.supervisor.thread("ownership-data", self.run_ownership)
+        self.dart_buyback_thread = self.supervisor.thread("dart-buybacks", self.run_dart_buybacks)
         self.event_results_thread = self.supervisor.thread("event-results", self.run_event_results)
         self.news_thread = self.supervisor.thread("stock-news-intake", self.run_stock_news)
         self.company_wire_thread = self.supervisor.thread("company-wire", self.run_company_wire)
@@ -1518,6 +1520,22 @@ class AutomaticMonitor:
             except Exception as error:
                 print(f"ownership-data-unavailable {type(error).__name__} {failure_detail(error)}".rstrip(), flush=True)
             self.stop_event.wait(900)
+
+    def run_dart_buybacks(self):
+        """クジラの足あと 自社株買い (owner, Dec 17): SK hynix's and Samsung Electronics' treasury-stock filings from DART's public RSS (no key),
+        every minute on Korean weekdays 07:00-20:00 KST and every 10 minutes otherwise (dart_buybacks.rss_once). Off with the other whale
+        data (OWNERSHIP_DATA_ENABLED). Writes only ownership.sqlite, one short autocommit insert per new filing. The figures come from the
+        ownership child's 'dart' job when OPENDART_API_KEY is set; one line at start says which mode runs (never the key)."""
+        if not ownership_data.enabled():
+            return
+        print(json.dumps({"event": "dart-buybacks", "key": dart_api.key()[0],
+                          "mode": "rss+api" if dart_api.key()[0] == "set" else "rss-only"}), flush=True)
+        while not self.stop_event.is_set():
+            try:
+                dart_buybacks.rss_once(self.ownership_path())
+            except Exception as error:
+                print(f"dart-buybacks-unavailable {type(error).__name__}", flush=True)
+            self.stop_event.wait(15)
 
     def run_child(self, popen, command, limit_seconds):
         """Run a helper process; stop it when the monitor stops or it overruns. Returns its exit code (None when stopped)."""
