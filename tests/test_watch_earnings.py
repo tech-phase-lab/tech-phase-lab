@@ -13,6 +13,17 @@ URL='https://investors.micron.com/news/press-release/2026/results/default.aspx'
 TITLE='Micron Reports Fiscal Fourth Quarter and Full Year 2026 Results'
 TABLES=(Path(__file__).parent/'fixtures/mu-watch-quarterly-tables.txt').read_text()
 TABLE_BODY=BODY.replace('Business Outlook',TABLES+'Business Outlook')
+# Micron's FQ1 FY27 EX-99.1 as the monitor stores it for the 8-K (SEC text: no space after "Highlights", "THEFIRST").
+SEC_URL='https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/mu-20261217.htm'
+SEC_TITLE='8-K · Item 2.02 Results of Operations and Financial Condition'
+SEC_BODY=('EX-99.1\n2\na2027q1ex991-pressrelease.htm\nEX-99.1 EARNINGS RELEASE\nMICRON TECHNOLOGY, INC. REPORTS RECORD RESULTS FOR '
+          'THEFIRST QUARTER OF FISCAL 2027\nBOISE, Idaho, December 17, 2026 – Micron Technology, Inc. (Nasdaq: MU) today announced '
+          'results for its first quarter of fiscal 2027, which ended December 3, 2026.\nFiscal Q1 2027 Highlights•Revenue of $63.61 '
+          'billion versus $54.23 billion for the prior quarter and $13.64 billion for the same period last year•GAAP net income of $47.21 '
+          'billion, or $41.19 per diluted share•Non-GAAP net income of $45.90 billion, or $39.93 per diluted share•Operating cash flow '
+          'of $48.25 billion versus $43.97 billion for the prior quarter and $8.41 billion for the same period last year\n'
+          'Business Outlook\nFQ2-27\nGAAP(1)\nNon-GAAP(2)\nRevenue $68.00 billion ± $1.50 billion $68.00 billion ± $1.50 billion\n'
+          'Further information')
 
 class WatchTests(unittest.TestCase):
     def setUp(self):
@@ -73,6 +84,29 @@ class WatchTests(unittest.TestCase):
     def test_invalid_guidance_year_does_not_mislabel_forecast(self):
         self.insert(BODY.replace('FQ1-27','FQ1-28'));watch.run_once(self.path)
         self.assertIsNone(watch.feed(self.path)['snapshot'])
+    def insert_sec(self,body,url=SEC_URL,date='2026-10-07'):  # the pinned test clock (RESEARCH_TEST_NOW) is Oct 8: no future release
+        sha=hashlib.sha256(body.encode()).hexdigest()
+        with monitor.connect(self.path) as db:
+            db.execute('''INSERT OR REPLACE INTO sources(url,ticker,title,discovered_at,sha256,sec_form,sec_filing_date,evidence_kind)
+              VALUES(?,?,?,?,?,?,?,?)''',(url,'MU',SEC_TITLE,'2026-12-17T21:06:35Z',sha,'8-K',date,'sec-exhibit-99.1'))
+            db.execute('INSERT OR REPLACE INTO source_revisions(url,sha256,observed_at,extracted_text,extracted_chars) VALUES(?,?,?,?,?)',(url,sha,'2026-12-17T21:06:40Z',body,len(body)))
+    def test_sec_results_8k_replaces_the_newsroom_quarter(self):
+        # Dec 17 (FQ1 FY27): the newsroom page never arrived; the section kept FQ4 2026 while the SEC 8-K carried the new quarter.
+        watch.run_once(self.path);self.assertEqual(watch.feed(self.path)['snapshot']['period'],'FQ4 2026')
+        self.insert_sec(SEC_BODY);watch.run_once(self.path)
+        feed=watch.feed(self.path);snap=feed['snapshot']
+        self.assertEqual((feed['status'],snap['period'],snap['releasedOn']),('ready','FQ1 2027','2026-10-07'))
+        self.assertEqual(snap['metrics']['revenueMillionUSD'],63610)
+        self.assertEqual(snap['metrics']['previousRevenueMillionUSD'],54230)
+        self.assertEqual(snap['metrics']['adjustedEPS'],39.93)
+        self.assertEqual((snap['metrics']['guidanceLowMillionUSD'],snap['metrics']['guidanceHighMillionUSD']),(66500,69500))
+        self.assertEqual(snap['sourceUrl'],SEC_URL)
+    def test_sec_8k_without_quarter_highlights_or_of_another_issuer_is_ignored(self):
+        watch.run_once(self.path)
+        self.insert_sec('Micron Technology declares a quarterly dividend of $0.15 per share.',url=SEC_URL.replace('mu-20261217','mu-20261218'))
+        self.insert_sec(SEC_BODY.replace('63.61','99.61'),url=SEC_URL.replace('/723125/','/1045810/'))
+        watch.run_once(self.path);feed=watch.feed(self.path)
+        self.assertEqual((feed['status'],feed['snapshot']['period']),('ready','FQ4 2026'))
     def test_date_only_never_produces_fake_latency(self):
         self.assertIsNone(watch.latency('2026-09-30','2026-10-01T00:00:00Z'))
         self.assertEqual(watch.latency('2026-09-30T12:00:00Z','2026-09-30T12:00:01Z'),1000)
