@@ -1338,8 +1338,17 @@ PRICE_TARGET_SUBJECT = re.compile(
     r"(?:downgraded|upgraded|initiated|reiterated|price target|PT)\b", re.I,
 )
 PRICE_TARGET_FIRM = re.compile(
-    r"(?:at|by) (BofA|Bank of America|BNP Paribas Exane|BNP Paribas|Citi(?:group)?|Citizens|KeyBanc|Stifel|UBS|J\.?P\.?\s?Morgan|Seaport Research|Morgan Stanley|Goldman Sachs|Barclays|Wells Fargo|Deutsche Bank|Jefferies|Mizuho|Baird|Piper Sandler|RBC Capital|RBC|Oppenheimer|Needham|Cantor Fitzgerald|Cantor|Wedbush|Truist|TD Cowen|Raymond James|Rosenblatt|Evercore ISI|Evercore|Bernstein|B. Riley|DA Davidson|Loop Capital|Susquehanna|BMO Capital|BMO|BTIG|Monness Crespi|HSBC|Nomura|Macquarie|Guggenheim|Northland|Craig-Hallum|William Blair|Wolfe Research|Wolfe|Canaccord Genuity|Canaccord|Rothschild & Co Redburn|Rothschild Redburn|Redburn|Melius Research|Melius|Arete Research|Arete|New Street Research|New Street|Roth Capital|Roth MKM|Roth|H\.?\s?C\.? Wainwright|Benchmark|Scotiabank|Lake Street|Ladenburg Thalmann|Maxim Group|Daiwa|KGI Securities|Erste Group|Morningstar|Argus Research|Argus|CFRA|Stephens|Telsey Advisory|Telsey|Tigress Financial|Seaport|Goldman|Itau BBA|Westpark Capital|Berenberg|Kepler Cheuvreux|Kepler|Santander|Societe Generale|SocGen|CLSA|MoffettNathanson|LightShed Partners|LightShed|JMP Securities|Phillip Securities|Freedom Capital Markets|Freedom Broker|Compass Point|Edgewater Research|Summit Insights|Atlantic Equities|DZ Bank|Investec|China Renaissance|TD Securities|Keefe,? Bruyette(?: & Woods)?|KBW|Piper|Craig Hallum|D\.\s?A\. Davidson|Cowen)\b", re.I,
+    # Dec 17 (owner: major stocks must not be missed): the longer and new broker names come first so that, e.g., "Merrill Lynch"
+    # or "Sanford C. Bernstein" is read whole; the legal-entity tails ("Securities", "& Co.", "LLC") are _FIRM_SUFFIX below.
+    r"(?:at|by) (Bank of America Merrill Lynch|BofA Merrill Lynch|Merrill Lynch|Sanford C\.?\s?Bernstein|Robert W\.?\s?Baird|Exane BNP Paribas|Redburn Atlantic|Citizens JMP|Stifel Nicolaus|Nomura Instinet|Monness,? Crespi,? Hardt|Janney Montgomery Scott|Janney|Seaport Global|SVB Leerink|Leerink Partners|Leerink|SMBC Nikko|CIBC|National Bank Financial|Desjardins|Gordon Haskett|Zelman|Edward Jones|JonesTrading|Chardan|Rodman & Renshaw|Clear Street|BTG Pactual|Bradesco BBI|Haitong|CICC|Huatai|CITIC Securities|The Benchmark Company|BofA|Bank of America|BNP Paribas Exane|BNP Paribas|Citi(?:group)?|Citizens|KeyBanc|Stifel|UBS|J\.?P\.?\s?Morgan|Seaport Research|Morgan Stanley|Goldman Sachs|Barclays|Wells Fargo|Deutsche Bank|Jefferies|Mizuho Securities|Mizuho|Baird|Piper Sandler|RBC Capital|RBC|Oppenheimer|Needham|Cantor Fitzgerald|Cantor|Wedbush|Truist|TD Cowen|Raymond James|Rosenblatt|Evercore ISI|Evercore|Bernstein|B. Riley|DA Davidson|Loop Capital|Susquehanna|BMO Capital|BMO|BTIG|Monness Crespi|HSBC|Nomura|Macquarie|Guggenheim|Northland|Craig-Hallum|William Blair|Wolfe Research|Wolfe|Canaccord Genuity|Canaccord|Rothschild & Co Redburn|Rothschild Redburn|Redburn|Melius Research|Melius|Arete Research|Arete|New Street Research|New Street|Roth Capital|Roth MKM|Roth|H\.?\s?C\.? Wainwright|Benchmark|Scotiabank|Lake Street|Ladenburg Thalmann|Maxim Group|Daiwa|KGI Securities|Erste Group|Morningstar|Argus Research|Argus|CFRA|Stephens|Telsey Advisory|Telsey|Tigress Financial|Seaport|Goldman|Itau BBA|Westpark Capital|Berenberg|Kepler Cheuvreux|Kepler|Santander|Societe Generale|SocGen|CLSA|MoffettNathanson|LightShed Partners|LightShed|JMP Securities|Phillip Securities|Freedom Capital Markets|Freedom Broker|Compass Point|Edgewater Research|Summit Insights|Atlantic Equities|DZ Bank|Investec|China Renaissance|TD Securities|Keefe,? Bruyette(?: & Woods)?|KBW|Piper|Craig Hallum|D\.\s?A\. Davidson|Cowen)\b", re.I,
 )
+# Dec 17 (owner): a known broker written with its legal-entity tail ("Mizuho Securities maintains ...", "Jefferies LLC raises ...",
+# "Morgan Stanley & Co. cuts ...", "Citigroup Global Markets ...") was firm-not-recognized when the broker opens the post, because the
+# opening-actor forms expect the verb right after the name. The tail is read after the name and left out of the firm, so the post shows
+# under the broker's usual name.
+_FIRM_SUFFIX = (r"(?:,?\s+(?:Securities|Capital|Markets|Global|Research|Partners|Group|Associates|Financial|Investment\s+Bank(?:ing)?"
+                r"|Equity|Holdings|&\s+Co(?:mpany)?\.?|&\s+Associates|and\s+Company|Co(?:mpany)?\.?(?=\s)|LLC|L\.L\.C\.|Inc\.?"
+                r"|Ltd\.?|Limited|AG|plc)(?![\w&]))*")
 
 
 PRICE_TARGET_EXPLICIT_PREFIX = re.compile(
@@ -1354,11 +1363,11 @@ PRICE_TARGET_EXPLICIT_PREFIX = re.compile(
 # limited to the observed upgrade construction; the separately stated target
 # verb still determines price-target direction.
 PRICE_TARGET_NAMED_PREFIX = re.compile(
-    r"^\s*" + PRICE_TARGET_FIRM.pattern.removeprefix(r"(?:at|by) ") +
+    r"^\s*" + PRICE_TARGET_FIRM.pattern.removeprefix(r"(?:at|by) ") + _FIRM_SUFFIX +
     r"\s+(?P<target>" + PRICE_TARGET_NAMED_SUBJECT.pattern + r")", re.I,
 )
 PRICE_TARGET_UPGRADE_PREFIX = re.compile(
-    r"^\s*" + PRICE_TARGET_FIRM.pattern.removeprefix(r"(?:at|by) ") +
+    r"^\s*" + PRICE_TARGET_FIRM.pattern.removeprefix(r"(?:at|by) ") + _FIRM_SUFFIX +
     r"\s+upgraded\s+(?P<subject>[A-Za-z][A-Za-z0-9 .&'’()-]{0,79}?)"
     r"\s+to\s+Buy\s+from\s+Neutral\s+and\s+"
     r"(?P<direction>raised|lowered|cut|hiked|increased|reduced)\s+its\s+"
@@ -1377,7 +1386,7 @@ _TARGET_VERBS = {"raises": "raised", "lifts": "raised", "boosts": "raised", "hik
                  "increases": "raised", "lowers": "lowered", "cuts": "lowered", "trims": "lowered",
                  "reduces": "lowered"}
 _TARGET_LABEL = r"(?:price target|target price|PT)"
-_TARGET_ACTOR = (r"(?P<firm>" + PRICE_TARGET_FIRM.pattern.removeprefix(r"(?:at|by) ")[1:-3] + r")\b"
+_TARGET_ACTOR = (r"(?P<firm>" + PRICE_TARGET_FIRM.pattern.removeprefix(r"(?:at|by) ")[1:-3] + r")\b" + _FIRM_SUFFIX +
                  r"(?:\s+analyst(?:\s+[A-Z][A-Za-z.'’-]*){1,3})?\s+"
                  r"(?P<verb>" + "|".join(_TARGET_VERBS) + r")\s+")
 _TARGET_ACTOR_NAMES = r"\b" + PRICE_TARGET_FIRM.pattern.removeprefix(r"(?:at|by) ")
@@ -1398,7 +1407,7 @@ PRICE_TARGET_TICKER_ACTOR = re.compile(
 # Positive on MercadoLibre, cuts PT to $2400 from $2500".
 PRICE_TARGET_TICKER_RATING = re.compile(
     r"^\s*\$(?P<ticker>[A-Z]{1,5}(?:[.-][A-Z])?)\s*[:|–—-]?\s*"
-    r"(?P<firm>" + PRICE_TARGET_FIRM.pattern.removeprefix(r"(?:at|by) ")[1:-3] + r")\b"
+    r"(?P<firm>" + PRICE_TARGET_FIRM.pattern.removeprefix(r"(?:at|by) ")[1:-3] + r")\b" + _FIRM_SUFFIX +
     r"(?:\s+analyst(?:\s+[A-Z][A-Za-z.'’-]*){1,3})?\s+"
     r"(?:maintains|reiterates|keeps|upgrades|downgrades|initiates|resumes)\s+[^,;$\n]{1,80}?,\s*(?:and\s+)?"
     r"(?P<verb>" + "|".join(_TARGET_VERBS) + r")\s+(?:(?:its|the)\s+)?(?P<post>" + _TARGET_LABEL + r")\s+to\s*" +
@@ -1463,7 +1472,7 @@ PRICE_TARGET_EXPLICIT_COMPANY_ALIASES = {
     "OXY": ("Occidental",), "HOOD": ("Robinhood",), "META": ("Meta Platforms",),
 }
 PRICE_TARGET_ECHO_FIRM = re.compile(
-    PRICE_TARGET_FIRM.pattern.removeprefix(r"(?:at|by) ") +
+    PRICE_TARGET_FIRM.pattern.removeprefix(r"(?:at|by) ") + _FIRM_SUFFIX +
     r"(?:\s+analyst(?:\s+[A-Za-z][A-Za-z.'’-]*){1,6})?\s*$", re.I,
 )
 
@@ -1733,6 +1742,17 @@ PRICE_TARGET_FIRM_ALIASES = {
     "newstreet": "New Street Research", "newstreetresearch": "New Street Research",
     "roth": "Roth Capital", "rothcapital": "Roth Capital", "rothmkm": "Roth Capital",
     "hcwainwright": "H.C. Wainwright", "telsey": "Telsey Advisory", "telseyadvisory": "Telsey Advisory",
+    # Dec 17 (owner: SOFI, "Mizuho Securities maintains Buy ... cuts PT to $20 from $22" was not shown): shown as Mizuho.
+    "mizuhosecurities": "Mizuho",
+    # Dec 17 (owner): other spellings of brokers already listed, shown under the usual name.
+    "bankofamericamerrilllynch": "BofA", "bofamerrilllynch": "BofA", "merrilllynch": "BofA",
+    "sanfordcbernstein": "Bernstein", "robertwbaird": "Baird", "exanebnpparibas": "BNP Paribas Exane",
+    "redburnatlantic": "Rothschild & Co Redburn", "citizensjmp": "Citizens", "stifelnicolaus": "Stifel",
+    "nomurainstinet": "Nomura", "monnesscrespihardt": "Monness Crespi", "monness,crespi,hardt": "Monness Crespi",
+    "monness,crespihardt": "Monness Crespi", "monnesscrespi,hardt": "Monness Crespi", "janneymontgomeryscott": "Janney",
+    "seaportglobal": "Seaport Research", "svbleerink": "Leerink Partners", "leerink": "Leerink Partners",
+    "citicsecurities": "CITIC Securities",
+    "thebenchmarkcompany": "Benchmark",
 }
 PRICE_TARGET_PUBLISHERS = {
     "tipranks": "X · TipRanks", "wallstengine": "X · Wall St Engine", "fabymetal4": "X · FabyΔ", "trade_the_news": "X · Trade The News",
