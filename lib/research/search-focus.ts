@@ -6,7 +6,10 @@
  *   that reported earnings or appeared in 速報 that day.
  * - Volume multiple: the session's volume ÷ the average volume of the 20 sessions before it, from the same daily bars the stock pages read.
  * - A stock qualifies when it reported earnings that day, appeared in 速報 that day, or traded at least 2× its average volume.
- * - The six largest multiples among those; fewer than six are filled with the largest absolute day changes. */
+ * - The six largest multiples among those; fewer than six are filled with the largest absolute day changes.
+ * - Owner, Dec 18 (search-focus-fix-1218: NVDA +11.9% and MU's earnings missing on Dec 17): a stock with earnings on the session always
+ *   comes first; and while the session's volume is still partial (FOCUS_PARTIAL_MULTIPLE) the multiple is not used at all: the qualified
+ *   stocks are ranked by their absolute day change instead, until the bars are read again (focusRereadDue). */
 import type { Bar } from "./market-quote.ts";
 import { displayClock, zoneLabel } from "./display-time.ts";
 import { leveragedAsOf } from "./leveraged-etfs.ts";
@@ -24,6 +27,15 @@ export const FOCUS_BARS = FOCUS_AVERAGE_SESSIONS + 2;
  * lib/research/us-market-session.ts): the closing auction's prints are in by then. */
 export const SETTLE_DELAY_MINUTES = 15;
 export const CLOSE_SETTLED_MINUTES = 16 * 60 + SETTLE_DELAY_MINUTES;
+/** Owner, Dec 18 (search-focus-fix-1218): the provider's daily bar of a session read soon after the close holds only part of the day's
+ * volume (Dec 17, read after 16:15 ET: NVDA 0.03× its 20-session average, MU 0.03×, ARM 0.11×, on the day NVDA rose 11.9%). When the
+ * median multiple of the session's stocks is below this, the volumes are taken as partial and the multiple ranks nothing. */
+export const FOCUS_PARTIAL_MULTIPLE = 0.3;
+/** A stock whose multiple still looks partial is read again, once at each of two later points (volumeCheckpoint): this long after the
+ * regular close of the session (20:00 ET; 17:00 on an early-close day), and at this New York time on the next day (04:00 ET). At most
+ * two more reads a stock and session, and none for a stock whose volume already looked complete. */
+export const FOCUS_REREAD_AFTER_CLOSE_MINUTES = 4 * 60;
+export const FOCUS_REREAD_NEXT_DAY_MINUTES = 4 * 60;
 
 /** One stock's figures for its last completed session. */
 export type FocusStat = { date: string; close: number; change: number | null; volume: number | null; average: number | null; multiple: number | null };
@@ -87,12 +99,51 @@ export function rankFocus(stats: Record<string, FocusStat>, flags: FocusFlags, s
   const earnings = new Set(flags.earnings), flash = new Set(flags.flash);
   const rows: FocusRow[] = Object.entries(stats).filter(([, stat]) => stat.date === session)
     .map(([ticker, stat]) => ({ ticker, name: names(ticker), change: stat.change, multiple: stat.multiple, earnings: earnings.has(ticker), flash: flash.has(ticker) }));
-  const byMultiple = (a: FocusRow, b: FocusRow) => (b.multiple ?? -1) - (a.multiple ?? -1) || Math.abs(b.change ?? 0) - Math.abs(a.change ?? 0) || a.ticker.localeCompare(b.ticker);
-  const qualified = rows.filter(row => row.earnings || row.flash || (row.multiple ?? 0) >= FOCUS_MIN_MULTIPLE).sort(byMultiple).slice(0, count);
+  const byChange = (a: FocusRow, b: FocusRow) => Math.abs(b.change ?? 0) - Math.abs(a.change ?? 0) || a.ticker.localeCompare(b.ticker);
+  const byMultiple = (a: FocusRow, b: FocusRow) => (b.multiple ?? -1) - (a.multiple ?? -1) || byChange(a, b);
+  // Partial volumes (FOCUS_PARTIAL_MULTIPLE): the multiple neither qualifies nor orders a stock; the day change orders them.
+  const partial = volumesPartial(rows);
+  const order = partial ? byChange : byMultiple;
+  // A stock with earnings on the session comes first, ahead of everything ranked by multiple or change.
+  const reported = rows.filter(row => row.earnings).sort(order);
+  const others = rows.filter(row => !row.earnings && (row.flash || (!partial && (row.multiple ?? 0) >= FOCUS_MIN_MULTIPLE))).sort(order);
+  const qualified = [...reported, ...others].slice(0, count);
   const taken = new Set(qualified.map(row => row.ticker));
   const movers = rows.filter(row => !taken.has(row.ticker) && row.change !== null)
     .sort((a, b) => Math.abs(b.change!) - Math.abs(a.change!) || a.ticker.localeCompare(b.ticker));
   return [...qualified, ...movers].slice(0, count);
+}
+
+/** The session's volumes are still partial: the median multiple of its stocks is below FOCUS_PARTIAL_MULTIPLE (none known: not partial). */
+export function volumesPartial(rows: readonly { multiple: number | null }[]): boolean {
+  const known = rows.map(row => row.multiple).filter((v): v is number => typeof v === "number" && Number.isFinite(v)).sort((a, b) => a - b);
+  if (!known.length) return false;
+  const middle = Math.floor(known.length / 2);
+  const median = known.length % 2 ? known[middle] : (known[middle - 1] + known[middle]) / 2;
+  return median < FOCUS_PARTIAL_MULTIPLE;
+}
+
+/** Which of the two re-read points of `settled` (FOCUS_REREAD_*) have passed at `at`: 0 none, 1 the evening of the session, 2 the next
+ * morning (04:00 ET of the next day, or any later day). A read taken at `at` holds the volume known at that point. */
+export function volumeCheckpoint(settled: string, at: number): number {
+  const { date, minutes } = etParts(at);
+  if (!date || date < settled) return 0;
+  if (date === settled) return minutes >= regularCloseMinutes(settled) + FOCUS_REREAD_AFTER_CLOSE_MINUTES ? 1 : 0;
+  return date > shiftDay(settled, 1) || minutes >= FOCUS_REREAD_NEXT_DAY_MINUTES ? 2 : 1;
+}
+
+/** The stocks to read again for `settled` (owner, Dec 18): read for it, with the session's bar, a multiple that still looks partial
+ * (below FOCUS_PARTIAL_MULTIPLE), read before the last re-read point passed at `now` (`checked`: the point each read was taken at), and
+ * not tried in the last `retryMs`. */
+export function focusRereadDue(candidates: readonly string[], stats: Record<string, FocusStat>, read: Record<string, string>, checked: Record<string, number>,
+  tried: Record<string, number>, settled: string, now: number, retryMs = 20 * 60_000): string[] {
+  const point = volumeCheckpoint(settled, now);
+  if (!point) return [];
+  return candidates.filter(ticker => {
+    const stat = stats[ticker];
+    return read[ticker] === settled && stat?.date === settled && stat.multiple !== null && stat.multiple < FOCUS_PARTIAL_MULTIPLE
+      && (checked[ticker] ?? 0) < point && now - (tried[ticker] ?? -Infinity) >= retryMs;
+  });
 }
 
 /** Tickers with earnings on `session` (New York date): the site's calendar (a dated or a date-only entry) and the results feed. */

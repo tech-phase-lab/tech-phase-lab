@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { FOCUS_BARS, FOCUS_LIVE_AGE_MS, FOCUS_LIVE_PER_MINUTE, closeLabel, earningsOn, flashOn, focusDue, focusLabel, focusSession, focusStat, liveDue, liveSession, liveStats, rankFocus, regularSession, settledSession } from "../lib/research/search-focus.ts";
+import { FOCUS_BARS, FOCUS_LIVE_AGE_MS, FOCUS_LIVE_PER_MINUTE, closeLabel, earningsOn, flashOn, focusDue, focusLabel, focusRereadDue, FOCUS_PARTIAL_MULTIPLE, volumeCheckpoint, volumesPartial, focusSession, focusStat, liveDue, liveSession, liveStats, rankFocus, regularSession, settledSession } from "../lib/research/search-focus.ts";
 import { SEARCH_THEMES, THEME_TICKERS } from "../lib/research/search-themes.ts";
 
 const read = path => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
@@ -43,7 +43,7 @@ test("volume multiple: the session's volume ÷ the 20 sessions before it; a bar 
   assert.equal(focusStat([], "2026-11-25"), null);
 });
 
-test("「今日の注目」: earnings, 速報 or ≥2× volume qualify; the six largest multiples; fewer filled with the largest moves; none, none", () => {
+test("「今日の注目」: earnings, 速報 or ≥2× volume qualify; earnings first, then the largest multiples; fewer filled with the largest moves; none, none", () => {
   const s = (multiple, change, date = "2026-11-25") => ({ date, close: 1, change, volume: 1, average: 1, multiple });
   const stats = {
     MU: s(4.1, 8.42), NBIS: s(3.2, 6.1), SKHY: s(2.6, 5.2), IREN: s(1.1, -5.31), CRWV: s(0.9, -3.8), AMD: s(1.4, 4.87),
@@ -51,8 +51,9 @@ test("「今日の注目」: earnings, 速報 or ≥2× volume qualify; the six 
   };
   const flags = { earnings: ["IREN"], flash: ["CRWV"] };
   const rows = rankFocus(stats, flags, "2026-11-25", t => t.toLowerCase());
-  assert.deepEqual(rows.map(r => r.ticker), ["MU", "NBIS", "SKHY", "IREN", "CRWV", "AMD"]);
-  assert.equal(rows[0].name, "mu");
+  // IREN reported that day: first (owner, Dec 18), ahead of the larger multiples.
+  assert.deepEqual(rows.map(r => r.ticker), ["IREN", "MU", "NBIS", "SKHY", "CRWV", "AMD"]);
+  assert.equal(rows[1].name, "mu");
   assert.ok(!rows.some(r => r.ticker === "OLD"), "a stock of another session never takes part");
   // Only two qualify: four more by the largest absolute day change.
   const fewer = rankFocus(stats, { earnings: [], flash: [] }, "2026-11-25", t => t);
@@ -219,4 +220,83 @@ test("live: members only read the snapshot; the minute job asks for quotes throu
   assert.match(fn, /fetchQuotes\(group, "warm"\)/);
   assert.match(fn, /\{ chunk: 10, maxFetch \}/);
   assert.match(themes, /focusLabel\(focus, lang\)/);
+});
+
+// Owner, Dec 18 06:30 JST (search-focus-fix-1218): 「銘柄検索の注目の銘柄って更新されてる？今日NVDAとMUが載ってないのおかしくない？」
+// Production, Dec 17 close: the rows were CRWV, ARM, CRDO, VRT, AVGO, ASML, then ALAB, ANET, GEV, MRVL, LITE, TSM on the PC. The day
+// changes below are the page's own (techphase.app/research/stocks, 21:30 UTC); the multiples are Twelve Data's 1day bars read after the
+// close (NVDA 0.03, MU 0.03, CRWV 0.99, ARM 0.11, CRDO 0.08, VRT 0.08, AVGO 0.06, ASML 0.06): the session's volume was still partial.
+const DEC17 = {
+  NVDA: [11.9, 0.03], MU: [7.5, 0.03], CRWV: [9.44, 0.99], ARM: [12.78, 0.11], CRDO: [15.77, 0.08], VRT: [5.06, 0.08], AVGO: [7.9, 0.06],
+  ASML: [4.95, 0.06], ALAB: [14.72, 0.05], ANET: [7.66, 0.05], GEV: [4.97, 0.05], MRVL: [11.05, 0.04], LITE: [10.97, 0.04], TSM: [7.11, 0.04],
+  AMD: [11.6, 0.04], SKHY: [6.61, 0.04], SNDK: [4.95, 0.04], NBIS: [9.53, 0.05], PLTR: [6.44, 0.04], MSFT: [4.07, 0.03], BE: [10.55, 0.05],
+  RCAT: [24.38, 0.05], AEHR: [13.22, 0.05], ONDS: [12.87, 0.05], ASTS: [12.73, 0.05], AAOI: [12.03, 0.05], JPM: [3.03, 0.04], LLY: [-0.41, 0.04],
+};
+const dec17Stats = () => Object.fromEntries(Object.entries(DEC17).map(([t, [change, multiple]]) => [t, { date: "2026-12-17", close: 1, change, volume: 1, average: 1, multiple }]));
+// The 速報 stocks of the day: the twelve shown, NVDA (the day's main story) and MU (its earnings card, 21:08 UTC).
+const DEC17_FLAGS = { earnings: ["MU"], flash: ["ALAB", "ANET", "ARM", "ASML", "AVGO", "CRDO", "CRWV", "GEV", "LITE", "MRVL", "MU", "NVDA", "TSM", "VRT"] };
+
+test("Dec 17 close (owner, Dec 18): MU (earnings) first and NVDA (+11.9%, 速報) in the six; partial volumes rank nothing", () => {
+  const stats = dec17Stats();
+  assert.equal(volumesPartial(Object.values(stats)), true);
+  const six = rankFocus(stats, DEC17_FLAGS, "2026-12-17", t => t);
+  assert.equal(six.length, 6);
+  assert.equal(six[0].ticker, "MU");
+  assert.ok(six.some(row => row.ticker === "NVDA"), six.map(row => row.ticker).join(","));
+  // The 速報 stocks by their absolute day change; the unflagged RCAT (+24.38%) does not push a 速報 stock out.
+  assert.deepEqual(six.map(row => row.ticker), ["MU", "CRDO", "ALAB", "ARM", "NVDA", "MRVL"]);
+  // The PC's twelve start with the same six.
+  const twelve = rankFocus(stats, DEC17_FLAGS, "2026-12-17", t => t, 12);
+  assert.deepEqual(twelve.slice(0, 6), six);
+  // Before (the noise of a partial multiple): CRWV 0.99 led and MU, NVDA (0.03) fell out of the six.
+});
+
+test("complete volumes: the multiple ranks again, earnings still first; a ≥2× stock qualifies only on complete volumes", () => {
+  const s = (multiple, change) => ({ date: "2026-12-17", close: 1, change, volume: 1, average: 1, multiple });
+  const stats = { MU: s(1.4, 7.5), NVDA: s(2.1, 11.9), CRWV: s(3.0, 9.44), ARM: s(1.2, 12.78), XYZ: s(2.5, 1), JPM: s(0.9, 3) };
+  assert.equal(volumesPartial(Object.values(stats)), false);
+  const rows = rankFocus(stats, { earnings: ["MU"], flash: ["NVDA", "ARM"] }, "2026-12-17", t => t);
+  assert.deepEqual(rows.map(row => row.ticker), ["MU", "CRWV", "XYZ", "NVDA", "ARM", "JPM"]);
+  // The same stocks with partial volumes: XYZ's multiple would not qualify it; CRWV is not flagged, so both only fill by change.
+  const partial = Object.fromEntries(Object.entries(stats).map(([t, stat]) => [t, { ...stat, multiple: stat.multiple / 20 }]));
+  assert.ok(volumesPartial(Object.values(partial)));
+  assert.deepEqual(rankFocus(partial, { earnings: ["MU"], flash: ["NVDA", "ARM"] }, "2026-12-17", t => t).map(row => row.ticker), ["MU", "ARM", "NVDA", "CRWV", "JPM", "XYZ"]);
+  assert.equal(volumesPartial([{ multiple: null }]), false);
+  assert.equal(volumesPartial([{ multiple: FOCUS_PARTIAL_MULTIPLE }, { multiple: 0.1 }, { multiple: 1 }]), false);
+});
+
+test("partial volumes are read again: once in the evening (close + 4 h), once the next morning (04:00 ET); never a complete one", () => {
+  const settled = "2026-12-17";
+  const et = (date, hhmm) => Date.parse(`${date}T${hhmm}:00-05:00`);
+  assert.equal(volumeCheckpoint(settled, et("2026-12-17", "16:28")), 0);
+  assert.equal(volumeCheckpoint(settled, et("2026-12-17", "20:00")), 1);
+  assert.equal(volumeCheckpoint(settled, et("2026-12-18", "03:59")), 1);
+  assert.equal(volumeCheckpoint(settled, et("2026-12-18", "04:00")), 2);
+  assert.equal(volumeCheckpoint("2026-12-18", et("2026-12-20", "01:00")), 2); // Friday's session, Sunday
+  assert.equal(volumeCheckpoint("2026-11-27", et("2026-11-27", "17:00")), 1); // early close (13:00): 17:00 ET
+  const stats = dec17Stats();
+  stats.OK = { date: settled, close: 1, change: 1, volume: 1, average: 1, multiple: 1.2 };
+  stats.NOAVG = { date: settled, close: 1, change: 1, volume: 1, average: null, multiple: null };
+  const candidates = ["NVDA", "MU", "OK", "NOAVG", "UNREAD"];
+  const read = { NVDA: settled, MU: settled, OK: settled, NOAVG: settled };
+  // Read at 16:28 ET (point 0): nothing before 20:00 ET.
+  const checked = { NVDA: 0, MU: 0, OK: 0, NOAVG: 0 };
+  assert.deepEqual(focusRereadDue(candidates, stats, read, checked, {}, settled, et("2026-12-17", "19:59")), []);
+  // 20:00 ET: the two partial ones, not the complete one, not one without an average, not one never read (focusDue reads it).
+  assert.deepEqual(focusRereadDue(candidates, stats, read, checked, {}, settled, et("2026-12-17", "20:00")), ["NVDA", "MU"]);
+  // Tried a minute ago: waits RETRY; read at point 1 and still partial: again at 04:00 ET only; read at point 2: never again.
+  assert.deepEqual(focusRereadDue(candidates, stats, read, checked, { NVDA: et("2026-12-17", "19:59") }, settled, et("2026-12-17", "20:00")), ["MU"]);
+  assert.deepEqual(focusRereadDue(candidates, stats, read, { NVDA: 1, MU: 1 }, {}, settled, et("2026-12-17", "23:00")), []);
+  assert.deepEqual(focusRereadDue(candidates, stats, read, { NVDA: 1, MU: 1 }, {}, settled, et("2026-12-18", "04:00")), ["NVDA", "MU"]);
+  assert.deepEqual(focusRereadDue(candidates, stats, read, { NVDA: 2, MU: 2 }, {}, settled, et("2026-12-18", "09:00")), []);
+});
+
+test("the snapshot job re-reads partial volumes after the session's first reads, a copy only when read after the re-read point", () => {
+  const server = read("lib/research/search-focus-server.ts");
+  assert.match(server, /focusRereadDue\(candidates, snap\.stats, snap\.read, checked, snap\.tried, settled, now, RETRY_MS\)/);
+  assert.match(server, /volumeCheckpoint\(settled, copy\.at\) >= point/);
+  assert.match(server, /fromProvider\.sort\(\(a, b\) => Number\(rereads\.has\(a\)\) - Number\(rereads\.has\(b\)\)\)/);
+  // Through the same per-minute cap and warm-tier read as the first reads.
+  assert.match(server, /fromProvider\.slice\(0, FOCUS_PER_MINUTE\)/);
+  assert.match(server, /take\(ticker, got\.value, true, got\.at\)/);
 });
