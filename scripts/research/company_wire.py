@@ -697,6 +697,9 @@ NOT_NEWS_EN = tuple(re.compile(pattern, flags) for pattern, flags in (
     (r'\b(?:biggest|big|top) (?:stock )?(?:movers|moves)\b|\bstocks? (?:making|that made)\b.{0,30}\b(?:moves?|midday|premarket)\b'
      r'|\b(?:midday|pre-?market|after-?hours) movers\b', re.I),
     (r'(?:\bTotal (?:Assets|Liabilities)|\bShareholders.? Equity)\s*[–—-]\s*\S', re.I),
+    # Owner, Dec 17: token pages of crypto data sites ("Wrapped Broadcom Tokenized Stock (xStock): Funding, Investors, Team and Key
+    # Events") and "secret weapon" teasers are not company news (the same pattern is in NOT_NEWS, lib/research/wire-stories.ts).
+    (r'\bTokeni[sz]ed Stocks?\b|\bxStocks?\b|\bFunding, Investors,? (?:and )?Team\b|\bsecret weapon\b', re.I),
     (r'\bSymantec (?:Protection|Threat|Security) (?:Bulletin|Intelligence|Report|Research)|\bProtection Bulletin\b', re.I),
     (r'\b(?:only|one) (?:big |key |real )?question\b.{0,40}\b(?:investors?|unanswered|remains)\b|\b(?:doesn.t|does not|fail(?:s|ed)? to) answer\b.{0,40}\bquestion\b', re.I),
     (r'\bwhat\b.{0,60}\b(?:both|each|they|he|she)\b.{0,30}\b(?:said|says|told)\b|^\s*what\b.{0,60}\b(?:said|says|told)\b', re.I),

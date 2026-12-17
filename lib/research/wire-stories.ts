@@ -219,6 +219,10 @@ const NOT_NEWS = [
   FUND_HOLDINGS, // fund position-change and moving-average templates (PRO audit, Nov 29)
   INSIDER_FILING, INSIDER_FILING_JA, // insiders' share filings: on クジラの足あと, not ハイテク速報 (audit Dec 8, A3)
   ...SIDE_STORY, // weekly round-ups and name lists, robotaxi service-area changes, third parties' reactions (owner, Dec 13)
+  // Owner, Dec 17 (「AVGOのニュースいらない」「これもいらない」): a crypto data site's page about a token that tracks the stock
+  // ("Wrapped Broadcom Tokenized Stock (xStock): Funding, Investors, Team and Key Events") and "secret weapon" teasers
+  // ("エヌビディアの秘密兵器ASML、突然トラブルに直面") are not company news.
+  /\bTokeni[sz]ed Stocks?\b|\bxStocks?\b|\bFunding, Investors,? (?:and )?Team\b|トークン化(?:株式|株)|資金調達、投資家、チーム|\bsecret weapon\b|秘密兵器/i,
 ];
 /** Owner, Nov 24 (ハイテク速報「こういうニュースはいらない」): Google News rows from social media and personal newsletters, opinion and
  * prediction mills and consumer how-to blogs (owner, Dec 9: also commentary sites such as Fair Observer and Deepwater, and the consumer-hardware
