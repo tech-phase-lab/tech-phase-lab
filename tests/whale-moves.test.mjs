@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { ABOUT, asOfLine, awaitedQuarter, INSIDER_PAGE, insiderMore, filterInsiders, money, parseWhaleSnapshot, quarterLabel, roleLabel, signedPoints, sortBuybacks, sortInstitutions, sortShort,
+import { ABOUT, asOfLine, buybackAmount, buybackLine, buybackTitle, wonMoney, awaitedQuarter, INSIDER_PAGE, insiderMore, filterInsiders, money, parseWhaleSnapshot, quarterLabel, roleLabel, signedPoints, sortBuybacks, sortInstitutions, sortShort,
   whaleMovesAccess, whaleMovesEnabled, monthDay, dateStack, SORTS, WHALE_TABS, DEFAULT_WHALE_TAB } from "../lib/research/whale-moves.ts";
 
 const now = Date.UTC(2026, 10, 22);
@@ -240,4 +240,50 @@ test("insiders: 20 at a time with 「もっと見る（20件）」 and 「残り
   assert.match(screen, /const items = all\.slice\(0, count\);/);
   assert.match(screen, /onClick=\{\(\) => setCount\(n => n \+ INSIDER_PAGE\)\}/);
   assert.match(screen, /<Insiders key=\{sort\} data=\{data\} sort=\{sort\} ja=\{ja\} \/>/, "a new filter starts again from 20");
+});
+
+test("DART buybacks (Dec 17): SK hynix and Samsung Electronics rows in won, linked to DART, no amount until OpenDART's figures", () => {
+  const dart = (extra) => ({ ticker: "SKHY", ja: "SKハイニックス", en: "SK hynix", currency: "KRW", url: "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261028000014", ...extra });
+  const data = parseWhaleSnapshot({ ...snapshot, buybacks: [...snapshot.buybacks,
+    dart({ kind: "authorization", date: "2026-10-28", amount: 1.5e12, trust: false, start: "2026-10-29", end: "2027-01-28" }),
+    dart({ kind: "completed", date: "2026-10-26", amount: 1.95e12, trust: false, plannedEnd: "2026-12-18", url: "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261026000259" }),
+    dart({ ticker: "SSNLF", ja: "サムスン電子", en: "Samsung Electronics", kind: "authorization", date: "2026-08-21", amount: null, trust: true, url: "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20260821000616" }),
+    dart({ ticker: "SSNLF", kind: "completed", date: "2026-10-12", amount: null, url: "https://dart.fss.or.kr/dsaf001/main.do?rcpNo=20261012000421" })] });
+  const [decision, done, trust, plain] = data.buybacks.slice(2);
+  assert.equal(decision.currency, "KRW");
+  assert.equal(trust.amount, null);
+  // A bad link or a missing amount on an SEC row is refused.
+  assert.throws(() => parseWhaleSnapshot({ ...snapshot, buybacks: [dart({ kind: "completed", date: "2026-10-26", amount: 1, url: "https://evil.example/x" })] }));
+  assert.throws(() => parseWhaleSnapshot({ ...snapshot, buybacks: [{ ...snapshot.buybacks[0], amount: null }] }));
+  // Wording: never longer than 「新しい枠を発表」 / "New authorization", so a row keeps its single line.
+  assert.equal(buybackLine(decision, true), "10/28・新しい枠を発表");
+  assert.equal(buybackLine(decision, false), "Oct 28 · New authorization");
+  assert.equal(buybackLine(trust, true), "8/21・信託で買い戻し");
+  assert.equal(buybackLine(trust, false), "Aug 21 · New trust buyback");
+  assert.equal(buybackLine(done, true), "10/26・期限前に完了");
+  assert.equal(buybackLine(done, false), "Oct 26 · Completed early");
+  assert.equal(buybackLine(plain, true), "10/12・買い戻しを完了");
+  assert.equal(buybackLine(plain, false), "Oct 12 · Completed");
+  for (const row of [decision, done, trust, plain]) {
+    assert.ok(buybackLine(row, true).length <= buybackLine(data.buybacks[1], true).length, buybackLine(row, true));
+    assert.ok(buybackLine(row, false).length <= "Nov 17 · New authorization".length, buybackLine(row, false));
+  }
+  assert.equal(buybackTitle(done, true), "韓国の電子公示DART・期限（2026-12-18）の53日前に報告");
+  assert.equal(buybackTitle(done, false), "Korea's DART disclosure · Reported 53 days before the 2026-12-18 deadline");
+  assert.equal(buybackTitle(data.buybacks[0], true), undefined);
+  // Amounts in won, never converted (no exchange rate in the site); "—" until the figure is read.
+  assert.equal(buybackAmount(decision, true), "1.5兆ウォン");
+  assert.equal(buybackAmount(decision, false), "₩1.5T");
+  assert.equal(buybackAmount(trust, true), "—");
+  assert.equal(wonMoney(3e11, true), "3,000億ウォン");
+  assert.equal(wonMoney(3e11, false), "₩300B");
+  assert.equal(wonMoney(2e14, false), "₩200T");
+  assert.equal(buybackAmount(data.buybacks[1], true), "1,500億ドル");
+  // 「金額の大きい順」: dollars, then won, then rows without an amount; 「新しい順」: newest first.
+  assert.deepEqual(sortBuybacks(data.buybacks, "amount").map(r => `${r.ticker}:${r.date}`),
+    ["NVDA:2026-11-17", "NVDA:2026-08-26", "SKHY:2026-10-26", "SKHY:2026-10-28", "SSNLF:2026-08-21", "SSNLF:2026-10-12"]);
+  assert.deepEqual(sortBuybacks(data.buybacks, "new").map(r => r.date), ["2026-11-17", "2026-10-28", "2026-10-26", "2026-10-12", "2026-08-26", "2026-08-21"]);
+  const screen = read("../app/research/whales/screen.tsx");
+  assert.match(screen, /external=\{row\.url !== undefined\}/);
+  assert.match(read("../app/research/stock-row-link.tsx"), /target="_blank" rel="noopener noreferrer"/);
 });

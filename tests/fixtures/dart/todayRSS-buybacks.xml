@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Shaped like https://dart.fss.or.kr/api/todayRSS.xml as read on 2026-12-17 (title "(시장)회사 - 보고서명", link api/link.jsp, dc:creator).
+     The receipt numbers and titles of the four buyback filings are real DART filings (DART public search, 2026-12-17); they were filed on
+     different days and are put in one feed here only for the test. -->
+<rss version="2.0" xmlns:dc="http://purl.org/dc/elements/1.1/"><channel><title>DART</title>
+<item><title>(유가)SK하이닉스 - 주요사항보고서(자기주식취득결정)</title><link>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261028000014</link><category>유가</category><pubDate>Wed, 28 Oct 2026 07:41:00 GMT</pubDate><guid>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261028000014</guid><dc:creator>SK하이닉스</dc:creator></item>
+<item><title>(유가)SK하이닉스 - 자기주식취득결과보고서</title><link>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261026000259</link><category>유가</category><pubDate>Mon, 26 Oct 2026 06:10:00 GMT</pubDate><guid>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261026000259</guid><dc:creator>SK하이닉스</dc:creator></item>
+<item><title>(유가)삼성전자 - 주요사항보고서(자기주식취득결정)</title><link>https://dart.fss.or.kr/api/link.jsp?rcpNo=20260821000616</link><category>유가</category><pubDate>Fri, 21 Aug 2026 07:30:00 GMT</pubDate><guid>https://dart.fss.or.kr/api/link.jsp?rcpNo=20260821000616</guid><dc:creator>삼성전자</dc:creator></item>
+<item><title>(유가)삼성전자 - 자기주식취득결과보고서</title><link>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261012000421</link><category>유가</category><pubDate>Mon, 12 Oct 2026 06:00:00 GMT</pubDate><guid>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261012000421</guid><dc:creator>삼성전자</dc:creator></item>
+<item><title>(유가)SK하이닉스 - 주요사항보고서(자기주식처분결정)</title><link>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261210000762</link><category>유가</category><pubDate>Thu, 10 Dec 2026 07:00:00 GMT</pubDate><guid>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261210000762</guid><dc:creator>SK하이닉스</dc:creator></item>
+<item><title>(유가)SK하이닉스 - [기재정정]주식소각결정</title><link>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261026800524</link><category>유가</category><pubDate>Mon, 26 Oct 2026 08:00:00 GMT</pubDate><guid>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261026800524</guid><dc:creator>SK하이닉스</dc:creator></item>
+<item><title>(유가)삼성전자서비스 - 주요사항보고서(자기주식취득결정)</title><link>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261028000999</link><category>유가</category><pubDate>Wed, 28 Oct 2026 07:41:00 GMT</pubDate><guid>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261028000999</guid><dc:creator>삼성전자서비스</dc:creator></item>
+<item><title>(유가)SK하이닉스 - 주요사항보고서(자기주식취득결정)</title><link>https://evil.example/api/link.jsp?rcpNo=20261028000015</link><category>유가</category><pubDate>Wed, 28 Oct 2026 07:41:00 GMT</pubDate><guid>x</guid><dc:creator>SK하이닉스</dc:creator></item>
+<item><title>(코스닥)우성머티리얼스 - 주주총회소집결의</title><link>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261217800870</link><category>코스닥</category><pubDate>Thu, 17 Dec 2026 09:51:00 GMT</pubDate><guid>https://dart.fss.or.kr/api/link.jsp?rcpNo=20261217800870</guid><dc:creator>우성머티리얼스</dc:creator></item>
+</channel></rss>

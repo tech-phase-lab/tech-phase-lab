@@ -23,7 +23,11 @@ type Named = { ticker: string; ja: string; en: string };
 export type InstitutionRow = Named & { pct: number; change: number | null; holders: number; holdersChange: number | null };
 export type ShortRow = Named & { pct: number; change: number | null; days: number | null };
 export type InsiderRow = Named & { date: string; role: string; side: "buy" | "sell"; planned: boolean; value: number };
-export type BuybackRow = Named & { kind: "authorization" | "quarter"; date: string; start?: string; end?: string; amount: number };
+/** A buyback row. SEC rows: amounts in US dollars. DART rows (SK hynix and Samsung Electronics, Dec 17): currency "KRW", the DART notice in
+ * `url`, `trust` for a buyback through a trust contract, and "completed" for a result report (`plannedEnd`: the plan's own end date, when
+ * known). A DART row's amount is null until OpenDART's figures are read (OPENDART_API_KEY); the row shows without an amount. */
+export type BuybackRow = Named & { kind: "authorization" | "quarter" | "completed"; date: string; start?: string; end?: string; amount: number | null;
+  currency?: "KRW"; url?: string; trust?: boolean; plannedEnd?: string };
 export type WhaleSnapshot = { ok: true; institutionalAsOf: string | null; shortAsOf: string | null;
   institutional: InstitutionRow[]; short: ShortRow[]; insiders: InsiderRow[]; buybacks: BuybackRow[] };
 
@@ -56,6 +60,16 @@ function named(raw: unknown): Named & Record<string, unknown> {
 const rows = <T>(v: unknown, map: (raw: unknown) => T): T[] => { if (!Array.isArray(v)) throw Error("Invalid list"); return v.slice(0, 600).map(map); };
 const base = (r: Named) => ({ ticker: r.ticker, ja: r.ja, en: r.en });
 
+const DART_NOTICE = /^https:\/\/dart\.fss\.or\.kr\/dsaf001\/main\.do\?rcpNo=\d{14}$/;
+function buybackRow(n: Named & Record<string, unknown>): BuybackRow {
+  const common = { ...base(n), date: day(n.date), start: n.start ? day(n.start) : undefined, end: n.end ? day(n.end) : undefined };
+  if (n.currency !== "KRW") return { ...common, kind: n.kind === "authorization" ? "authorization" : "quarter", amount: num(n.amount, 0) };
+  const url = text(n.url, 120);
+  if (!DART_NOTICE.test(url)) throw Error("Invalid link");
+  return { ...common, kind: n.kind === "completed" ? "completed" : "authorization", amount: opt(n.amount, 0), currency: "KRW", url, trust: n.trust === true,
+    ...(n.plannedEnd ? { plannedEnd: day(n.plannedEnd) } : {}) };
+}
+
 /** Validates the monitor's payload; throws when it does not fit (the screen then says the data could not be read). */
 export function parseWhaleSnapshot(raw: unknown): WhaleSnapshot {
   const r = (raw ?? {}) as Record<string, unknown>;
@@ -69,8 +83,7 @@ export function parseWhaleSnapshot(raw: unknown): WhaleSnapshot {
     short: rows(r.short, x => { const n = named(x); return { ...base(n), pct: num(n.pct, 0, 1000), change: opt(n.change, -1000, 1000), days: opt(n.days, 0) }; }),
     insiders: rows(r.insiders, x => { const n = named(x); return { ...base(n), date: day(n.date), role: text(n.role ?? ""), side: n.side === "buy" ? "buy" as const : "sell" as const,
       planned: n.planned === true, value: num(n.value, 0) }; }),
-    buybacks: rows(r.buybacks, x => { const n = named(x); return { ...base(n), kind: n.kind === "authorization" ? "authorization" as const : "quarter" as const, date: day(n.date),
-      start: n.start ? day(n.start) : undefined, end: n.end ? day(n.end) : undefined, amount: num(n.amount, 0) }; }),
+    buybacks: rows(r.buybacks, x => { const n = named(x); return buybackRow(n); }),
   };
 }
 
@@ -96,8 +109,51 @@ export function insiderMore(shown: number, total: number, ja: boolean) {
   return ja ? { button: `もっと見る（${next}件）`, left: `残り ${left.toLocaleString("ja-JP")}件` }
     : { button: `Show ${next} more`, left: `${left.toLocaleString("en-US")} remaining` };
 }
+/** 「金額の大きい順」: dollar amounts first, then won amounts (no exchange rate in the site, so the two are never compared), then rows
+ * without an amount; 「新しい順」: newest first. */
 export function sortBuybacks(items: BuybackRow[], sort: string) {
-  return [...items].sort(sort === "amount" ? (a, b) => b.amount - a.amount : (a, b) => b.date.localeCompare(a.date) || b.amount - a.amount);
+  const rank = (r: BuybackRow) => r.amount === null ? 2 : r.currency === "KRW" ? 1 : 0;
+  const amount = (r: BuybackRow) => r.amount ?? 0;
+  return [...items].sort(sort === "amount" ? (a, b) => rank(a) - rank(b) || amount(b) - amount(a)
+    : (a, b) => b.date.localeCompare(a.date) || rank(a) - rank(b) || amount(b) - amount(a));
+}
+/** Won amounts (DART rows): 2兆ウォン / 3,000億ウォン; in English ₩2T / ₩300B / ₩45M, three significant figures as money() does. */
+export function wonMoney(value: number, ja: boolean): string {
+  const figure = (v: number) => v < 9.995 ? trim(v, 2) : v < 99.95 ? trim(v, 1) : grouped(v);
+  if (ja) {
+    if (value >= 1e12) return `${figure(value / 1e12)}兆ウォン`;
+    if (value >= 1e8) return `${grouped(value / 1e8)}億ウォン`;
+    return `${grouped(value / 1e4)}万ウォン`;
+  }
+  for (const [size, unit] of [[1e12, "T"], [1e9, "B"], [1e6, "M"]] as const) {
+    if (value >= size) return `₩${figure(value / size)}${unit}`;
+  }
+  return `₩${grouped(value)}`;
+}
+/** A buyback row's amount in its own currency; "—" while a DART row has no figure yet. */
+export const buybackAmount = (row: BuybackRow, ja: boolean) => row.amount === null ? "—" : row.currency === "KRW" ? wonMoney(row.amount, ja) : money(row.amount, ja);
+/** The small line under the ticker. DART rows: a decision (direct or through a trust) or a result report, "early" when the report came
+ * before the plan's own end date. Each DART line is no longer than 「新しい枠を発表」 / "New authorization", so a row keeps its line count. */
+export function buybackLine(row: BuybackRow, ja: boolean) {
+  const when = monthDay(row.date, ja);
+  if (row.kind === "quarter") return ja ? `${quarterLabel(row.end ?? row.date, true)}・買い戻した金額` : `${quarterLabel(row.end ?? row.date, false)} · Repurchased`;
+  if (row.kind === "completed") {
+    const early = row.plannedEnd !== undefined && row.plannedEnd > row.date;
+    return ja ? `${when}・${early ? "期限前に完了" : "買い戻しを完了"}` : `${when} · ${early ? "Completed early" : "Completed"}`;
+  }
+  if (row.trust) return ja ? `${when}・信託で買い戻し` : `${when} · New trust buyback`;
+  return ja ? `${when}・新しい枠を発表` : `${when} · New authorization`;
+}
+/** The row's full description (title attribute): the plan's period and, for a result report, how many days before the plan's end it came. */
+export function buybackTitle(row: BuybackRow, ja: boolean) {
+  if (row.currency !== "KRW") return undefined;
+  const parts = [ja ? "韓国の電子公示DART" : "Korea's DART disclosure"];
+  if (row.start && row.end) parts.push(ja ? `予定期間 ${row.start}〜${row.end}` : `Planned ${row.start} to ${row.end}`);
+  if (row.kind === "completed" && row.plannedEnd && row.plannedEnd > row.date) {
+    const days = Math.round((Date.parse(`${row.plannedEnd}T00:00:00Z`) - Date.parse(`${row.date}T00:00:00Z`)) / 86_400_000);
+    parts.push(ja ? `期限（${row.plannedEnd}）の${days}日前に報告` : `Reported ${days} days before the ${row.plannedEnd} deadline`);
+  }
+  return parts.join(ja ? "・" : " · ");
 }
 
 const trim = (value: number, digits: number) => value.toFixed(digits).replace(/\.?0+$/, "");

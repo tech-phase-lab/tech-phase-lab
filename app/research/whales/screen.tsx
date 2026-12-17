@@ -7,7 +7,7 @@ import StockRowLink from "../stock-row-link";
 import { useMemberDisplay, useMemberSettled, useOwnerAccount } from "../member-display-provider";
 import { useResearchLanguage } from "../use-research-language";
 import {
-  ABOUT, DEFAULT_WHALE_TAB, INSIDER_PAGE, SORTS, WHALE_TABS, asOfLine, dateStack, filterInsiders, insiderMore, money, monthDay, parseWhaleSnapshot, percent, quarterLabel, roleLabel, insiderLine, signedPoints,
+  ABOUT, DEFAULT_WHALE_TAB, INSIDER_PAGE, SORTS, WHALE_TABS, asOfLine, buybackAmount, buybackLine, buybackTitle, dateStack, filterInsiders, insiderMore, money, parseWhaleSnapshot, percent, roleLabel, insiderLine, signedPoints,
   sortBuybacks, sortInstitutions, sortShort, stockHref, type WhaleSnapshot, type WhaleTab,
 } from "@/lib/research/whale-moves";
 import Phrases from "../phrases";
@@ -151,17 +151,16 @@ function Insiders({ data, sort, ja }: { data: WhaleSnapshot; sort: string; ja: b
   </button>}</>;
 }
 
+/** A Korean filing (SK hynix, Samsung Electronics) opens the filing on DART in a new tab instead of the stock page (Dec 17). */
 function Buybacks({ data, sort, ja }: { data: WhaleSnapshot; sort: string; ja: boolean }) {
   return <ul className={styles.stack}>{sortBuybacks(data.buybacks, sort).map((row, index) => <li key={`${row.ticker}-${row.kind}-${row.date}-${index}`}>
-    <StockRowLink href={stockHref(row.ticker)} className={styles.card}>
+    <StockRowLink href={row.url ?? stockHref(row.ticker)} external={row.url !== undefined} className={styles.card} title={buybackTitle(row, ja)}>
       <StockLogo ticker={row.ticker} className={styles.logo} full />
       <span className={styles.names}>
         <b className={styles.ticker}>{row.ticker}</b>
-        <span className={styles.company}>{row.kind === "authorization"
-          ? (ja ? `${monthDay(row.date)}・新しい枠を発表` : `${monthDay(row.date, false)} · New authorization`)
-          : (ja ? `${quarterLabel(row.end ?? row.date, true)}・買い戻した金額` : `${quarterLabel(row.end ?? row.date, false)} · Repurchased`)}</span>
+        <span className={styles.company}>{buybackLine(row, ja)}</span>
       </span>
-      <b className={styles.amount}>{money(row.amount, ja)}</b>
+      <b className={styles.amount}>{buybackAmount(row, ja)}</b>
     </StockRowLink>
   </li>)}</ul>;
 }
