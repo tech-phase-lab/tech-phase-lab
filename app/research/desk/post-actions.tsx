@@ -9,14 +9,23 @@ export default function PostActions({ item, onUpdated, editing, setEditing, chil
   const inFlight = useRef(false), version = useRef(item.version);
   const dirty = body !== item.bodyJa;
   useEffect(() => { if (!dirty) return; const warn = (event: BeforeUnloadEvent) => event.preventDefault(); window.addEventListener("beforeunload", warn); return () => window.removeEventListener("beforeunload", warn); }, [dirty]);
+  // Dec 17: the English translation raises a post's version after it is published; the list reload brings the new version in
+  // item, but delete kept sending the version from when the page opened and was refused as "post-conflict" until a full reload.
   async function save(action: "edit" | "delete") {
     if (inFlight.current || mediaBusy || (action === "edit" && !body.trim())) return;
     if (action === "delete" && !window.confirm(item.kind === "qa" ? "この回答を削除しますか？質問は残ります。" : "この投稿を削除しますか？")) return;
     if (action === "edit" && body.includes("[audio](") && !window.confirm("音声を含む変更を公開しますか？PRO会員が再生できるようになります。")) return;
     inFlight.current = true; setBusy(true); setMessage("");
     try {
-      const response = await fetch("/api/research/desk-post", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item.id, version: version.current, kind: item.kind, action, bodyJa: body }), signal: AbortSignal.timeout(20_000) });
-      const data = await response.json();
+      const send = (at: number) => fetch("/api/research/desk-post", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ id: item.id, version: at, kind: item.kind, action, bodyJa: body }), signal: AbortSignal.timeout(20_000) });
+      let response = await send(action === "delete" ? Math.max(item.version, version.current) : version.current);
+      let data = await response.json();
+      if (action === "delete" && data.error === "post-conflict") {
+        // The page may not have reloaded since the translation landed: read this post's current version once and delete that.
+        const latest = await (await fetch(`/api/research/posts?id=${encodeURIComponent(item.id)}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) })).json();
+        const current = latest?.items?.find((post: { id?: unknown }) => post.id === item.id)?.version;
+        if (Number.isSafeInteger(current)) { response = await send(current); data = await response.json(); }
+      }
       if (!response.ok || !data.ok) throw Error(data.error);
       version.current = data.item.version; setEditing(false); onUpdated();
     } catch (error) { setMessage(error instanceof Error && error.message === "post-conflict" ? "別の操作で更新されています。入力を控えて再読み込みしてください。" : "保存できませんでした。入力は残しています。"); }
