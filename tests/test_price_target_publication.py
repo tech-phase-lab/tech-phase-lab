@@ -194,6 +194,19 @@ class TargetPublicationTests(unittest.TestCase):
         limited = {**self.source, 'targetUniverse': 'large-cap'}
         self.assertEqual(signals.price_target_observation(self.row(43), limited, self.now)[1], 'eligible')
 
+    def test_mizuho_securities_sofi_target_publishes_on_the_large_cap_route(self):
+        # Dec 17 (owner: the SOFI Mizuho cut from @AIStockSavvy was not shown): "Mizuho Securities" was not a known firm and SOFI was
+        # outside the large-cap universe although it is a monitored ticker.
+        text = '$SOFI | Mizuho Securities maintains Buy on SoFi Technologies, cuts PT to $20 from $22'
+        self.add(44, text, tickers='["SOFI"]', body=text)
+        limited = {**self.source, 'targetUniverse': 'large-cap'}
+        item, reason = signals.price_target_observation(self.row(44), limited, self.now)
+        self.assertEqual(reason, 'eligible')
+        self.assertEqual((item['ticker'], item['firm'], item['previous'], item['latest']), ('SOFI', 'Mizuho Securities', 22.0, 20.0))
+        self.assertEqual(signals.canonical_target_firm(item['firm']), 'Mizuho')  # the feed shows it as Mizuho
+        for ticker in ('SOFI', 'IONQ', 'SNOW', 'STX'):
+            self.assertIn(ticker, signals.PRICE_TARGET_UNIVERSES['large-cap'])
+
     def test_rejection_reasons_preserve_safety_gates(self):
         cases = [
             ('$MU PT boosted to $110 from $100 at Citi', {}, 'unsupported-target-syntax'),
