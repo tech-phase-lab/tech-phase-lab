@@ -39,6 +39,7 @@ BULLET = re.compile(r'^(\s*)(?:[-*‐-―]\s+|[・･•‣⁃‧]\s*)(?=\S)')
 # The backfill gets at most half the daily limit, and one call per interval.
 BACKFILL_INTERVAL = 600
 BACKFILL_ATTEMPTS = 2
+FAIL_REASONS = {'incomplete', 'invalid-translation', 'empty-translation'}
 
 
 def configuration(env):
@@ -76,8 +77,24 @@ def connect(path):
         state TEXT NOT NULL, PRIMARY KEY(post_id,policy));
       CREATE TABLE IF NOT EXISTS note_translation_backfill_calls(
         at REAL NOT NULL, lease TEXT NOT NULL UNIQUE);
+      CREATE TABLE IF NOT EXISTS note_translation_resets(name TEXT PRIMARY KEY);
     ''')
+    _retry_qa_title_failures(db)
     return db
+
+
+def _retry_qa_title_failures(db):
+    """Once: give Ask Rizel answers whose three attempts all failed another three.
+    Before Dec 17 a question title whose English ran past 180 characters was rejected,
+    so those answers never got English. The daily limit still applies."""
+    name = 'qa-title-length-2026-12-17'
+    if db.execute('SELECT 1 FROM note_translation_resets WHERE name=?', (name,)).fetchone():
+        return
+    with db:
+        if db.execute('INSERT OR IGNORE INTO note_translation_resets VALUES(?)', (name,)).rowcount:
+            db.execute('''UPDATE note_translation_jobs SET attempts=0,next_at=0
+              WHERE state='retry' AND attempts>=3
+              AND post_id IN (SELECT id FROM editorial_posts WHERE kind='qa')''')
 
 
 def marks(text):
@@ -102,6 +119,17 @@ def bullets(source, english):
         return english
     return '\n'.join(line if MEDIA_LINE.fullmatch(line.strip()) else BULLET.sub(r'\1• ', line, count=1)
                      for line in english.split('\n'))
+
+
+def clip_title(text, limit):
+    """Shorten an English title to at most `limit` characters, at a word break, ending with …."""
+    if len(text) <= limit:
+        return text
+    cut = text[:limit - 1]
+    space = cut.rfind(' ')
+    if space >= limit // 2:
+        cut = cut[:space]
+    return cut.rstrip(' ,;:-–—') + '…'
 
 
 def _counts(value):
@@ -236,9 +264,15 @@ def _request(path, row, original, key, model, transport, backfill):
     if not isinstance(result, dict) or set(result) != set(english):
         raise ValueError('invalid-translation')
     for k in english:
-        if not isinstance(result[k], str) or len(result[k]) > editorial_posts.FIELDS[k] or '\x00' in result[k]:
+        if not isinstance(result[k], str) or '\x00' in result[k]:
             raise ValueError('invalid-translation')
         result[k] = result[k].strip()
+        if row['kind'] == 'qa' and k == 'titleEn':
+            # The answer title is the member's question cut at 180 Japanese characters;
+            # its English is usually longer, so it is shortened rather than rejected (Dec 17).
+            result[k] = clip_title(result[k], editorial_posts.FIELDS[k])
+        if len(result[k]) > editorial_posts.FIELDS[k]:
+            raise ValueError('invalid-translation')
         if not result[k]:
             raise ValueError('empty-translation')
     if row['kind'] in ('notes', 'qa'):
@@ -309,6 +343,9 @@ def _apply(path, row, original, lease, result, usage, model, backfill):
 def _fail(path, row, lease, exc, now, backfill):
     # Do not persist prompts, API keys or provider error bodies.
     retry = max(300, min(getattr(exc, 'retry_after_seconds', None) or 300, 604800))
+    # Our own reason codes only; provider messages may carry response bodies.
+    reason = str(exc) if isinstance(exc, ValueError) and str(exc) in FAIL_REASONS else type(exc).__name__
+    print(f'note-translation-failed kind={row["kind"]} backfill={int(bool(backfill))} reason={reason}', flush=True)
     with connect(path) as db:
         if backfill:
             db.execute("UPDATE note_translation_backfill SET state='retry',next_at=? WHERE post_id=? AND policy=? AND lease=?",
