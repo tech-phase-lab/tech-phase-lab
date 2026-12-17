@@ -7,7 +7,7 @@ import { FLASH_TICKERS, flashRows } from "./flash-rows";
 import type { Bar, MarketQuote } from "./market-quote";
 import { loadSnapshotDailyBars, loadSnapshotQuotes } from "./market-data";
 import { buildPublicNews } from "./public-news-response";
-import { FOCUS_BARS, FOCUS_LIVE_PER_MINUTE, FOCUS_ROWS_PC, earningsOn, etDate, flashOn, focusDue, focusSession, focusStat, liveDue, liveSession, liveStats, rankFocus, regularSession, settledSession, validTicker, type FocusFlags, type FocusLive, type FocusRow, type FocusStat } from "./search-focus";
+import { FOCUS_BARS, FOCUS_LIVE_PER_MINUTE, FOCUS_ROWS_PC, earningsOn, etDate, flashOn, focusDue, focusRereadDue, focusSession, focusStat, liveDue, liveSession, liveStats, rankFocus, regularSession, settledSession, validTicker, volumeCheckpoint, type FocusFlags, type FocusLive, type FocusRow, type FocusStat } from "./search-focus";
 import { THEME_NAMES, THEME_TICKERS } from "./search-themes";
 import { readMonitor } from "./tech-news-server";
 import { STALE_LIMIT_MS, type ReadSpec, type Result } from "./twelve-budget";
@@ -24,7 +24,9 @@ import { shortCompanyName } from "./company-short-name";
  *
  * Credits: each candidate's daily bars once per settled session (one credit a stock, ~90 a trading day: 85 stocks plus that day's flagged ones, at most FOCUS_PER_MINUTE a
  * minute, through the allocator's warm tier). A copy of the five-year daily series a stock page already read for that session is used
- * instead, for no credit. The 速報 and earnings flags come from the site's own monitor (no provider credit), every FLAGS_EVERY_MS. */
+ * instead, for no credit. Owner, Dec 18 (search-focus-fix-1218): a stock whose bar read right after the close still had a partial volume is
+ * read once more in the evening and once the next morning (lib/research/search-focus.ts focusRereadDue), through the same FOCUS_PER_MINUTE
+ * warm-tier reads, after the first reads of the session: at most two more credits a stock and session, none when its volume looked complete. The 速報 and earnings flags come from the site's own monitor (no provider credit), every FLAGS_EVERY_MS. */
 
 export const FOCUS_PER_MINUTE = 24;
 const FLAGS_EVERY_MS = 10 * 60_000;
@@ -36,6 +38,8 @@ export type FocusSnapshot = {
   rows: FocusRow[];
   /** Every candidate's figures; `read`: the settled session each was last read for, `tried`: the last attempt. */
   stats: Record<string, FocusStat>; read: Record<string, string>; tried: Record<string, number>;
+  /** The re-read point (lib/research/search-focus.ts volumeCheckpoint) each stock's settled bars were read at. Absent before Dec 18. */
+  checked?: Record<string, number>;
   flags: FocusFlags & { session: string | null; at: number };
   /** Live during the regular session: each candidate's quote of today, the last attempt that brought none, the session the live figures
    * show (null: the settled session is shown) and the read time of the oldest row shown. Absent in a snapshot written before Nov 27. */
@@ -81,13 +85,24 @@ export function refreshFocusSnapshot(now = Date.now()): Promise<{ spent: number;
     const flagged = [...snap.flags.earnings, ...snap.flags.flash];
     const candidates = [...new Set([...THEME_TICKERS, ...FLASH_TICKERS, ...flagged])].filter(validTicker);
     const due = focusDue(candidates, snap.read, snap.tried, settled, now, RETRY_MS);
+    // Partial volumes read right after the close: read again at the evening and next-morning points, after this session's first reads.
+    const checked = snap.checked ??= {};
+    const rereads = new Set(focusRereadDue(candidates, snap.stats, snap.read, checked, snap.tried, settled, now, RETRY_MS));
+    const point = volumeCheckpoint(settled, now);
     let spent = 0, read = 0, copies = 0, failed = 0, quoted = 0;
     /** `answered`: the provider answered for this stock. With the settled session's bar, or with no bars at all (a symbol it does not
      * serve), it is not asked again for this session; with an older last bar (the provider still behind, or a market holiday) it is asked
      * again in two hours. */
-    const take = (ticker: string, bars: Bar[], answered = false) => {
+    const take = (ticker: string, bars: Bar[], answered = false, at = now) => {
       snap.tried[ticker] = now;
       const stat = focusStat(bars, settled);
+      // A re-read replaces the session's figures only with the session's bar again.
+      if (rereads.has(ticker)) {
+        if (stat?.date !== settled) return false;
+        snap.stats[ticker] = stat; checked[ticker] = volumeCheckpoint(settled, at);
+        return true;
+      }
+      if (stat?.date === settled) checked[ticker] = volumeCheckpoint(settled, at);
       if (stat) snap.stats[ticker] = stat;
       if (stat?.date === settled || (answered && !stat)) snap.read[ticker] = settled;
       else if (stat) snap.tried[ticker] = now + RETRY_BEHIND_MS - RETRY_MS;
@@ -95,18 +110,22 @@ export function refreshFocusSnapshot(now = Date.now()): Promise<{ spent: number;
     };
     // A stock page's five-year series read after this session settled already holds the session's bar: no credit.
     const fromProvider: string[] = [];
-    await Promise.all(due.map(async ticker => {
+    await Promise.all([...due, ...rereads].map(async ticker => {
       const copy = await sharedReader.read<Bar[]>(DAILY_COPY_SPEC, `${ticker}|1day|1300`, null).catch(() => null);
-      if (copy?.value?.length && settledSession(copy.at) === settled && take(ticker, copy.value)) copies++;
+      // A re-read takes a copy only when it was read after the re-read point passed.
+      const usable = copy?.value?.length && settledSession(copy.at) === settled && (!rereads.has(ticker) || volumeCheckpoint(settled, copy.at) >= point);
+      if (usable && take(ticker, copy.value, false, copy.at)) copies++;
       else fromProvider.push(ticker);
     }));
+    // The session's first reads before any re-read.
+    fromProvider.sort((a, b) => Number(rereads.has(a)) - Number(rereads.has(b)));
     // The shared snapshot mechanism of the マーケット tabs (#877, refreshBoardSnapshot): each stock's daily bars through the shared bar copy
     // (one credit a stock, none when a member already read it this slot), on the warm tier. A refused or failed read keeps the last good
     // copy, which is not taken for this session: the stock is tried again in RETRY_MS.
     await Promise.all(fromProvider.slice(0, FOCUS_PER_MINUTE).map(async ticker => {
       try {
         const got = await loadSnapshotDailyBars(ticker, FOCUS_BARS, () => { spent++; });
-        if (got.fresh && settledSession(got.at) === settled) { if (take(ticker, got.value, true)) read++; else failed++; }
+        if (got.fresh && settledSession(got.at) === settled) { if (take(ticker, got.value, true, got.at)) read++; else failed++; }
         else { snap.tried[ticker] = now; failed++; }
       } catch { snap.tried[ticker] = now; failed++; }
     }));
@@ -128,7 +147,7 @@ export function refreshFocusSnapshot(now = Date.now()): Promise<{ spent: number;
     }
     // A stock no longer read (a flag of an earlier day) leaves the snapshot after ten days.
     const oldest = new Date(now - 10 * 86_400_000).toISOString().slice(0, 10);
-    for (const [ticker, stat] of Object.entries(snap.stats)) if (stat.date < oldest) { delete snap.stats[ticker]; delete snap.read[ticker]; delete snap.tried[ticker]; }
+    for (const [ticker, stat] of Object.entries(snap.stats)) if (stat.date < oldest) { delete snap.stats[ticker]; delete snap.read[ticker]; delete snap.tried[ticker]; delete checked[ticker]; }
     const yesterday = new Date(now - 2 * 86_400_000).toISOString().slice(0, 10);
     for (const [ticker, entry] of Object.entries(live)) if (entry.date < yesterday) delete live[ticker];
     for (const [ticker, at] of Object.entries(liveTried)) if (now - at > 86_400_000) delete liveTried[ticker];
