@@ -26,6 +26,8 @@ import {saveRiskDay} from '../services/resolute-api/rizel-daily-review.mjs';
 import {japaneseSummary} from '../services/resolute-api/shock-candidates.mjs';
 
 export const JOB='resolute-shock-precorrect';
+/** Steps that only mean HQ's requested stories were refused by the copy and story checks. */
+export const REFUSED_STEPS=new Set(['copy-rules','rizel-line','invalid-stories','invalid-picks']);
 export class FixError extends Error {
  constructor(step,code){super(step);this.step=step;this.code=typeof code==='string'&&/^([0-9A-Z]{5}|E[A-Z_]{2,30})$/.test(code)?code:undefined;}
 }
@@ -185,5 +187,7 @@ export async function main(env=process.env,makeClient=url=>new pg.Client({connec
 }
 if(import.meta.url===pathToFileURL(process.argv[1]??'').href){
  main(process.env).then(r=>console.log(JSON.stringify({job:JOB,...r})),
-  e=>{console.log(JSON.stringify({job:JOB,state:'FAILED',step:e?.step??'unknown',...(e?.code?{code:e.code}:{})}));process.exitCode=1;});
+  // Owner, Dec 18 (crash mail at 06:18): a story HQ wrote that the copy rules turned down is a refused request, logged as FAILED with its
+  // step, not a crashed service; only real failures (database, connection, unknown) end non-zero and send Railway's crash mail.
+  e=>{console.log(JSON.stringify({job:JOB,state:'FAILED',step:e?.step??'unknown',...(e?.code?{code:e.code}:{})}));process.exitCode=REFUSED_STEPS.has(e?.step)&&e instanceof FixError?0:1;});
 }

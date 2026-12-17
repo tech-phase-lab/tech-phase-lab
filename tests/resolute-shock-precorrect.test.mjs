@@ -79,3 +79,11 @@ test('Dec 17: the correction comes from the file on the branch (no Railway chang
  assert.deepEqual([done.state,done.reason],['SKIPPED','already-published']);
  assert.equal((await main({...env,RESOLUTE_SHOCK_PRECORRECT_FILE:'none'})).state,'DISABLED');
 });
+
+test('a refused story request is not a crash; other failures still are (owner, Dec 18 crash mail)', async () => {
+  const {REFUSED_STEPS}=await import('../scripts/resolute-shock-precorrect.mjs');
+  for (const step of ['copy-rules','rizel-line','invalid-stories','invalid-picks']) assert.ok(REFUSED_STEPS.has(step));
+  for (const step of ['connect','save','read','begin','unknown']) assert.ok(!REFUSED_STEPS.has(step));
+  const src=(await import('node:fs')).readFileSync(new URL('../scripts/resolute-shock-precorrect.mjs', import.meta.url),'utf8');
+  assert.match(src,/process\.exitCode=REFUSED_STEPS\.has\(e\?\.step\)&&e instanceof FixError\?0:1/);
+});
