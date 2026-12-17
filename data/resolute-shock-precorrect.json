@@ -1,6 +1,6 @@
 {
  "day": "2026-12-18",
- "mode": "dry-run",
+ "mode": "apply",
  "stories": [
   {
    "stars": 3,
