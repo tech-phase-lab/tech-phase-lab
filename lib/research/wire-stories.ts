@@ -297,6 +297,19 @@ export function staleResults(ticker: string, title: string, publishedAt: string)
   return before.length > 0 && at - Math.max(...before) > STALE_AFTER_MS;
 }
 
+/** Owner, Dec 17 (「マイクロンまだ決算じゃないけど？」): a Japanese headline that says the market moved on a company's results
+ * (「マイクロン決算を受けダウ平均先物上昇」) before those results came out is a wrong translation of "ahead of Micron earnings". Hidden
+ * while the company's scheduled release is still ahead (within four days) and none was in the four days before. */
+const POST_RESULTS_JA = /決算(?:発表)?(?:を受け|受け[、て]|後[にのは、]|を好感|が好感|好調を受け)/;
+const NEAR_MS = 4 * 24 * 3_600_000;
+const timedReleases = new Map<string, number[]>();
+for (const event of calendarEvents) if (event.kind === "earnings" && event.ticker) timedReleases.set(event.ticker, [...(timedReleases.get(event.ticker) ?? []), Date.parse(event.startsAt)]);
+export function prematureResults(ticker: string, title: string, publishedAt: string) {
+  if (!POST_RESULTS_JA.test(title)) return false;
+  const at = Date.parse(publishedAt), times = timedReleases.get(ticker) ?? [];
+  return times.some(time => time > at && time - at <= NEAR_MS) && !times.some(time => time <= at && at - time <= NEAR_MS);
+}
+
 const STOPWORDS = new Set("the and for with from that this its are was has have will into over after than more new how why what stock stocks shares share inc corp says say said amid about could would just now out up down".split(" "));
 const words = (title: string) => new Set((title.toLowerCase().match(/[a-z0-9$.]+/g) ?? []).filter(word => word.length > 2 && !STOPWORDS.has(word)));
 const normalized = (title: string) => title.normalize("NFKC").toLowerCase().replace(/[\s\p{P}\p{S}]+/gu, "");
@@ -338,7 +351,7 @@ export function storyCandidates(wire: Record<string, CompanyWireItem[]>, lang: L
   const ja = lang === "ja";
   return Object.entries(wire).flatMap(([ticker, list]) => watched && !watched.has(ticker) ? [] : list.flatMap(item => {
     const title = ja ? (item.titleJa && tidyJapanese(cleanTitle(item.titleJa))) : cleanTitle(item.titleEn);
-    return title && !noiseSource(item) && !offSubject(ticker, item.titleEn, item.source) && !isNotNews(item.titleEn) && !isNotNews(title, item.titleEn) && !staleResults(ticker, item.titleEn, item.publishedAt) && !staleResults(ticker, title, item.publishedAt) ? [{ ticker, item, title }] : [];
+    return title && !noiseSource(item) && !offSubject(ticker, item.titleEn, item.source) && !isNotNews(item.titleEn) && !isNotNews(title, item.titleEn) && !staleResults(ticker, item.titleEn, item.publishedAt) && !staleResults(ticker, title, item.publishedAt) && !prematureResults(ticker, title, item.publishedAt) ? [{ ticker, item, title }] : [];
   })).sort((a, b) => Date.parse(a.item.publishedAt) - Date.parse(b.item.publishedAt));
 }
 /** One broker's action named in a headline (owner, Nov 20: 「MRVLは同じの2つある」 — "Stifel maintains Marvell Technology at Buy, lowers price

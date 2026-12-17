@@ -1155,7 +1155,22 @@ def validated_translation(title_ja, title):
     factual_validation.validate_reversal(title_ja, title)
     factual_validation.validate_idioms(title_ja, title)
     factual_validation.validate_complete(title_ja)
+    if earnings_timing_changed(title_ja, title):
+        raise ValueError('changed-timing')
     return title_ja
+
+
+# Owner, Dec 17 (「マイクロンまだ決算じゃないけど？」): "ahead of Micron earnings" was translated as 「マイクロン決算を受け」. When the English
+# says the results are still to come, the Japanese must not say the move followed them.
+EARNINGS_AHEAD_EN = re.compile(r'\b(?:ahead of|before|awaits?|awaiting|await|looms?|looming|due|on deck|eyes?|eyeing|to report|set to report)\b'
+                               r'.{0,40}\b(?:earnings|results|report)\b|\b(?:earnings|results)\b.{0,30}\b(?:loom|looms|looming|due|ahead|on deck|next)\b', re.I)
+EARNINGS_AFTER_JA = re.compile(r'決算(?:発表)?(?:を受け|受け[、て]|後[にのは、]|を好感|が好感|好調を受け)')
+
+
+def earnings_timing_changed(title_ja, title):
+    """True when the English headline has the results still ahead and the Japanese says the news followed them."""
+    return bool(EARNINGS_AHEAD_EN.search(title or '') and EARNINGS_AFTER_JA.search(title_ja or '')
+                and not re.search(r'決算(?:発表)?(?:を)?(?:控え|前|待ち|の予定|予定)', title_ja or ''))
 
 
 def rejected_check(code):
@@ -1183,7 +1198,7 @@ def stale_translation(title_ja, title):
         factual_validation.validate_complete(title_ja)
     except ValueError:
         return True
-    return False
+    return earnings_timing_changed(title_ja, title)
 
 
 STALE_REQUEUE_LIMIT = 10
