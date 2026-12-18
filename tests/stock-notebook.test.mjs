@@ -155,3 +155,12 @@ test("銘柄手帳 lists no earnings results and has no 決算 chip (source chec
   assert.doesNotMatch(source, /key: "earnings"/);
   assert.match(source, /count: counts\.targets \+ counts\.news \}/);
 });
+
+test("owner, Dec 18 (決算の言葉も直す): no 決算 / earnings in 銘柄手帳's copy, its empty sample or its styles", () => {
+  const files = ["stock-notebook.tsx", "empty-notebook.tsx", "stock-notebook.module.css", "screen.module.css"]
+    .map(name => [name, readFileSync(new URL(`../app/research/notebook/${name}`, import.meta.url), "utf8").replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "")]);
+  for (const [name, text] of files) assert.doesNotMatch(text, /決算|earnings/i, name);
+  const empty = files.find(([name]) => name === "empty-notebook.tsx")[1];
+  assert.match(empty, /目標株価とニュースが<br \/>ここに書き込まれます/);
+  assert.match(empty, /to see their price targets<br \/>and news here\./);
+});

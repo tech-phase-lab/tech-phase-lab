@@ -127,7 +127,7 @@ test("銘柄手帳 on a computer: week row with words, 今週の値動き on the
   const book = read("../app/research/notebook/stock-notebook.tsx");
   assert.match(book, /<span className=\{styles\.deskDate\}>\{monthDay\(entry\.at, lang\)\} <\/span>\{clock\(entry\.at, lang\)\}/);
   const bookCss = desktop(read("../app/research/notebook/stock-notebook.module.css"));
-  for (const [chip, order] of [["all", 1], ["news", 2], ["earnings", 3], ["targets", 4]]) assert.match(bookCss, new RegExp(`\\.chips button\\[data-chip=${chip}\\] \\{ order:${order}; \\}`));
+  for (const [chip, order] of [["all", 1], ["news", 2], ["targets", 3]]) assert.match(bookCss, new RegExp(`\\.chips button\\[data-chip=${chip}\\] \\{ order:${order}; \\}`));
   assert.match(bookCss, /\.day h3 \{ display:none; \}/);
   assert.doesNotMatch(bookCss, /text-overflow:ellipsis/, "headlines are never cut");
 });

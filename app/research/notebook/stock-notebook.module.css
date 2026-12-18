@@ -13,11 +13,9 @@
 .entry { position:relative; padding:10px 0 12px; border-bottom:1px solid rgba(140,170,190,.07); }
 .entryTop { display:flex; align-items:center; gap:8px; }
 .dot { position:absolute; left:-18px; top:17px; width:7px; height:7px; border-radius:50%; background:#7ad8ab; }
-.entry[data-kind=earnings] .dot { background:#b59cf0; }
 .entry[data-kind=targets] .dot { background:#78aae6; }
 .entryTop b { font:600 13.5px var(--font-geist-mono),monospace; color:#f2f5f8; letter-spacing:.03em; }
 .tag { padding:1px 9px; border:1px solid rgba(122,216,171,.4); border-radius:8px; background:rgba(122,216,171,.08); color:#7ad8ab; font-size:11.5px; font-weight:600; }
-.entry[data-kind=earnings] .tag { border-color:rgba(181,156,240,.45); background:rgba(181,156,240,.09); color:#b59cf0; }
 .entry[data-kind=targets] .tag { border-color:rgba(120,170,230,.45); background:rgba(120,170,230,.09); color:#78aae6; }
 .entryTop time { margin-left:auto; font:10.5px var(--font-geist-mono),monospace; color:#6f8097; }
 .entry p { margin:6px 0 0; font-size:13.5px; line-height:1.65; color:#dfe6ee; overflow-wrap:break-word; }
@@ -34,7 +32,7 @@
 .note { margin:12px 0 0; padding:12px 14px; border:1px solid #243244; border-radius:10px; background:#0d141d; color:#aab6c4; font-size:13px; line-height:1.7; }
 .fine { margin:14px 2px 0; font-size:10.5px; color:#5d6c80; line-height:1.7; }
 
-/* Computers, 1024px and wider (owner pack pc-3pages-1129, section 3): the filters read すべて・ニュース・決算・目標株価, then one entry per line,
+/* Computers, 1024px and wider (owner pack pc-3pages-1129, section 3): the filters read すべて・ニュース・目標株価, then one entry per line,
  * newest first: the date and time on the left; the ticker, the kind and the whole headline on the right (never cut with 「…」). Phones
  * keep the day headings and the ruled paper above. */
 .deskDate { display:none; }
@@ -43,8 +41,7 @@
   .chips { padding-bottom:10px; border-bottom:1px solid rgba(140,170,190,.1); }
   .chips button[data-chip=all] { order:1; }
   .chips button[data-chip=news] { order:2; }
-  .chips button[data-chip=earnings] { order:3; }
-  .chips button[data-chip=targets] { order:4; }
+  .chips button[data-chip=targets] { order:3; }
   .details { padding:0; border:0; border-radius:0; background:none; }
   .details::before { display:none; }
   .day h3 { display:none; }

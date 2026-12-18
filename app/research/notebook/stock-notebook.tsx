@@ -48,7 +48,7 @@ export function notebookEntries(notebook: Notebook, lang: Language): Entry[] {
 
 /** 銘柄手帳, the week's entries for the stocks on the chosen list. Every reader sees them all (owner, Dec 2: the notebook is FREE, decided Oct 26); the
  * ハイテク速報 lines among them are what /api/research/news and /api/research/company-wire send that reader (FREE: 30 minutes behind, the newest five).
- * Prices do not come from here: a price problem never hides the news and earnings below. */
+ * Prices do not come from here: a price problem never hides the news and targets below. */
 export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: string[]; lang: Language; weeksBack: number }) {
   const ja = lang === "ja";
   const t = (a: string, b: string) => ja ? a : b;
@@ -99,9 +99,9 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
   const days = [...new Set(shown.map(entry => dayKey(entry.at, lang)))];
   const label = (kind: Kind) => kind === "targets" ? t("目標株価", "Target") : t("ニュース", "News");
 
-  return <section className={styles.notebook} aria-label={t("ニュース・決算・目標株価", "News, earnings and targets")}>
+  return <section className={styles.notebook} aria-label={t("ニュース・目標株価", "News and targets")}>
     {state === "loading" && <p role="status" className={styles.note}>{t("今週の動きを集計中…", "Loading this week's updates…")}</p>}
-    {state === "failed" && <p role="alert" className={styles.note}>{t("ニュースと決算を取得できませんでした。しばらくしてからもう一度お試しください。", "News and earnings could not be loaded. Please try again shortly.")}</p>}
+    {state === "failed" && <p role="alert" className={styles.note}>{t("ニュースと目標株価を読み込めませんでした。しばらくしてからもう一度お試しください。", "News and price targets could not be loaded. Please try again shortly.")}</p>}
     {notebook && <>
       <div className={styles.chips} role="group" aria-label={t("種類で絞り込み", "Filter")}>
         {chips.map(chip => <button type="button" key={chip.key} aria-pressed={filter === chip.key} data-chip={chip.key} className={filter === chip.key ? styles.on : ""} onClick={() => setFilter(chip.key)}>{chip.label}<small>{chip.count}</small></button>)}
@@ -134,12 +134,12 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
             </li>;
           })}</ul>
         </section>)}
-        {/* The empty line follows the chip (Dec 1 review): with 決算 chosen, prices and news may still have moved that week. */}
+        {/* The empty line follows the chip (Dec 1 review): with one kind chosen, prices and the other kind may still have moved that week. */}
         {/* audit-fixes-1208 B14: signed out, the empty line asks to sign in instead of saying nothing moved; 「動きなし」 only for a real empty week. */}
         {!shown.length && <p className={styles.note}>{signedIn === false ? t("ログインすると、ウォッチ銘柄の週ごとの動きを確認できます。", "Sign in to see your watchlist’s weekly moves.")
           : filter === "targets" ? t("この週は、登録銘柄の目標株価の変更はありませんでした。", "No price target changes this week.")
           : filter === "news" ? t("この週は、登録銘柄のニュースはありませんでした。", "No news for your stocks this week.")
-          : t("この条件に当てはまるニュース・決算・目標株価の更新はありません。", "No news, earnings or target updates for this selection.")}</p>}
+          : t("この条件に当てはまるニュース・目標株価の更新はありません。", "No news or target updates for this selection.")}</p>}
       </div>
       <p className={styles.fine}>{t("ニュースは、取得対象の銘柄だけに表示されます。", "News covers the stocks Tech Phase monitors.")}</p>
     </>}
