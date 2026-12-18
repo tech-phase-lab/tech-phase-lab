@@ -60,9 +60,10 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
   const plan = useMemberDisplay();
   const ownerAccount = useOwnerAccount();
   const settled = useMemberSettled() || ownerAccount || plan !== null;
-  // 「運営者/Owner」 is shown only once this page's check has confirmed it. A device that still remembers the owner view after the account
-  // was switched to the FREE or PRO view read 「Owner」 for a moment before its real plan (owner, Dec 18). Until then the label and its
-  // shield keep their place but are not drawn, so nothing moves when the confirmed label appears.
+  // 「運営者/Owner」 is drawn only when it is known to be current: confirmed by the check within the hour (the usual opening, drawn at once)
+  // or by this page's check. A device that still remembered the owner view after the account was switched to the FREE or PRO view on
+  // another device read 「Owner」 for a moment before its real plan (owner, Dec 18). Until then the label and its shield keep their place
+  // but are not drawn, so nothing moves when the confirmed label appears.
   const ownerPending = !useMemberVerified();
   const hold = { visibility: "hidden" } as const;
   const pathname = usePathname();
@@ -106,7 +107,7 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
           {settled
             ? <><span>RESEARCH ·</span><span className={styles.planName} style={ownerAccount && ownerPending ? hold : undefined}>{planLabel(lang, plan, ownerAccount)}</span></>
             : <><span>RESEARCH</span>
-                <span className={styles.hintOwner}><span>·</span><span className={styles.planName} style={hold}>{planLabel(lang, null, true)}</span></span>
+                <span className={styles.hintOwner}><span>·</span><span className={`${styles.planName} ${styles.hintHold}`}>{planLabel(lang, null, true)}</span></span>
                 <span className={styles.hintPro}><span>·</span><span className={styles.planName}>PRO</span></span></>}</small></span>
       </Link>
       {nav && <div className={styles.center}>{nav}</div>}

@@ -114,7 +114,7 @@ test('リゼルに聞く: an unsent answer reopens only after the check confirms
 
 test('the membership display reports when its own check has answered', () => {
   const provider = read('../app/research/member-display-provider.tsx');
-  assert.match(provider, /const \[verified, setVerifiedNow\] = useState\(initial !== undefined\);/, 'a remembered display is not verified');
+  assert.match(provider, /const \[verified, setVerifiedNow\] = useState\(initial !== undefined \|\| openSeed\?\.fresh === true\);/, 'a remembered display counts only when confirmed within the hour');
   assert.match(provider, /retries = 0; signedOutAnswers = 0;\n\s+setVerified\(true\);/, 'set only by a real answer');
   assert.match(provider, /setSettled\(false\); setVerified\(false\); \}/, 'cleared with the display when the membership changes');
   assert.match(provider, /export function useMemberVerified\(\) \{ return useContext\(MemberVerified\); \}/);
@@ -166,4 +166,40 @@ test('header: when the check answers FREE, 「Owner」 was never drawn; PRO memb
   } finally { await page.unmount(); }
   const pro = await mount(SiteHeader, { lang: 'en', setLang() {} }, { plan: 'pro', ownerAccount: false, verified: false }, async () => okJson({}));
   try { assert.equal(label(pro.host).textContent, 'PRO'); assert.equal(label(pro.host).style.visibility, '', 'a remembered PRO label is drawn at once, as before'); } finally { await pro.unmount(); }
+});
+
+// The owner's usual opening must not wait: a memory the check confirmed within the hour is drawn at once (first paint included); only
+// an older one waits for this page's check (another device may have switched the view in between).
+test('a remembered display confirmed within the hour counts as current, on the server and before the first paint', async () => {
+  const first = await import('../lib/research/member-first-paint.ts');
+  const now = Date.now(), later = now + 7 * 86_400_000;
+  const owner = { plan: 'pro', owner: true, ownerMode: true, ownerAccount: true, accessExpiresAt: later };
+  // Older cookies (no time) still read as before, and are not current.
+  assert.deepEqual(first.decodeMemberHint(first.encodeMemberHint(owner), now), owner);
+  const recent = first.decodeMemberHint(first.encodeMemberHint({ ...owner, verifiedAt: now - 10 * 60_000 }), now);
+  assert.equal(recent.fresh, true);
+  assert.equal(recent.verifiedAt, now - 10 * 60_000);
+  assert.equal(first.decodeMemberHint(first.encodeMemberHint({ ...owner, verifiedAt: now - 2 * 3_600_000 }), now).fresh, false, 'older than the hour waits');
+  assert.equal(first.memberHintFresh({ verifiedAt: now + 10 * 60_000 }, now), false, 'a time in the future is not trusted');
+  const { memberHintBoot } = await import('../lib/research/member-hint-boot.ts');
+  const run = hint => {
+    const root = { dataset: {} }, written = [];
+    const doc = { documentElement: root, get cookie() { return ''; }, set cookie(value) { written.push(value); } };
+    new Function('localStorage', 'document', 'location', memberHintBoot)({ getItem: () => JSON.stringify(hint) }, doc, { protocol: 'https:' });
+    return { root, written };
+  };
+  const fresh = run({ ...owner, verifiedAt: now - 60_000 });
+  assert.equal(fresh.root.dataset.memberHint, 'owner');
+  assert.equal(fresh.root.dataset.memberChecked, '1');
+  assert.match(fresh.written[0], new RegExp(`^tp-member-hint=pro\\.1\\.1\\.1\\.${later}\\.${now - 60_000};`), 'the server reads the same time');
+  const old = run({ ...owner, verifiedAt: now - 2 * 3_600_000 });
+  assert.equal(old.root.dataset.memberHint, 'owner');
+  assert.equal(old.root.dataset.memberChecked, undefined);
+  assert.equal(run(owner).root.dataset.memberChecked, undefined);
+  const provider = read('../app/research/member-display-provider.tsx');
+  assert.match(provider, /useState\(initial !== undefined \|\| openSeed\?\.fresh === true\)/, 'the first paint uses the server\'s decision');
+  assert.match(provider, /if \(memberHintFresh\(hint\)\) setVerified\(true\);/);
+  assert.match(provider, /accessExpiresAt: ownerHint \? [^\n]*, verifiedAt: Date\.now\(\) \} : null\);/, 'every answer records when it was checked');
+  const css = read('../app/research/site-header.module.css');
+  assert.match(css, /\.hintHold \{ visibility:hidden; \}\n:global\(html\[data-member-checked\]\) \.hintHold \{ visibility:visible; \}/);
 });

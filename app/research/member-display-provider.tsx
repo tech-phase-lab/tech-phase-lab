@@ -2,7 +2,7 @@
 import { createContext, startTransition, useContext, useEffect, useState, type ReactNode } from "react";
 import { usePathname } from "next/navigation";
 
-import { writeMemberHintCookie, type FirstMemberView } from "@/lib/research/member-first-paint";
+import { memberHintFresh, writeMemberHintCookie, type FirstMemberView } from "@/lib/research/member-first-paint";
 
 import { recoverMember } from "@/lib/research/member-recovery";
 import { useIdentityRefresh } from "./identity-provider";
@@ -10,7 +10,7 @@ import { useIdentityRefresh } from "./identity-provider";
  * a return (the same rule as firstLoadPageshow in lib/research/page-activity.ts; kept here so this file needs no new import). */
 const firstLoadPageshow = (event?: Event) => event?.type === "pageshow" && (event as PageTransitionEvent).persisted === false;
 
-type InitialDisplay = { plan: "free" | "pro"; owner: boolean; ownerMode: boolean; ownerAccount?: boolean; accessExpiresAt: number };
+type InitialDisplay = { plan: "free" | "pro"; owner: boolean; ownerMode: boolean; ownerAccount?: boolean; accessExpiresAt: number; verifiedAt?: number };
 type DisplayPlan = "free" | "pro" | null;
 // Presentation hint only (APIs still verify server-side): the last verified paid state lets the header and
 // RIZEL'S DESK render at once on the next open; the real check below confirms or clears it.
@@ -43,6 +43,7 @@ function showHint(hint: InitialDisplay | null) {
   try {
     const value = hint?.ownerAccount === true ? "owner" : hint?.plan === "pro" ? "pro" : "";
     if (value) document.documentElement.dataset.memberHint = value; else delete document.documentElement.dataset.memberHint;
+    if (value && memberHintFresh(hint)) document.documentElement.dataset.memberChecked = "1"; else delete document.documentElement.dataset.memberChecked;
   } catch { /* no document */ }
 }
 /** Signing out on this device: the remembered owner/PRO header goes with it. */
@@ -72,10 +73,12 @@ export function MemberDisplayProvider({ children, initial, first }: { children: 
   // Owner, Oct 10: the app must not open on FREE before the check answers. A visitor with no session is not a FREE member: the
   // signed-out view is what the check would answer for them.
   const [settled, setSettledNow] = useState(initial !== undefined || opening !== null);
-  // True once this page's own check has answered. A remembered display (the hint, or the cookie the server drew from) is shown at once,
-  // but it can be out of date: the owner's device still remembered the owner view after the account was switched to the FREE view, so
-  // RIZEL'S DESK drew the post box with its 「0 / 6,000」 counter and took it away when the check answered (owner, Dec 18).
-  const [verified, setVerifiedNow] = useState(initial !== undefined);
+  // True once the membership is known to be current. A remembered display (the hint, or the cookie the server drew from) can be out of
+  // date: the owner's device still remembered the owner view after the account was switched to the FREE view on another device, so
+  // RIZEL'S DESK drew the post box with its 「0 / 6,000」 counter and the header 「Owner」, and took them away when the check answered
+  // (owner, Dec 18). A memory the check confirmed within the hour counts as current, so the owner's usual opening is drawn at once
+  // (member-first-paint.ts, MEMBER_HINT_FRESH_MS; decided on the server for the first paint); an older one waits for this page's check.
+  const [verified, setVerifiedNow] = useState(initial !== undefined || openSeed?.fresh === true);
   const [paymentNotice, setPaymentNoticeNow] = useState<"card-failed" | null>(null);
   // What the page opened with stays fixed (moving to another page later does not change it).
   const [boot] = useState(opening);
@@ -131,7 +134,7 @@ export function MemberDisplayProvider({ children, initial, first }: { children: 
         // so its display hint keeps its own 7-day life instead of the server's access time.
         const ownerHint = member.status === "signed-in" && member.ownerAccount === true;
         remembered = pro || ownerHint;
-        writeHint(pro || ownerHint ? { plan: pro ? "pro" : "free", owner: member.isAdmin === true, ownerMode: member.ownerMode === true, ownerAccount: ownerHint, accessExpiresAt: ownerHint ? Math.max(pro ? member.accessExpiresAt : 0, Date.now() + 7 * 24 * 3_600_000) : member.accessExpiresAt } : null);
+        writeHint(pro || ownerHint ? { plan: pro ? "pro" : "free", owner: member.isAdmin === true, ownerMode: member.ownerMode === true, ownerAccount: ownerHint, accessExpiresAt: ownerHint ? Math.max(pro ? member.accessExpiresAt : 0, Date.now() + 7 * 24 * 3_600_000) : member.accessExpiresAt, verifiedAt: Date.now() } : null);
         if (pro) expiry = setTimeout(() => { setPlan(null); void check(true); }, Math.min(member.accessExpiresAt - Date.now(), 2147483647));
       } catch (error) { if (error instanceof Error && error.message === "identity-loading") return; if (active && !signal.aborted && current === generation) { if (remembered) { retrySoon(); return; } setSettled(true); setPlan(null); setOwner(false); setOwnerMode(false); setOwnerAccount(false); retrySoon(); } }
       finally { if (current === generation) request = null; }
@@ -148,6 +151,7 @@ export function MemberDisplayProvider({ children, initial, first }: { children: 
       remembered = true;
       showHint(hint);
       setPlan(hint.plan); setOwner(hint.owner && hint.plan === "pro"); setOwnerMode(hint.ownerMode); setOwnerAccount(hint.ownerAccount === true); setSettled(true);
+      if (memberHintFresh(hint)) setVerified(true);
       if (hint.plan === "pro") expiry = setTimeout(() => { setPlan(null); void check(true); }, Math.max(0, Math.min(hint.accessExpiresAt - Date.now(), 2147483647)));
     }
     void check(); const timer = setInterval(periodic, 60_000);
