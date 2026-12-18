@@ -109,3 +109,26 @@
 .stateWord{white-space:nowrap;margin-right:var(--sep)}
 .stateWhen{display:inline-block;white-space:nowrap;margin-left:calc(-1 * var(--sep))}
 .stateSep{display:inline-block;width:var(--sep);white-space:pre;text-align:center}
+@media (min-width: 1280px) {
+  .gaugeCard, .hiddenCard { max-width: none; }
+  .gaugeCard {
+    display: grid;
+    grid-template-columns: minmax(360px, 5fr) minmax(0, 7fr);
+    grid-template-rows: auto auto 1fr;
+    column-gap: 36px;
+    row-gap: 12px;
+    align-items: start;
+    padding: 20px 28px;
+  }
+  .gaugeCard > .head { grid-column: 1; grid-row: 1; }
+  .gaugeCard > .priceRow { grid-column: 1; grid-row: 2; }
+  .gaugeCard > .ext { grid-column: 1; grid-row: 3; align-self: end; }
+  .gaugeCard > .lower {
+    grid-column: 2; grid-row: 1 / 4; align-self: stretch; align-content: center;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 48px;
+    padding: 0 0 0 36px;
+    border-top: 0;
+    border-left: 1px solid rgba(217, 180, 106, .14);
+  }
+}
