@@ -1352,6 +1352,7 @@ class AutomaticMonitor:
                 if deep_analysis.run_once(self.db_path) == 'idle' and deep_analysis.regenerate_once(self.db_path) == 'idle':  # Dec 18: once per listed ref
                     # Dec 18: the owner-only draft with the prepared remarks, once per listed ref (none listed yet; never published, never alerted),
                     # then the one-time 決算の深掘り batch for the listed companies (none listed: idle, no request)
+                    deep_analysis.log_batch_texts_once(self.db_path)  # Dec 18: each stored batch draft's words to the log, once (no call)
                     if deep_analysis.draft_once(self.db_path) == 'idle' and deep_analysis.dive_batch_once(self.db_path) == 'idle' and deep_analysis.retry_old_holds(self.db_path) == 'idle':  # flag-gated one-off; idle otherwise
                         if deep_analysis.backfill_roster(self.db_path) == 'idle':  # flag-gated one-off (roster releases without an analysis)
                             deep_analysis.repair_headlines(self.db_path)  # flag-gated one-off (Dec 15: long stored headlines)

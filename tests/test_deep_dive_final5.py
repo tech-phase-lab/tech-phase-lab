@@ -302,3 +302,33 @@ class SourceTieTests(unittest.TestCase):
         f = json.loads((FACTS / 'GOOGL.json').read_text(encoding='utf-8'))
         self.assertEqual(f['cash']['operating'], 42290.0)   # "2025 2026" pairs: the second cell, not last year's 48,414
         self.assertNotIn('freeCashFlow', f['cash'])          # its free cash flow is only in a five-column trend table
+
+
+class BatchTextLogTests(DiveBatchTests):
+    """Dec 18: each stored batch draft's words go to the log once, Japanese only, in lines under the log service's size."""
+
+    def test_the_words_are_logged_once_per_company_in_japanese(self):
+        import contextlib
+        import io
+        self.run_batch(('MU',))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(self.da.log_batch_texts_once(self.path), 1)
+            self.assertEqual(self.da.log_batch_texts_once(self.path), 0)  # never twice
+        lines = [json.loads(line) for line in out.getvalue().splitlines() if '"deep-dive-batch-text"' in line]
+        self.assertEqual(len(lines), 1)
+        self.assertEqual((lines[0]['ticker'], lines[0]['part'], lines[0]['headline']), ('MU', 1, '売上とEPSは予想超え 伸びは加速'))
+        self.assertNotIn('Beat and faster', out.getvalue())  # Japanese only
+
+    def test_a_long_draft_is_split_into_lines_under_the_limit(self):
+        c = lambda ja: {'ja': ja, 'en': 'x'}  # noqa: E731
+        dive = {'headline': c('見出し'), 'bullets': [c('あ' * 390)] * 3,
+                'themes': [{'title': c('題%d' % i), 'readings': [c('い' * 390), c('う' * 390)]} for i in range(4)],
+                'branches': [{'case': k, 'conditions': [c('条件' * 100)] * 3, 'reading': c('読み' * 150)} for k in ('base', 'upside', 'reassessment')]}
+        lines = self.da.batch_text_lines('NVDA', dive)
+        self.assertGreater(len(lines), 1)
+        parsed = [json.loads(line) for line in lines]
+        self.assertEqual([p['part'] for p in parsed], list(range(1, len(lines) + 1)))
+        self.assertTrue(all(len(line) < 4000 for line in lines))
+        self.assertEqual(sum(len(p.get('themes', [])) for p in parsed), 4)
+        self.assertEqual(sum(len(p.get('branches', [])) for p in parsed), 3)
