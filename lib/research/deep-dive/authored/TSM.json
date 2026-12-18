@@ -392,16 +392,12 @@
     "ja": "投資を増やしながら配当を増やす方針",
     "en": "More investment, and a rising dividend"
    },
-   "notes": [
-    {
-     "key": "capex",
-     "note": {
-      "ja": "2026年は600億ドル〜640億ドルの計画",
-      "en": "$60B–$64B planned for 2026"
-     }
-    }
-   ],
+   "notes": [],
    "readings": [
+    {
+     "ja": "2026年の設備投資は600億ドル〜640億ドルの計画",
+     "en": "Capital spending of $60B–$64B is planned for 2026"
+    },
     {
      "ja": "会社は株あたり配当を年単位でも四半期単位でも持続的に増やす方針で投資を増やしても配当の余地は残ると読める",
      "en": "The company aims to raise the dividend per share every year and quarter; there is room for it even as investment rises"

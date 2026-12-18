@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { deepDiveView, parseDeepCopy, parseDeepFacts, derive, factsFromDive, mergeFacts } from '../lib/research/deep-dive.ts';
-import { deepDiveAllowed, ownerViewer, DEEP_DIVE_PRO_VISIBLE } from '../lib/research/deep-dive-access.ts';
+import { autoDiveMemberAllowed, deepDiveAllowed, ownerViewer, DEEP_DIVE_PRO_VISIBLE } from '../lib/research/deep-dive-access.ts';
 import { diveDepth, oldShape } from '../lib/research/company-earnings-live.ts';
 import { validateCompanyDive, DIVE_TICKERS } from '../lib/research/company-dive.ts';
 import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } from '../lib/membership/entitlements.ts';
@@ -98,8 +98,12 @@ test('the new section: the owner accounts always (not in the FREE preview); PRO 
 
 test('members read only the approved words: the loader puts the approved sample first and gives a model\'s words to the owner only', () => {
   const server = fs.readFileSync(new URL('../lib/research/deep-dive.server.ts', import.meta.url), 'utf8');
-  assert.match(server, /copy = approved \?\? \(owner \? copy : null\);/);
+  assert.match(server, /copy = approved \?\? \(owner \|\| published \? copy : null\);/);
   assert.match(server, /deepDiveAllowed\(member, ticker, now\)/);
+  // a company not listed opens to members only through an automatic draft the monitor published (auto_dive.py), with its words
+  assert.match(server, /if \(!listed && !autoDiveMemberAllowed\(member, now\)\) return null;/);
+  assert.match(server, /if \(!listed && !\(published && copy\)\) return null;/);
+  assert.match(server, /published = fromMonitor\.memberVisible;/);
   assert.equal(muCopy.headline.ja, '売上とEPSは予想超え 伸びは加速');
 });
 
@@ -155,4 +159,16 @@ test('hand-written words (deep-dive/authored): the site keeps every part of ever
   }
   // owner, Dec 18: the 21 others stay owner-only until the owner approves them
   assert.deepEqual(DEEP_DIVE_PRO_VISIBLE, ['MU']);
+});
+
+test('automatic drafts (auto_dive.py): only PRO members, never FREE, signed-out or the owner\'s FREE preview, and the monitor decides when', () => {
+  const pro = { status: 'signed-in', plan: 'pro', userId: 'user_member', accessExpiresAt: Date.now() + 3_600_000 };
+  assert.equal(autoDiveMemberAllowed(pro), true);
+  assert.equal(autoDiveMemberAllowed({ ...pro, accessExpiresAt: Date.now() - 1 }), false);
+  assert.equal(autoDiveMemberAllowed({ status: 'signed-in', plan: 'free', userId: 'user_free' }), false);
+  assert.equal(autoDiveMemberAllowed({ status: 'signed-out', plan: 'free' }), false);
+  assert.equal(autoDiveMemberAllowed({ status: 'signed-in', plan: 'pro', userId: OWNER_ACCOUNT_ID, testing: true }), false);
+  const server = fs.readFileSync(new URL('../lib/research/deep-dive.server.ts', import.meta.url), 'utf8');
+  assert.match(server, /memberVisible: auto && it\?\.memberVisible === true/);
+  assert.match(server, /\["deep-analysis-drafts", \{ subject: ticker \}, true\]/);
 });

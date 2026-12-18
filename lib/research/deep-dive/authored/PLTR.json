@@ -353,16 +353,12 @@
     "ja": "売上の半分を現金に",
     "en": "Half of revenue becomes cash"
    },
-   "notes": [
-    {
-     "key": "freeCashFlow",
-     "note": {
-      "ja": "売上の53%",
-      "en": "53% of revenue"
-     }
-    }
-   ],
+   "notes": [],
    "readings": [
+    {
+     "ja": "調整後フリーキャッシュフローは売上の53%だった",
+     "en": "Adjusted free cash flow was 53% of revenue"
+    },
     {
      "ja": "営業キャッシュフローは売上の52%で利益がそのまま現金になる形が続いていると読める",
      "en": "Operating cash flow was 52% of revenue: profit keeps turning straight into cash"

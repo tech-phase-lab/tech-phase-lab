@@ -292,7 +292,8 @@ class ResearchServiceTests(unittest.TestCase):
             # Dec 7: the daily off-site backup (returns at once unless TECH_PHASE_EXTERNAL_BACKUP_ENABLED=true).
             # Dec 7: the feed watchdog (created by PR #1228 but never started until start() started from the registry).
             # Dec 17: SK hynix and Samsung buyback filings from DART's RSS (returns at once unless OWNERSHIP_DATA_ENABLED=true).
-            self.assertEqual(len(observed), 42 + app.translation_workers)
+            # Dec 18: the automatic 決算の深掘り (auto_dive.py; idle unless RESEARCH_DIVE_AUTO=true).
+            self.assertEqual(len(observed), 43 + app.translation_workers)
             self.assertEqual(len(observed), len(app.supervisor.threads))
             self.assertTrue(all(observed))
 
