@@ -76,7 +76,7 @@ class StoredFactsTests(unittest.TestCase):
         self.assertFalse(dive_evidence.derived(same)['weeks']['differ'])  # 13 weeks after 13 weeks: 売上の推移, not 伸びは鈍ったのか
 
 
-def passes(item, quote):
+def passes(item, quote, hypothesis=False):
     """A stand-in for the deep analysis's own number check: every figure must be in the cited quote."""
     import re
     for figure in re.findall(r'\d+(?:\.\d+)?', item['ja'] + ' ' + item['en']):
@@ -233,7 +233,7 @@ class DiveBatchTests(unittest.TestCase):
             self.run_batch(('MU',))
         lines = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{')]
         batch = [x for x in lines if x['event'] == 'deep-dive-batch']
-        self.assertEqual(batch, [{'event': 'deep-dive-batch', 'ticker': 'MU', 'outcome': 'stored', 'parts': ['headline', 'cycle', 'cash']}])
+        self.assertEqual(batch, [{'event': 'deep-dive-batch', 'ticker': 'MU', 'outcome': 'stored', 'parts': ['headline', 'cycle', 'cash'], 'rejected': {}}])
         self.assertEqual([x for x in lines if x['event'] == 'deep-dive-batch-summary'],
                          [{'event': 'deep-dive-batch-summary', 'companies': 1, 'stored': 1, 'rejected': 0, 'skipped': 0}])
 
@@ -302,3 +302,56 @@ class SourceTieTests(unittest.TestCase):
         f = json.loads((FACTS / 'GOOGL.json').read_text(encoding='utf-8'))
         self.assertEqual(f['cash']['operating'], 42290.0)   # "2025 2026" pairs: the second cell, not last year's 48,414
         self.assertNotIn('freeCashFlow', f['cash'])          # its free cash flow is only in a five-column trend table
+
+
+class BatchFixTests(DiveBatchTests):
+    """Dec 18, the batch's rejections: a supposition's threshold that is a figure of the evidence passes, an invented one does not; its
+    direction is not matched against the source; three branches are required; LITE's release is found again; the second run is off."""
+
+    def note(self, branches, extra_excerpt='Days of inventory: 129 last quarter, 115 this quarter.'):
+        source = dict(self.source, excerpts={'0': self.source['excerpts']['0'], '1': extra_excerpt})
+        c = lambda ja, en: {'ja': ja, 'en': en}  # noqa: E731
+        value = {'headline': c('見出し', 'Headline'), 'evidenceIds': ['0'], 'bullets': [], 'themes': [], 'mix': None, 'cycle': None, 'cash': None,
+                 'branches': [{'case': k, 'conditions': [c(ja, en)], 'reading': c('見方を切り替える', 'Switch the reading'), 'evidenceIds': ['1']}
+                              for k, (ja, en) in branches.items()]}
+        return self.da.dive_note(value, source, None)
+
+    def test_a_threshold_from_the_evidence_passes_and_an_invented_one_does_not(self):
+        out = self.note({'reassessment': ('在庫日数が115日を上回る', 'Days of inventory exceed 115'),
+                         'upside': ('在庫日数が200日を下回る', 'Days of inventory fall below 200')})
+        self.assertEqual([b['case'] for b in out['branches']], ['reassessment'])  # 200 is in no excerpt
+
+    def test_the_direction_of_a_supposition_is_not_matched_against_the_source(self):
+        out = self.note({'reassessment': ('在庫日数が129日を上回る', 'Days of inventory rise above 129')})  # the source says inventory fell
+        self.assertEqual([b['case'] for b in out['branches']], ['reassessment'])
+
+    def test_three_branches_are_required_by_the_reply_format(self):
+        import deep_dive_copy as copy
+        branches = copy.schema()['properties']['branches']
+        self.assertEqual((branches['minItems'], branches['maxItems']), (3, 3))
+
+    def test_a_release_no_longer_stored_as_an_event_is_read_from_its_page_text(self):
+        text = self.source['_text']
+        with self.da.connect(self.path) as db:
+            db.execute('CREATE TABLE IF NOT EXISTS source_revisions(url TEXT, sha256 TEXT, extracted_text TEXT, observed_at TEXT)')
+            db.execute('INSERT INTO source_revisions VALUES(?,?,?,?)', (self.source['url'], 'abc', text, '2026-12-17T21:10:00+00:00'))
+            from unittest.mock import patch
+            with patch.object(self.da, 'stored_earnings_source', return_value=[]):
+                row, source = self.da.batch_source(db, 'MU')
+        self.assertEqual(row['source_ref'], 'event:1:abc')
+        self.assertEqual(source['url'], self.source['url'])
+        self.assertTrue(source['excerpts'])
+
+    def test_the_second_run_is_off_until_approved_and_keeps_the_first_results_parts(self):
+        self.assertEqual(self.da.DIVE_BATCH_RETRY, ())
+        self.assertEqual(self.da.dive_batch_retry_once(self.path, self.transport, self.env), 'idle')
+        self.assertEqual(self.calls, [])
+        self.run_batch(('MU',))
+        from unittest.mock import patch
+        with patch.object(self.da, 'stored_earnings_source', return_value=[dict(self.source, excerpts=dict(self.source['excerpts']))]):
+            self.assertEqual(self.da.dive_batch_retry_once(self.path, self.transport, self.env, now=1_800_000_100, tickers=('MU',)), 'drafted')
+            self.assertEqual(self.da.dive_batch_retry_once(self.path, self.transport, self.env, now=1_800_000_200, tickers=('MU',)), 'idle')
+        self.assertEqual(len(self.calls), 2)  # one first run, one second run, never more
+        with self.da.connect(self.path) as db:
+            refs = [r[0] for r in db.execute('SELECT source_ref FROM deep_analysis_drafts ORDER BY created_at')]
+        self.assertEqual(refs, ['event:1:abc:dive-batch', 'event:1:abc:dive-batch-2'])

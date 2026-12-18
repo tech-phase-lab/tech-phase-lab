@@ -55,6 +55,7 @@ def schema():
     branch = {'type': 'object', 'additionalProperties': False, 'required': ['case', 'conditions', 'reading', 'evidenceIds'],
               'properties': {'case': {'type': 'string', 'enum': list(BRANCH_CASES)},
                              'conditions': {'type': 'array', 'minItems': 1, 'maxItems': 3, 'items': c}, 'reading': c, 'evidenceIds': ids}}
+    # Dec 18 (batch: four companies had no branch): all three cases, every time
     readings = {'type': 'array', 'minItems': 0, 'maxItems': 2, 'items': c}
     cycle = {'type': 'object', 'additionalProperties': False, 'required': ['title', 'subtitle', 'readings', 'evidenceIds'],
              'properties': {'title': c, 'subtitle': c, 'readings': readings, 'evidenceIds': ids}}
@@ -69,7 +70,7 @@ def schema():
             'required': ['headline', 'bullets', 'evidenceIds', 'themes', 'mix', 'cycle', 'cash', 'branches'],
             'properties': {'headline': c, 'bullets': {'type': 'array', 'minItems': 2, 'maxItems': 3, 'items': c}, 'evidenceIds': ids,
                            'themes': {'type': 'array', 'minItems': 2, 'maxItems': 4, 'items': theme}, 'mix': mix, 'cycle': cycle, 'cash': cash,
-                           'branches': {'type': 'array', 'minItems': 0, 'maxItems': 3, 'items': branch}}}
+                           'branches': {'type': 'array', 'minItems': 3, 'maxItems': 3, 'items': branch}}}
 
 
 POLICY = """
@@ -94,8 +95,9 @@ The deep dive (`dive`, owner Dec 18; written in this same reply, shown as cards 
   増える側へ傾くと読める」). Empty readings when the evidence gives nothing to read.
 - cash: what the cash is used for (the service fills the figures: cash held, a buyback authorization, the dividend, cash flow): a subtitle,
   a short note for any of those figures (key + note, e.g. held → 「実質無借金 1,144億ドル」 when the evidence states it), and one reading.
-- branches: base (想定どおり), upside (上振れ), reassessment (見直し): one to three conditions each, stated with figures from the evidence that the
-  next disclosure can confirm (e.g. 「在庫日数が115日を上回る」), and one reading of what that would mean (conditional, no forecast).
+- branches: all three, base (想定どおり), upside (上振れ), reassessment (見直し): one to three conditions each, stated with figures from the evidence that the
+  next disclosure can confirm (e.g. 「在庫日数が115日を上回る」); a threshold is always a figure of the evidence (this quarter's value, the
+  outlook, the previous value or a computed one), never a new number; and one reading of what that would mean (conditional, no forecast).
 Words (Japanese): compare with the company's own outlook only as 「予想を3.4%上回る」 (against the midpoint of the range the company gave last
 quarter, which the service computed); never write 「今回比」 or 「見通しの上限を…上回る」. A gross margin difference is 「予想を0.75P上回る」. Growth of the
 next-quarter outlook is 「前期比 +6.9%」. Changes are written +0.8% / -0.8% (never ▲▼). 「過去最高」 only where the company's own text says record.
@@ -132,18 +134,30 @@ def wording(text):
     return None
 
 
-def check_part(part, quote, passes_text, subject):
-    """Check every text of a part against the evidence it cites (`passes_text(item, quote)` raises ValueError: the deep analysis's own
-    number, meaning, money-unit and Japanese-names checks). Returns the reason a part fails, or None."""
+# A condition or reading written as a hypothesis (「〜なら」「〜たら」, every branch condition): its threshold may be any figure of the
+# evidence (a computed value, this quarter's figure, the outlook, the previous figure), never an invented one, and its direction is a
+# supposition, so the direction and negation matching against the source is not applied to it (factual sentences keep every check).
+HYPOTHESIS_JA = re.compile(r'なら|たら|れば|場合|としたら|限り')
+
+
+def hypothetical(item):
+    return isinstance(item, dict) and isinstance(item.get('ja'), str) and bool(HYPOTHESIS_JA.search(item['ja']))
+
+
+def check_part(part, quote, passes_text, subject, hypotheses=()):
+    """Check every text of a part against the evidence it cites (`passes_text(item, quote, hypothesis)` raises ValueError: the deep
+    analysis's own number, meaning, money-unit and Japanese-names checks; `hypothesis` for the texts in `hypotheses` (by identity) or
+    written as a condition). Returns the reason a part fails, or None."""
     texts = list(_texts(part))
     if not texts:
         return 'empty'
+    marked = {id(item) for item in hypotheses}
     for item in texts:
         code = wording(item['ja'])
         if code:
             return code
         try:
-            passes_text(item, quote)
+            passes_text(item, quote, id(item) in marked or hypothetical(item))
         except (ValueError, TypeError, KeyError, AttributeError) as exc:
             return str(exc)[:80] or type(exc).__name__
     return None
@@ -223,7 +237,9 @@ def bind(value, cite, passes_text, subject, shown_figures=(), diagnose=None):
         if cited is None or (readings and not readings_ok(readings)):
             reject(key, 'part-shape', part)
             continue
-        reason = check_part({k: v for k, v in kept.items() if v}, cited, passes_text, subject) if any(kept.values()) else 'empty'
+        if not any(kept.values()):
+            continue  # nothing written for this card (no reading the evidence supports): not a rejection
+        reason = check_part({k: v for k, v in kept.items() if v}, cited, passes_text, subject)
         if reason:
             reject(key, reason, part)
             continue
@@ -236,7 +252,8 @@ def bind(value, cite, passes_text, subject, shown_figures=(), diagnose=None):
         if cited is None or not conditions or not _copy(branch.get('reading')):
             reject('branch', 'branch-shape', branch)
             continue
-        reason = check_part({'conditions': conditions, 'reading': branch['reading']}, cited, passes_text, subject)
+        reason = check_part({'conditions': conditions, 'reading': branch['reading']}, cited, passes_text, subject,
+                            hypotheses=conditions + [branch['reading']])  # a branch is a supposition throughout
         if reason:
             reject('branch', reason, branch)
             continue
