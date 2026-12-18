@@ -1,0 +1,77 @@
+{
+ "version": 1,
+ "ticker": "MSFT",
+ "period": "Q1 FY2027",
+ "periodEnd": "2026-09-30",
+ "currency": "USD",
+ "revenue": {
+  "current": 92279,
+  "previous": 90007,
+  "yearAgo": 77673
+ },
+ "eps": {
+  "value": 4.89,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 67.8,
+  "previous": 67.2
+ },
+ "guidance": null,
+ "quarters": [
+  {
+   "label": "Q1",
+   "end": "2025-09-30",
+   "revenue": 77673
+  },
+  {
+   "label": "Q2",
+   "end": "2025-12-31",
+   "revenue": 81273
+  },
+  {
+   "label": "Q3",
+   "end": "2026-03-31",
+   "revenue": 82886
+  },
+  {
+   "label": "Q4",
+   "end": "2026-06-30",
+   "revenue": 90007
+  },
+  {
+   "label": "Q1 FY2027",
+   "end": "2026-09-30",
+   "revenue": 92279
+  }
+ ],
+ "segments": null,
+ "priorGuidance": null,
+ "cash": null,
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436122/msft-ex99_1.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323632/msft-ex99_1.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436122/msft-ex99_1.htm",
+   "quote": "Revenue: Product $14,631 $15,922 Service and other 77,648 61,751 Total revenue 92,279 77,673 Cost of revenue: Product 2,471 2,922 Service and other 27,249 21,121 Tot"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436122/msft-ex99_1.htm",
+   "quote": "36,422 $27,747 $30,833 32% 18% $(242) 33% 19% Diluted earnings per share $4.92 $4.89 $3.72 $4.13 32% 18% $(0.03) 33% 19% Segment Revenue Constant Currency Reconcili"
+  }
+ ],
+ "releasedOn": "2026-10-28"
+}

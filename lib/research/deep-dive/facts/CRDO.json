@@ -1,0 +1,104 @@
+{
+ "version": 1,
+ "ticker": "CRDO",
+ "period": "Q1 FY2027",
+ "periodEnd": "2026-08-01",
+ "currency": "USD",
+ "revenue": {
+  "current": 479.0,
+  "previous": 437.0,
+  "yearAgo": 223.1
+ },
+ "eps": {
+  "value": 1.2,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 68.0,
+  "previous": 68.3
+ },
+ "guidance": {
+  "low": 525,
+  "high": 535
+ },
+ "quarters": [
+  {
+   "label": "Q1",
+   "end": "2025-08-02",
+   "revenue": 223.1
+  },
+  {
+   "label": "Q2",
+   "end": "2025-11-01",
+   "revenue": 268.0
+  },
+  {
+   "label": "Q3",
+   "end": "2026-01-31",
+   "revenue": 407.0
+  },
+  {
+   "label": "Q4",
+   "end": "2026-05-02",
+   "revenue": 437.0
+  },
+  {
+   "label": "Q1 FY2027",
+   "end": "2026-08-01",
+   "revenue": 479.0
+  }
+ ],
+ "segments": null,
+ "priorGuidance": {
+  "revenueLow": 465.0,
+  "revenueHigh": 475.0,
+  "grossMargin": 68.0
+ },
+ "cash": null,
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026059795/credoq12027ex-991.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026039474/credoq42026ex-991.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026059795/credoq12027ex-991.htm",
+   "quote": "t income per share $ 0.67 $ 0.88 $ 0.34 Non-GAAP diluted net income per share $ 1.20 $ 1.16 $ 0.52 Credo Technology Group Holding Ltd Reconciliation of GAAP Forward"
+  },
+  {
+   "field": "grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026059795/credoq12027ex-991.htm",
+   "quote": "5 $ 298,421 $ 150,724 GAAP gross margin 64.5% 68.2% 67.4% Non-GAAP gross margin 68.0% 68.3% 67.6% Total GAAP operating expenses $ 188,380 $ 142,222 $ 89,626 Reconci"
+  },
+  {
+   "field": "guidance.low",
+   "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026059795/credoq12027ex-991.htm",
+   "quote": "nd Quarter of Fiscal 2027 Financial Outlook •Revenue is expected to be between $525 million and $535 million•GAAP gross margin is expected to be between 62.9% and"
+  },
+  {
+   "field": "guidance.high",
+   "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026059795/credoq12027ex-991.htm",
+   "quote": "cal 2027 Financial Outlook •Revenue is expected to be between $525 million and $535 million•GAAP gross margin is expected to be between 62.9% and 64.9%, and non-GA"
+  },
+  {
+   "field": "priorGuidance.revenue",
+   "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026039474/credoq42026ex-991.htm",
+   "quote": "” First Quarter of Fiscal Year 2027 Financial Outlook •Revenue is expected to be between $465.0 million and $475.0 million•GAAP gross margin is expected to be between 66.9% and 68.9%,"
+  },
+  {
+   "field": "priorGuidance.grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026039474/credoq42026ex-991.htm",
+   "quote": "pected to be between 66.9% and 68.9%, and non-GAAP gross margin is expected to be between 67.0% and 69.0%•GAAP operating expenses are expected to be between $167.6 million and $171.6 m"
+  }
+ ],
+ "releasedOn": "2026-09-01"
+}

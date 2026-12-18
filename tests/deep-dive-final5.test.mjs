@@ -1,0 +1,118 @@
+// 決算の深掘り, new design (owner, Dec 18, deep-dive-all-1218): the view built from the code's facts, the owner-only gate, dive-thin.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { deepDiveView, parseDeepCopy, parseDeepFacts, derive, factsFromDive, mergeFacts } from '../lib/research/deep-dive.ts';
+import { deepDiveAllowed } from '../lib/research/deep-dive-access.ts';
+import { diveDepth, oldShape } from '../lib/research/company-earnings-live.ts';
+import { validateCompanyDive, DIVE_TICKERS } from '../lib/research/company-dive.ts';
+import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } from '../lib/membership/entitlements.ts';
+
+const read = path => JSON.parse(fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
+const labels = { margin: { ja: '調整後粗利益率', en: 'Adj. gross margin' }, eps: { ja: '調整後EPS', en: 'Adjusted EPS' } };
+const muFacts = parseDeepFacts(read('lib/research/deep-dive/facts/MU.json'));
+const muCopy = parseDeepCopy(read('lib/research/deep-dive/drafts/MU.json').copy);
+const mu = lang => deepDiveView({ ticker: 'MU', name: 'Micron', period: muFacts.period, releasedOn: '2026-12-17', facts: muFacts, copy: muCopy, band: null, labels }, lang);
+const company = (ticker, copy = null) => {
+  const dive = validateCompanyDive(read(`lib/research/dives/${ticker}.json`), ticker);
+  const facts = mergeFacts(factsFromDive(dive), parseDeepFacts(read(`lib/research/deep-dive/facts/${ticker}.json`)));
+  return deepDiveView({ ticker, name: dive.name, period: dive.period, releasedOn: dive.releasedOn, facts, copy, band: null, labels: dive.labels }, 'ja');
+};
+
+test('MU: the six numbers and their notes are the values of INSTRUCTIONS 4-2 / 4-3', () => {
+  const c = mu('ja').conclusion;
+  assert.deepEqual(c.big.map(t => [t.label, t.value + t.unit, t.note]), [
+    ['売上高', '636.1億ドル', '予想を3.4%上回る'], ['調整後EPS', '39.93ドル', '予想を4.7%上回る'], ['次期の売上見通し', '665〜695億ドル', '中央値680億ドル 前期比 +6.9%']]);
+  assert.deepEqual(c.small.map(t => [t.label, t.value + t.unit, t.note, t.tone]), [
+    ['営業キャッシュフロー', '482.5億ドル', '前期比 +9.7%', 'up'], ['調整後フリーキャッシュフロー', '365.2億ドル', '過去最高', 'gold'], ['調整後粗利益率', '87.0%', '予想を0.75P上回る', 'up']]);
+  assert.equal(c.small[1].short, '調整後FCF');
+  assert.equal(c.note, '予想との比較は 前回の決算で会社が示した範囲の中央値が基準');
+  assert.equal(c.headline, '売上とEPSは予想超え 伸びは加速');
+  assert.equal(mu('en').conclusion.note, 'Compared with the midpoint of the range the company gave last quarter');
+});
+
+test('MU: 伸びは鈍ったのか, 伸びの中身, the cycle and the cash card carry the chapter 5 values', () => {
+  const v = mu('ja');
+  assert.equal(v.growth.kind, 'weeks');
+  assert.deepEqual(v.growth.bars.map(b => [b.label, b.sub, b.value]), [['2026年度3Q', '13週', '31.9'], ['4Q', '14週', '38.7'], ['2027年度1Q', '13週', '48.9']]);
+  assert.deepEqual(v.growth.tags, ['+21.5%', '+26.3%']);
+  assert.deepEqual(v.growth.rows.map(r => r.value), ['+30.8% → +17.3%', '+21.5% → +26.3%']);
+  assert.equal(v.mix.subtitle, '売上の増加分 93.8億ドルの部門別の内訳(前期比)');
+  assert.deepEqual(v.mix.segments.map(s => [s.name, s.delta, s.shareText]), [
+    ['クラウドメモリー', '+46.3億ドル', '49%'], ['コアデータセンター', '+28.9億ドル', '31%'], ['車載・組み込み', '+15.0億ドル', '16%'], ['モバイル・PC', '+3.7億ドル', null]]);
+  assert.deepEqual(v.cycle.rows.map(r => [r.before, r.after]), [['今期 +17.3%', '次期の見通し +6.9%'], ['前期 19.9%', '今期 18.4%'], ['前期 129日', '今期 115日']]);
+  assert.deepEqual(v.cash.stats.map(s => s.value + s.unit), ['1,191.5億ドル', '+360億ドル', '0.15ドル']);
+  assert.deepEqual(v.themes.map(t => t.title), ['DRAMとNAND', 'メモリー需給 2027〜2028年', '顧客が前払いで供給を押さえている']);
+  assert.deepEqual(v.branches.boxes.map(b => b.label), ['想定どおり', '上振れ', '見直し']);
+  const d = derive(muFacts);
+  assert.deepEqual([d.vsPrior.revenue, d.vsPrior.eps, d.vsPrior.grossMarginPoints, d.outlook.qoq, d.operatingQoq, d.revenueQoq], [3.4, 4.7, 0.75, 6.9, 9.7, 17.3]);
+});
+
+test('a calendar-quarter company shows 売上の推移 instead of 伸びは鈍ったのか; 13 weeks after 13 weeks too', () => {
+  for (const ticker of ['GOOGL', 'NVDA']) {
+    const v = company(ticker);
+    assert.equal(v.growth.kind, 'trend', ticker);
+    assert.equal(v.growth.title, '売上の推移');
+    assert.equal(v.growth.bars.length, 5);
+    assert.ok(v.parts.some(p => p.name === '伸びは鈍ったのか' && !p.shown));
+  }
+  assert.deepEqual(company('GOOGL').mix.segments.map(s => s.name), ['グーグルクラウド', 'グーグルサービス']);
+});
+
+test('a part without its figures is left out whole, never empty; the conclusion numbers always stay', () => {
+  const bare = { ...muFacts, cash: null, inventoryDays: null, priorGuidance: null, segments: null, quarters: muFacts.quarters.slice(-2) };
+  const v = deepDiveView({ ticker: 'MU', name: 'Micron', period: bare.period, releasedOn: '2026-12-17', facts: bare, copy: null, band: null, labels }, 'ja');
+  assert.equal(v.conclusion.big.length, 3);
+  assert.equal(v.conclusion.big[0].note, '前期比 +17.3%');  // no previous range: the note becomes the change from last quarter
+  assert.equal(v.conclusion.big[1].note, null);
+  assert.equal(v.conclusion.note, null);
+  assert.deepEqual(v.conclusion.small.map(t => t.key), ['margin']);
+  for (const part of ['growth', 'mix', 'cycle', 'cash', 'branches', 'band']) assert.equal(v[part], null, part);
+  assert.deepEqual(v.themes, []);
+});
+
+test('words with the banned comparisons, triangles, manual breaks or cut text are not shown', () => {
+  const copy = parseDeepCopy({ headline: { ja: '売上は今回比で増加', en: 'x' }, bullets: [{ ja: '見通しの上限を6.1億ドル上回る', en: 'x' }, { ja: '前期比 ▲0.8%', en: 'x' },
+    { ja: '改行\nあり', en: 'x' }, { ja: '途中で…', en: 'x' }, { ja: '予想を3.4%上回る', en: 'Beat by 3.4%' }], themes: [], branches: [] });
+  assert.equal(copy.headline, null);
+  assert.deepEqual(copy.bullets.map(b => b.ja), ['予想を3.4%上回る']);
+});
+
+test('the new section is the owner accounts only until the one switch is on; the FREE preview of the owner gets nothing new', () => {
+  const until = Date.now() + 3_600_000;
+  for (const userId of [OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID]) {
+    assert.equal(deepDiveAllowed({ status: 'signed-in', plan: 'pro', userId, accessExpiresAt: until }), true);
+    assert.equal(deepDiveAllowed({ status: 'signed-in', plan: 'free', userId, testing: true }), false);
+  }
+  const member = { status: 'signed-in', plan: 'pro', userId: 'user_member', accessExpiresAt: until };
+  assert.equal(deepDiveAllowed(member), false);
+  assert.equal(deepDiveAllowed(member, Date.now(), true), true);
+  assert.equal(deepDiveAllowed({ status: 'signed-out', plan: 'free' }, Date.now(), true), false);
+  assert.equal(deepDiveAllowed({ status: 'signed-in', plan: 'free', userId: 'user_free' }, Date.now(), true), false);
+  assert.deepEqual(read('lib/research/deep-dive/release.json'), { proVisible: false });
+});
+
+test('dive-thin: three cards, or a segment the previous quarter had, is thin; every committed dive passes the old rule', () => {
+  const dive = validateCompanyDive(read('lib/research/dives/AMD.json'), 'AMD');
+  const thick = oldShape(dive);
+  assert.equal(diveDepth(thick, null), true);
+  assert.equal(diveDepth(thick, thick), true);
+  const three = { ...thick, old: { ...thick.old, cards: { ...thick.old.cards, next: undefined } } };
+  assert.equal(diveDepth(three, null), false);
+  assert.equal(diveDepth({ ...thick, items: { ...thick.items, segments: 2 } }, thick), false);
+  assert.equal(diveDepth({ ...thick, items: { ...thick.items, guidance: false } }, thick), false);
+  const fresh = { old: null, fresh: { headline: true, bullets: 2, numbers: 6, themes: 3, branches: 3 }, items: thick.items };
+  assert.equal(diveDepth(fresh, fresh), true);
+  assert.equal(diveDepth({ ...fresh, fresh: { ...fresh.fresh, themes: 1 } }, null), false);
+  assert.equal(diveDepth({ ...fresh, fresh: { ...fresh.fresh, numbers: 4 } }, fresh), false);
+  for (const ticker of DIVE_TICKERS) assert.equal(diveDepth(oldShape(validateCompanyDive(read(`lib/research/dives/${ticker}.json`), ticker)), null), true, ticker);
+});
+
+test('no manual breaks or position fixing in the new section, and the banned wording is nowhere in the site copy', () => {
+  const tsx = fs.readFileSync(new URL('../app/research/companies/deep-dive.tsx', import.meta.url), 'utf8');
+  const css = fs.readFileSync(new URL('../app/research/companies/deep-dive.module.css', import.meta.url), 'utf8');
+  assert.doesNotMatch(tsx, /<br|\\n/);
+  assert.doesNotMatch(css, /nowrap|text-wrap\s*:\s*balance|letter-spacing\s*:\s*-/);
+  const draft = JSON.stringify(read('lib/research/deep-dive/drafts/MU.json'));
+  assert.doesNotMatch(draft, /今回比|見通しの上限を/);
+});

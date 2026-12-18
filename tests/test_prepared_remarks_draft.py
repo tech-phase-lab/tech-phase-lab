@@ -16,6 +16,7 @@ from urllib.request import Request, urlopen
 import test_deep_analysis as deep
 import test_official_research as base
 import deep_analysis
+import deep_dive_copy
 import monitor
 import service
 
@@ -151,7 +152,8 @@ class RemarksDraftTests(unittest.TestCase):
         remarks = lambda path, ticker, period, release_ref, now=None: {'state': 'ok', 'text': REMARKS, 'url': FQ1_URL}
         now = base.NOW.timestamp() + 60
         self.assertEqual(deep_analysis.draft_once(self.path, transport, deep.ENV, now=now, refs=(ref,), remarks=remarks), 'drafted')
-        self.assertEqual(seen[0]['instructions'], deep_analysis.POLICY)
+        # Dec 18 (#1556): an earnings request also carries the 決算の深掘り cards' policy, in the same single call
+        self.assertEqual(seen[0]['instructions'], deep_analysis.POLICY + deep_dive_copy.POLICY)
         self.assertEqual(seen[0]['model'], 'gpt-6-astra')
         with deep_analysis.connect(self.path) as db:
             self.assertEqual(tuple(db.execute('SELECT * FROM deep_analyses').fetchone()), row)  # never replaced or altered

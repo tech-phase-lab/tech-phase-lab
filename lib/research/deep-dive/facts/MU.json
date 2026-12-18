@@ -1,0 +1,273 @@
+{
+ "version": 1,
+ "ticker": "MU",
+ "period": "FQ1 2027",
+ "periodEnd": "2026-12-03",
+ "currency": "USD",
+ "revenue": {
+  "current": 63613.0,
+  "previous": 54229.0,
+  "yearAgo": 13643.0
+ },
+ "eps": {
+  "value": 39.93,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 87.0,
+  "previous": 87.0
+ },
+ "guidance": {
+  "low": 66500.0,
+  "high": 69500.0
+ },
+ "quarters": [
+  {
+   "label": "FQ1 2026",
+   "start": "2025-08-29",
+   "end": "2025-11-27",
+   "revenue": 13643.0
+  },
+  {
+   "label": "FQ2 2026",
+   "start": "2025-11-28",
+   "end": "2026-02-26",
+   "revenue": 23860.0
+  },
+  {
+   "label": "FQ3 2026",
+   "start": "2026-02-27",
+   "end": "2026-05-28",
+   "revenue": 41456.0
+  },
+  {
+   "label": "FQ4 2026",
+   "start": "2026-05-29",
+   "end": "2026-09-03",
+   "revenue": 54229.0
+  },
+  {
+   "label": "FQ1 2027",
+   "end": "2026-12-03",
+   "revenue": 63613.0
+  }
+ ],
+ "segments": [
+  {
+   "key": "cloud",
+   "nameJa": "クラウドメモリー",
+   "nameEn": "Cloud Memory",
+   "current": 20909.0,
+   "previous": 16283.0
+  },
+  {
+   "key": "core",
+   "nameJa": "コアデータセンター",
+   "nameEn": "Core Data Center",
+   "current": 20892.0,
+   "previous": 18002.0
+  },
+  {
+   "key": "client",
+   "nameJa": "モバイル・PC",
+   "nameEn": "Mobile and Client",
+   "current": 13485.0,
+   "previous": 13114.0
+  },
+  {
+   "key": "auto",
+   "nameJa": "車載・組み込み",
+   "nameEn": "Automotive and Embedded",
+   "current": 8323.0,
+   "previous": 6824.0
+  }
+ ],
+ "priorGuidance": {
+  "revenueLow": 60000.0,
+  "revenueHigh": 63000.0,
+  "epsLow": 37.15,
+  "epsHigh": 39.15,
+  "grossMargin": 86.25
+ },
+ "cash": {
+  "operating": 48248.0,
+  "capex": 11733.0,
+  "freeCashFlow": 36515.0,
+  "freeCashFlowAdjusted": true,
+  "held": 119150.0,
+  "dividendPerShare": 0.15,
+  "buybackAdded": 36000.0,
+  "operatingPrevious": 43973.0,
+  "capexPrevious": 10774.0,
+  "freeCashFlowRecord": true
+ },
+ "inventoryDays": {
+  "current": 115,
+  "previous": 129
+ },
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000018/a2026q4ex991-pressrelease.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  },
+  {
+   "url": "https://s25.q4cdn.com/621799436/files/doc_financials/2027/q1/Q1FY27-Prepared-Remarks.pdf",
+   "title": "Micron FQ1 FY27 prepared remarks",
+   "kind": "ir-material"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "mounts) GAAP(1) Non-GAAP(2) FQ1-27 FQ4-26 FQ1-26 FQ1-27 FQ4-26 FQ1-26 Revenue $ 63,613 $ 54,229 $ 13,643 $ 63,613 $ 54,229 $ 13,643 Gross margin 55,165 47,047 7,646 5"
+  },
+  {
+   "field": "revenue.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "AAP(1) Non-GAAP(2) FQ1-27 FQ4-26 FQ1-26 FQ1-27 FQ4-26 FQ1-26 Revenue $ 63,613 $ 54,229 $ 13,643 $ 63,613 $ 54,229 $ 13,643 Gross margin 55,165 47,047 7,646 55,332 47,"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "of the above adjustments (1.26) 0.47 0.17 Non-GAAP diluted earnings per share $ 39.93 $ 33.34 $ 4.77 7 RECONCILIATION OF GAAP TO NON-GAAP MEASURES, Continued 1st Qtr"
+  },
+  {
+   "field": "grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "55,165 47,047 7,646 55,332 47,204 7,753 Percent of revenue 86.7 % 86.8 % 56.0 % 87.0 % 87.0 % 56.8 % Operating expenses 2,402 3,296 1,510 2,155 2,568 1,334 Operatin"
+  },
+  {
+   "field": "guidance.low",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "the second quarter of 2027: FQ2-27 GAAP(1) Outlook Non-GAAP(2) Outlook Revenue $68.0 billion ± $1.5 billion Gross margin Approximately 87% Operating expenses Approximately"
+  },
+  {
+   "field": "guidance.high",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "the second quarter of 2027: FQ2-27 GAAP(1) Outlook Non-GAAP(2) Outlook Revenue $68.0 billion ± $1.5 billion Gross margin Approximately 87% Operating expenses Approximately"
+  },
+  {
+   "field": "segments.cloud.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "nit Financial Results FQ1-27 FQ4-26 FQ1-26 Cloud Memory Business Unit Revenue $ 20,909 $ 16,283 $ 5,284 Gross margin 83 % 83 % 66 % Operating margin 78 % 76 % 55 % Co"
+  },
+  {
+   "field": "segments.cloud.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "cial Results FQ1-27 FQ4-26 FQ1-26 Cloud Memory Business Unit Revenue $ 20,909 $ 16,283 $ 5,284 Gross margin 83 % 83 % 66 % Operating margin 78 % 76 % 55 % Core Data C"
+  },
+  {
+   "field": "segments.core.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "% 66 % Operating margin 78 % 76 % 55 % Core Data Center Business Unit Revenue $ 20,892 $ 18,002 $ 2,379 Gross margin 90 % 90 % 51 % Operating margin 86 % 85 % 37 % Mo"
+  },
+  {
+   "field": "segments.core.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "erating margin 78 % 76 % 55 % Core Data Center Business Unit Revenue $ 20,892 $ 18,002 $ 2,379 Gross margin 90 % 90 % 51 % Operating margin 86 % 85 % 37 % Mobile and"
+  },
+  {
+   "field": "segments.client.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "51 % Operating margin 86 % 85 % 37 % Mobile and Client Business Unit Revenue $ 13,485 $ 13,114 $ 4,255 Gross margin 90 % 90 % 54 % Operating margin 89 % 88 % 47 % Au"
+  },
+  {
+   "field": "segments.client.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "rating margin 86 % 85 % 37 % Mobile and Client Business Unit Revenue $ 13,485 $ 13,114 $ 4,255 Gross margin 90 % 90 % 54 % Operating margin 89 % 88 % 47 % Automotive"
+  },
+  {
+   "field": "segments.auto.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "Operating margin 89 % 88 % 47 % Automotive and Embedded Business Unit Revenue $ 8,323 $ 6,824 $ 1,720 Gross margin 85 % 84 % 45 % Operating margin 83 % 79 % 36 % Bus"
+  },
+  {
+   "field": "segments.auto.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "g margin 89 % 88 % 47 % Automotive and Embedded Business Unit Revenue $ 8,323 $ 6,824 $ 1,720 Gross margin 85 % 84 % 45 % Operating margin 83 % 79 % 36 % Business Ou"
+  },
+  {
+   "field": "priorGuidance.revenue",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000018/a2026q4ex991-pressrelease.htm",
+   "quote": "idance for the first quarter of 2027: FQ1-27 GAAP(1) Outlook Non-GAAP(2) Outlook Revenue $61.5 billion ± $1.5 billion Gross margin Approximately 85.95% Approximately 86.25% Operating e"
+  },
+  {
+   "field": "priorGuidance.eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000018/a2026q4ex991-pressrelease.htm",
+   "quote": "tely $2.31 billion Approximately $2.06 billion Diluted earnings per share $37.84 ± $1.00 $38.15 ± $1.00 Further information regarding Micron’s business outlook is included in the prepar"
+  },
+  {
+   "field": "priorGuidance.grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000018/a2026q4ex991-pressrelease.htm",
+   "quote": "lion ± $1.5 billion Gross margin Approximately 85.95% Approximately 86.25% Operating expenses"
+  },
+  {
+   "field": "cash.operating",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "30 449 Other noncurrent liabilities 4,958 547 Other 379 244 Net cash provided by operating activities 48,248 8,411 Cash flows from investing activities Purchases of ava"
+  },
+  {
+   "field": "cash.capex",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "nt 31 9 6 Proceeds from government incentives 1,446 327 878 Investments in capital expenditures, net (11,733) (10,774) (4,505) Adjusted free cash flow $ 36,515 $ 33,199"
+  },
+  {
+   "field": "cash.freeCashFlow",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "ents in capital expenditures, net (11,733) (10,774) (4,505) Adjusted free cash flow $ 36,515 $ 33,199 $ 3,906 The tables above reconcile GAAP to non-GAA"
+  },
+  {
+   "field": "cash.held",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "cash flow(2) was $36.52 billion. Micron ended the quarter with cash, marketable investments in debt securities, and restricted cash of $119.15 billion. On December 17, 2026, Micron’s Board o"
+  },
+  {
+   "field": "cash.dividendPerShare",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "Micron’s Board of Directors declared a quarterly dividend of $0.15 per share, payable in cash on January 13, 2027, t"
+  },
+  {
+   "field": "cash.buybackAdded",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "quote": "r 17, 2026, Micron’s Board of Directors authorized a $36.00 billion increase in the amount authorized under its stock repurchase program. Any repurchases under the stoc"
+  },
+  {
+   "field": "cash.operatingPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000018/a2026q4ex991-pressrelease.htm",
+   "quote": "28, 2026 August 28, 2025 September 3, 2026 August 28, 2025 GAAP net cash provided by operating activities $ 43,973 $ 25,388 $ 5,730 $ 89,675 $ 17,525 Expenditures for propert"
+  },
+  {
+   "field": "cash.capexPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000018/a2026q4ex991-pressrelease.htm",
+   "quote": "Proceeds from government incentives 327 733 711 3,316 2,005 Investments in capital expenditures, net (10,774) (7,084) (4,927) (27,367) (13,804) Adjusted free cash flow $"
+  },
+  {
+   "field": "cash.freeCashFlowRecord",
+   "url": "https://s25.q4cdn.com/621799436/files/doc_financials/2027/q1/Q1FY27-Prepared-Remarks.pdf",
+   "quote": "Net capital expenditures were $11.7 billion, resulting in record free cash flow of $36.5 billion. Customer cash deposits associated with SC"
+  },
+  {
+   "field": "inventoryDays",
+   "url": "https://s25.q4cdn.com/621799436/files/doc_financials/2027/q1/Q1FY27-Prepared-Remarks.pdf",
+   "quote": "y for fiscal Q1 was $11.0 billion, with days of inventory at 115, a decrease of 14 days sequentially. Both DRAM and NAND days"
+  },
+  {
+   "field": "quarters",
+   "url": "https://data.sec.gov/api/xbrl/companyfacts/CIK0000723125.json",
+   "quote": "start 2025-11-28 end 2026-02-26; start 2026-02-27 end 2026-05-28 (10-Q revenue periods)"
+  },
+  {
+   "field": "quarters",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000018/a2026q4ex991-pressrelease.htm",
+   "quote": "September 3, 2026"
+  }
+ ],
+ "releasedOn": "2026-12-17"
+}

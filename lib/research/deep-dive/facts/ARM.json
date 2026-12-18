@@ -1,0 +1,98 @@
+{
+ "version": 1,
+ "ticker": "ARM",
+ "period": "Q2 FY2027",
+ "periodEnd": "2026-09-30",
+ "currency": "USD",
+ "revenue": {
+  "current": 1443,
+  "previous": 1289,
+  "yearAgo": 1135
+ },
+ "eps": {
+  "value": 0.52,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 97.9,
+  "previous": 98.1
+ },
+ "guidance": {
+  "low": 1490,
+  "high": 1590
+ },
+ "quarters": [
+  {
+   "label": "Q2",
+   "end": "2025-09-30",
+   "revenue": 1135
+  },
+  {
+   "label": "Q3",
+   "end": "2025-12-31",
+   "revenue": 1242
+  },
+  {
+   "label": "Q4",
+   "end": "2026-03-31",
+   "revenue": 1490
+  },
+  {
+   "label": "Q1",
+   "end": "2026-06-30",
+   "revenue": 1289
+  },
+  {
+   "label": "Q2 FY2027",
+   "end": "2026-09-30",
+   "revenue": 1443
+  }
+ ],
+ "segments": null,
+ "priorGuidance": null,
+ "cash": {
+  "capex": 72.0,
+  "capexPrevious": 197.0
+ },
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000141/exhibit992fye27q230-sepx26.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000113/exhibit992fye27q130-junx26.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000141/exhibit992fye27q230-sepx26.htm",
+   "quote": "713 $ 1,920 $ 1,438 Revenue from related parties 424 422 812 750 Total revenue 1,443 1,135 2,732 2,188 Cost of sales (42) (29) (78) (59) Gross profit (loss) 1,401 1"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000141/exhibit992fye27q230-sepx26.htm",
+   "quote": "r ago. Non-GAAP net income was $566 million and non-GAAP fully diluted EPS was $0.52 compared with $0.39 in the same period a year ago.•Non-GAAP free cash flow (FCF"
+  },
+  {
+   "field": "grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000141/exhibit992fye27q230-sepx26.htm",
+   "quote": "AP gross profit was $1,412 million, which equates to a non-GAAP gross margin of 97.9%.•GAAP operating expenses were $1,200 million. Non-GAAP operating expenses were"
+  },
+  {
+   "field": "cash.capex",
+   "url": "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000141/exhibit992fye27q230-sepx26.htm",
+   "quote": "oceeds from sale or liquidation of equity investments — 1 — Purchases of property and equipment (72) (138) (269) (292) Payments for acquisitions, net of cash ac"
+  },
+  {
+   "field": "cash.capexPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000113/exhibit992fye27q130-junx26.htm",
+   "quote": "Proceeds from sale or liquidation of equity investments 1 — Purchases of property and equipment (197) (154) Other investing activities, net, including investment"
+  }
+ ],
+ "releasedOn": "2026-11-04"
+}

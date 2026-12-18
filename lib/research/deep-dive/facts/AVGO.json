@@ -1,0 +1,166 @@
+{
+ "version": 1,
+ "ticker": "AVGO",
+ "period": "Q3 FY2026",
+ "periodEnd": "2026-08-02",
+ "currency": "USD",
+ "revenue": {
+  "current": 29591,
+  "previous": 22187,
+  "yearAgo": 15952
+ },
+ "eps": {
+  "value": 3.32,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 75.0,
+  "previous": 77.1
+ },
+ "guidance": {
+  "low": 34800,
+  "high": 34800
+ },
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-08-03",
+   "revenue": 15952
+  },
+  {
+   "label": "Q4",
+   "end": "2025-11-02",
+   "revenue": 18015
+  },
+  {
+   "label": "Q1",
+   "end": "2026-02-01",
+   "revenue": 19311
+  },
+  {
+   "label": "Q2",
+   "end": "2026-05-03",
+   "revenue": 22187
+  },
+  {
+   "label": "Q3 FY2026",
+   "end": "2026-08-02",
+   "revenue": 29591
+  }
+ ],
+ "segments": [
+  {
+   "key": "semis",
+   "nameJa": "半導体",
+   "nameEn": "Semiconductor solutions",
+   "current": 20839,
+   "previous": 15009
+  },
+  {
+   "key": "software",
+   "nameJa": "インフラ・ソフトウェア",
+   "nameEn": "Infrastructure software",
+   "current": 8752,
+   "previous": 7178
+  }
+ ],
+ "priorGuidance": {
+  "revenueLow": 29400.0,
+  "revenueHigh": 29400.0
+ },
+ "cash": {
+  "operating": 14197.0,
+  "capex": 532.0,
+  "freeCashFlow": 13665.0,
+  "freeCashFlowAdjusted": false,
+  "dividendPerShare": 0.65,
+  "operatingPrevious": 10493.0,
+  "capexPrevious": 231.0
+ },
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000051/avgo-05032026x8kxex99.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "quote": "ons, except per share data) Q3 26 Q3 25 Change Q3 26 Q3 25 Change Net revenue $ 29,591 $ 15,952 +86 % $ 29,591 $ 15,952 +86 % Operating income $ 15,955 $ 5,887 +171 %"
+  },
+  {
+   "field": "revenue.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "quote": "May 3, 2026 August 3, 2025 August 2, 2026 August 3, 2025 Net revenue $ 29,591 $ 22,187 $ 15,952 $ 71,089 $ 45,872 Cost of revenue: Cost of revenue 7,624 5,301 3,704 1"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "quote": "arter•GAAP diluted EPS of $2.68 for the third quarter; Non-GAAP diluted EPS of $3.32 for the third quarter•Cash from operations of $14.2 billion for the third quart"
+  },
+  {
+   "field": "guidance.low",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "quote": "65 per share•Fourth quarter fiscal year 2026 revenue guidance of approximately $34.8 billion, an increase of 93 percent from the prior year period•Fourth quarter fiscal yea"
+  },
+  {
+   "field": "guidance.high",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "quote": "65 per share•Fourth quarter fiscal year 2026 revenue guidance of approximately $34.8 billion, an increase of 93 percent from the prior year period•Fourth quarter fiscal yea"
+  },
+  {
+   "field": "segments.semis.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "quote": "e by segment (Dollars in millions) Q3 26 Q3 25 Change Semiconductor solutions $ 20,839 70 % $ 9,166 57 % +127 % Infrastructure software 8,752 30 6,786 43 +29 % Total"
+  },
+  {
+   "field": "segments.software.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "quote": "miconductor solutions $ 20,839 70 % $ 9,166 57 % +127 % Infrastructure software 8,752 30 6,786 43 +29 % Total net revenue $ 29,591 100 % $ 15,952 100 % The Company’s"
+  },
+  {
+   "field": "priorGuidance.revenue",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000051/avgo-05032026x8kxex99.htm",
+   "quote": "dend of $0.65 per share•Third quarter fiscal year 2026 revenue guidance of approximately $29.4 billion, an increase of 84 percent from the prior year period•Third quarter fiscal year 2"
+  },
+  {
+   "field": "cash.operating",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "quote": "s - diluted on non-GAAP basis 4,937 4,940 4,972 4,945 4,935 Net cash provided by operating activities $ 14,197 $ 10,493 $ 7,166 $ 32,950 $ 19,834 Purchases of property, p"
+  },
+  {
+   "field": "cash.capex",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "quote": "ting activities $ 14,197 $ 10,493 $ 7,166 $ 32,950 $ 19,834 Purchases of property, plant and equipment (532) (231) (142) (1,013) (386) Free cash flow $ 13,665 $ 10,262"
+  },
+  {
+   "field": "cash.freeCashFlow",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "quote": "25 Change Cash flow from operations $ 14,197 $ 7,166 +98 % Free cash flow $ 13,665 $ 7,024 +95 % Net revenue by segment (Dollars in millions)"
+  },
+  {
+   "field": "cash.dividendPerShare",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "quote": "w. On June 30, 2026, the Company paid a cash dividend of $0.65 per share, totaling $3.1 billion. The differences"
+  },
+  {
+   "field": "cash.operatingPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000051/avgo-05032026x8kxex99.htm",
+   "quote": "s - diluted on non-GAAP basis 4,940 4,957 4,937 4,948 4,916 Net cash provided by operating activities $ 10,493 $ 8,260 $ 6,555 $ 18,753 $ 12,668 Purchases of property, pl"
+  },
+  {
+   "field": "cash.capexPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000051/avgo-05032026x8kxex99.htm",
+   "quote": "ating activities $ 10,493 $ 8,260 $ 6,555 $ 18,753 $ 12,668 Purchases of property, plant and equipment (231) (250) (144) (481) (244) Free cash flow $ 10,262 $ 8,010 $ 6"
+  }
+ ],
+ "releasedOn": "2026-09-02"
+}

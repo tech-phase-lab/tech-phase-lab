@@ -60,7 +60,7 @@ test("A1 stock page: price card, then the news monitor, then the one deep-dive s
   const activity = read("app/research/companies/company-activity.tsx");
   assert.doesNotMatch(activity, /DeepAnalysisPanel|deep-analysis-panel/);
   const page = read("app/research/companies/company-watch.tsx");
-  const quote = page.indexOf("<QuoteCard"), monitor = page.indexOf("<CompanyActivity"), dive = page.indexOf("{dive?<DiveEarnings");
+  const quote = page.indexOf("<QuoteCard"), monitor = page.indexOf("<CompanyActivity"), dive = page.indexOf("dive?<DiveEarnings");
   assert.ok(quote > 0 && quote < monitor && monitor < dive, "price card → news monitor → deep dive");
   assert.equal(page.match(/<DeepAnalysisPanel /g).length, 2, "one per page shape (reviewed dive or legacy cards), never both");
   for (const use of page.match(/<DeepAnalysisPanel [^>]*>/g)) assert.match(use, / embedded\/>$/);

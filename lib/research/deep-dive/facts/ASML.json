@@ -1,0 +1,108 @@
+{
+ "version": 1,
+ "ticker": "ASML",
+ "period": "Q3 2026",
+ "periodEnd": "2026-09-27",
+ "currency": "EUR",
+ "revenue": {
+  "current": 11662,
+  "previous": 9326,
+  "yearAgo": 7516
+ },
+ "eps": {
+  "value": 12.95,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 57.5,
+  "previous": 54.0
+ },
+ "guidance": {
+  "low": 14200,
+  "high": 15200
+ },
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-09-28",
+   "revenue": 7516
+  },
+  {
+   "label": "Q4",
+   "end": "2025-12-31",
+   "revenue": 9718
+  },
+  {
+   "label": "Q1",
+   "end": "2026-03-29",
+   "revenue": 8767
+  },
+  {
+   "label": "Q2",
+   "end": "2026-06-28",
+   "revenue": 9326
+  },
+  {
+   "label": "Q3 2026",
+   "end": "2026-09-27",
+   "revenue": 11662
+  }
+ ],
+ "segments": null,
+ "priorGuidance": {
+  "revenueLow": 11000.0,
+  "revenueHigh": 12000.0
+ },
+ "cash": null,
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026048235/pressreleasefinancialresul.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm",
+   "quote": "ions of euros unless otherwise indicated) Q2 2026 Q3 2026 Total net sales 9,326 11,662 ...of which Installed Base Management sales1 2,762 3,289 New lithography system"
+  },
+  {
+   "field": "revenue.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm",
+   "quote": "n millions of euros unless otherwise indicated) Q2 2026 Q3 2026 Total net sales 9,326 11,662 ...of which Installed Base Management sales1 2,762 3,289 New lithography"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm",
+   "quote": "00 Gross margin (%) 54.0 57.5 Net income 2,918 4,960 EPS (basic; in euros) 7.59 12.95 End-quarter cash and cash equivalents and short-term investments 7,582 12,735 N"
+  },
+  {
+   "field": "grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm",
+   "quote": "26 third-quarter results. •Q3 total net sales of €11.7 billion, gross margin of 57.5%, net income of €5.0 billion•ASML expects Q4 2026 total net sales between €14.2"
+  },
+  {
+   "field": "guidance.low",
+   "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm",
+   "quote": "57.5%, net income of €5.0 billion•ASML expects Q4 2026 total net sales between €14.2 billion and €15.2 billion, and a gross margin around 57%•Full-year 2026 total net sales"
+  },
+  {
+   "field": "guidance.high",
+   "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm",
+   "quote": "of €5.0 billion•ASML expects Q4 2026 total net sales between €14.2 billion and €15.2 billion, and a gross margin around 57%•Full-year 2026 total net sales expected to be be"
+  },
+  {
+   "field": "priorGuidance.revenue",
+   "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026048235/pressreleasefinancialresul.htm",
+   "quote": "margin of 54.0%, net income of €2.9 billion•ASML expects Q3 2026 total net sales between €11.0 billion and €12.0 billion, and a gross margin between 55% and 57%•ASML now expects 2026 t"
+  }
+ ],
+ "releasedOn": "2026-10-14"
+}

@@ -1,0 +1,175 @@
+/* 決算の深掘り, new design (owner, Dec 18; mock-deep-dive-pc.png / mock-deep-dive-phone.png). PRO only, so gold is used here. Text wraps where
+   the line is full (no manual breaks, no font shrinking); a figure and its unit are one piece (.keep). Figures use the site's Geist. */
+.dive{max-width:720px;margin:32px 0 8px;color:#eef0f6;font-family:"Noto Sans JP",system-ui,sans-serif;--gold:#d9b56a;--goldLine:#6b5a2e;--muted:#8c98ab;--up:#4fe0a8;--down:#f08a7a}
+.top{margin:0 0 14px}
+.titleRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.titleRow h2{margin:0;font-size:clamp(24px,7vw,30px);line-height:1.25;font-weight:700}
+.sub{margin:8px 0 0;font-size:13px;line-height:1.6;color:var(--muted)}
+.keep{display:inline-block;word-break:keep-all;overflow-wrap:normal}
+.num{font-family:var(--font-geist-sans),Arial,sans-serif;font-variant-numeric:tabular-nums}
+
+/* cards */
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:0 0 14px;align-items:stretch}
+.grid>:only-child,.wide{grid-column:1/-1}
+.card{display:flex;flex-direction:column;min-width:0;padding:18px 18px 16px;border:1px solid var(--goldLine);border-radius:18px;background:linear-gradient(160deg,#16233a,#0e1522)}
+.grid>.card{margin:0}
+.card.wide:not(.grid>*){margin:0 0 14px}
+.cardTitle{margin:0;padding-left:10px;border-left:3px solid var(--gold);font-size:14.5px;line-height:1.35;font-weight:700;color:#fff}
+.cardSub{margin:8px 0 0;font-size:11.5px;line-height:1.6;color:var(--muted)}
+.label{display:block;font-size:12px;line-height:1.5;color:var(--muted)}
+.note{font-size:12px;line-height:1.5}
+.t_up{color:var(--up)}.t_down{color:var(--down)}.t_gold{color:var(--gold)}.t_muted{color:var(--muted)}
+.upText{color:var(--up)}.downText{color:var(--down)}.goldText{color:var(--gold)}
+.gold{color:#f0d391}
+.bullets{margin:10px 0 0;padding:0;list-style:none}
+.bullets li{position:relative;margin:0 0 6px;padding-left:14px;font-size:13px;line-height:1.7;color:#dfe4ef}
+.bullets li::before{content:"";position:absolute;left:2px;top:.75em;width:5px;height:5px;border-radius:50%;background:var(--gold)}
+.readings{margin-top:auto;padding-top:12px}
+.readings::before{content:"";display:block;height:1px;margin:2px 0 12px;background:linear-gradient(90deg,rgba(217,181,106,.55),rgba(217,181,106,.12))}
+.readings p{margin:0 0 8px;font-size:13.5px;line-height:1.75;font-weight:700;color:#f0d391}
+.readings p:last-child{margin-bottom:0}
+.unit{margin:auto 0 0;padding-top:10px;font-size:11px;color:#6b7589}
+
+/* conclusion */
+.conclusion{position:relative;margin:0 0 14px;padding:22px 22px 16px;border:1px solid var(--goldLine);border-radius:20px;overflow:hidden;
+  background:radial-gradient(120% 60% at 50% -10%,rgba(217,181,106,.16),transparent 55%),linear-gradient(160deg,#16233a,#0e1522)}
+.conclusion::before{content:"";position:absolute;left:12%;right:12%;top:0;height:1px;background:linear-gradient(90deg,transparent,rgba(240,211,145,.75),transparent)}
+.conclusion .cardTitle{font-size:13px;color:var(--gold)}
+.headline{margin:12px 0 0;font-size:clamp(19px,5.2vw,24px);line-height:1.45;font-weight:700;color:#fff}
+.pointLabel{margin:22px 0 0;font-size:11.5px;font-weight:700;color:#e8c977}
+.conclusion .bullets{margin-top:6px}
+.conclusion .bullets li{font-size:14px}
+.bigRow{display:grid;justify-content:space-between;margin-top:18px;padding-top:16px;border-top:1px solid #2a3652}
+.big{display:grid;align-content:start;gap:6px;min-width:0;padding:0 14px;border-left:1px solid #243049}
+.big:first-child{padding-left:0;border-left:0}
+.big:last-child{padding-right:0}
+.big .label{font-size:12.5px}
+.big strong{font:700 30px/1.15 var(--font-geist-sans),Arial,sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.big strong small,.small strong small,.cashStats strong small{margin-left:2px;font-size:.58em;font-weight:500;color:var(--muted)}
+.big .gold small{color:var(--muted)}
+.smallRow{display:grid;margin-top:16px;padding-top:14px;border-top:1px solid #2a3652}
+.small{min-width:0;padding:0 14px;border-left:1px solid #243049}
+.small:first-child{padding-left:0;border-left:0}
+.smallValue{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;margin-top:4px}
+.small strong{font:700 18px/1.2 var(--font-geist-sans),Arial,sans-serif;font-variant-numeric:tabular-nums;color:#fff}
+.small .note{font-size:11.5px}
+.shortLabel{display:none}
+.footnote{margin:12px 0 0;font-size:11px;line-height:1.6;color:#6b7589}
+
+/* 伸びは鈍ったのか / 売上の推移 */
+.weeks{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto minmax(0,1fr);align-items:end;gap:6px;height:190px;margin-top:16px}
+.weekCol,.trendCol{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0;text-align:center}
+.weekCol i,.trendCol i{display:block;width:62%;max-width:64px;border-radius:5px 5px 0 0}
+.barPast{background:linear-gradient(180deg,#3f5687,#2e4068)}
+.barNow{background:linear-gradient(180deg,#e8c97f,#cfa957)}
+.barValue{margin-bottom:6px;font:700 17px/1.2 var(--font-geist-sans),Arial,sans-serif;color:#fff}
+.barLabel{margin-top:6px;font-size:11px;line-height:1.35;color:var(--muted)}
+.barLabel+.barLabel{margin-top:0}
+.growTag{align-self:center;margin-bottom:28px;padding:2px 8px;border:1px solid #7a6330;border-radius:999px;background:#2a2312;font:700 12px/1.5 var(--font-geist-sans),Arial,sans-serif;color:#f0d391;white-space:normal}
+.trend{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:8px;height:190px;margin-top:16px}
+.trendCol i{width:70%}
+.rows{margin:14px 0 0;padding-top:10px;border-top:1px solid #243049}
+.rows div{display:flex;justify-content:space-between;gap:10px;margin:0 0 6px;font-size:13px}
+.rows dt{color:var(--muted)}.rows dd{margin:0;font:600 13.5px var(--font-geist-sans),Arial,sans-serif;color:#dfe4ef}
+
+/* 伸びの中身 */
+.stack{display:flex;gap:3px;height:28px;margin-top:16px;border-radius:7px;overflow:hidden}
+.stack span{display:flex;align-items:center;justify-content:center;min-width:6px;font:700 12.5px var(--font-geist-sans),Arial,sans-serif;color:#0e1522}
+.s0{background:#d9b56a}.s1{background:#5b86e5}.s2{background:#3cc9a0}.s3{background:#7d8597}.s4{background:#b48ee8}.s5{background:#e58a7a}
+.legend{margin:14px 0 0;padding:0;list-style:none}
+.legend li{display:flex;align-items:center;gap:10px;margin:0 0 8px;font-size:13px;color:#dfe4ef}
+.legend i{flex:none;width:10px;height:10px;border-radius:3px}
+.legend b{margin-left:auto;font:700 13.5px var(--font-geist-sans),Arial,sans-serif;color:#fff}
+
+/* compare2 */
+.compare{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:14px}
+.column{display:flex;flex-direction:column;min-width:0;padding:12px;border:1px solid #2a3652;border-radius:12px;background:#0d1524}
+.colTitle{margin:0;font-size:12.5px;font-weight:700}
+.colValue{margin:6px 0 0;font:700 20px/1.2 var(--font-geist-sans),"Noto Sans JP",sans-serif;color:#fff}
+.colNote{margin:4px 0 6px;font-size:11.5px;color:var(--muted)}
+.colRow{display:flex;justify-content:space-between;gap:8px;margin:4px 0 0;font-size:12px;color:var(--muted)}
+.colRow span{flex:none}
+.colRow b{font-weight:700;text-align:right}
+.verdict{margin:auto 0 0;padding-top:10px;border-top:1px solid #243049;font-size:12.5px;font-weight:700}
+.column .colRow:last-of-type{margin-bottom:10px}
+
+/* timeline */
+.timeline{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0 0;padding:16px 0 0;list-style:none}
+.timeline::before{content:"";position:absolute;left:4px;right:4px;top:4px;height:1px;background:#3a3420}
+.timeline li{position:relative;min-width:0}
+.timeline li::before{content:"";position:absolute;left:0;top:-16px;width:9px;height:9px;border-radius:50%;background:var(--gold)}
+.timeline b{display:block;font-size:12.5px;color:#fff}
+.timeline span{display:block;margin-top:2px;font-size:11.5px;line-height:1.5;color:var(--muted)}
+
+/* stats3, the cycle and the cash */
+.stats>div,.shift>div{padding:10px 0;border-top:1px solid #243049}
+.stats>div:first-child,.shift>div:first-child{border-top:0}
+.stats p,.shift p{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;margin:4px 0 0}
+.stats strong{font:700 20px/1.2 var(--font-geist-sans),"Noto Sans JP",sans-serif;color:#fff}
+.stats small{font-size:11.5px;color:var(--muted)}
+.shift{margin-top:12px}
+.shift p{justify-content:flex-start;font-size:13.5px;color:#dfe4ef}
+.shift b{font-weight:700}
+.arrow{color:var(--muted)}
+.cashStats{margin-top:12px}
+.cashStats>div{padding:10px 0;border-top:1px solid #243049}
+.cashStats>div:first-child{border-top:0}
+.cashStats p{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 10px;margin:4px 0 0}
+.cashStats strong{font:700 22px/1.2 var(--font-geist-sans),Arial,sans-serif;color:#fff}
+.cashNote{font-size:11.5px;color:var(--muted)}
+.cashWide{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.cashWide>div{padding:0 14px;border-top:0;border-left:1px solid #243049}
+.cashWide>div:first-child{padding-left:0;border-left:0}
+.cashWide p{display:block}
+.cashWide .cashNote{display:block;margin-top:2px}
+
+/* 読み方の分岐 */
+.branchHead{display:flex;flex-wrap:wrap;align-items:baseline;gap:6px 12px}
+.branchHead span{font-size:12px;color:var(--muted)}
+.branches{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:14px;align-items:stretch}
+.box{min-width:0;padding:14px;border:1px solid #2a3652;border-radius:14px;background:#0d1524}
+.boxTitle{margin:0 0 8px;padding-left:9px;border-left:3px solid;font-size:14px;font-weight:700}
+.case_base .boxTitle{border-color:var(--gold);color:var(--gold)}
+.case_upside .boxTitle{border-color:var(--up);color:var(--up)}
+.case_reassessment .boxTitle{border-color:var(--down);color:var(--down)}
+.boxLabel{margin:10px 0 4px;font-size:11px;color:#6b7589}
+.box ul{margin:0;padding:0 0 0 16px;list-style:disc;font-size:12.5px;line-height:1.65;color:#dfe4ef}
+.boxReading{margin:0;font-size:13px;line-height:1.65;font-weight:700;color:#fff}
+
+/* band */
+.band{margin:0 0 14px;padding:14px 18px;border:1px solid #2a3652;border-radius:16px;background:#0e1626}
+.bandRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:13px}
+.bandRow+.bandRow{margin-top:10px;padding-top:10px;border-top:1px solid #243049}
+.bandRow b{color:#fff}
+.bandTags{display:flex;flex-wrap:wrap;gap:8px 14px}
+.bandTags span,.price{display:inline-flex;align-items:center;gap:6px}
+.bandRow em{font-style:normal;color:var(--muted)}
+.price{margin-left:auto;font:600 13.5px var(--font-geist-sans),"Noto Sans JP",sans-serif}
+.tagUp,.tagDown{padding:2px 9px;border:1px solid;border-radius:999px;font:700 12.5px var(--font-geist-sans),Arial,sans-serif;font-style:normal}
+.tagUp{border-color:#2f7a63;background:#0f2a24;color:#6fe0b5}.tagDown{border-color:#7a3a2a;background:#2a1511;color:#f0a98a}
+
+/* phones (390px class): one card per row; the big three as three rows; the small three as label and value side by side, note below */
+@media(max-width:600px){
+  .grid{grid-template-columns:minmax(0,1fr)}
+  .conclusion{padding:18px 16px 14px}
+  .bigRow{grid-template-columns:minmax(0,1fr)!important;gap:14px}
+  .big{padding:0;border-left:0}
+  .big strong{font-size:28px}
+  .smallRow{grid-template-columns:minmax(0,1fr)!important;gap:0}
+  .small{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:2px 10px;padding:9px 0;border-left:0;border-top:1px solid #243049}
+  .small:first-child{border-top:0;padding-top:0}
+  .smallValue{display:contents}
+  .small strong{grid-column:2;grid-row:1;text-align:right}
+  .small .note{grid-column:1/-1;grid-row:2}
+  .longLabel{display:none}.shortLabel{display:inline}
+  .branches{grid-template-columns:minmax(0,1fr)}
+  .cashWide{display:block}
+  .cashWide>div{padding:10px 0;border-left:0;border-top:1px solid #243049}
+  .cashWide>div:first-child{border-top:0;padding-top:0}
+  .cashWide p{display:flex}
+  .bandRow{display:block}
+  .bandTags{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
+  .bandTags span{flex-direction:column;align-items:flex-start;gap:4px}
+  .price{margin:8px 0 0;flex-wrap:wrap}
+  .card{padding:16px 14px 14px}
+}

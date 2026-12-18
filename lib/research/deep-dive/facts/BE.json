@@ -1,0 +1,87 @@
+{
+ "version": 1,
+ "ticker": "BE",
+ "period": "Q3 2026",
+ "periodEnd": "2026-09-30",
+ "currency": "USD",
+ "revenue": {
+  "current": 1235.837,
+  "previous": 1065.365,
+  "yearAgo": 519.048
+ },
+ "eps": {
+  "value": 0.94,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 34.5,
+  "previous": 34.3
+ },
+ "guidance": null,
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-09-30",
+   "revenue": 519.048
+  },
+  {
+   "label": "Q4",
+   "end": "2025-12-31",
+   "revenue": 777.683
+  },
+  {
+   "label": "Q1",
+   "end": "2026-03-31",
+   "revenue": 751.054
+  },
+  {
+   "label": "Q2",
+   "end": "2026-06-30",
+   "revenue": 1065.365
+  },
+  {
+   "label": "Q3 2026",
+   "end": "2026-09-30",
+   "revenue": 1235.837
+  }
+ ],
+ "segments": null,
+ "priorGuidance": null,
+ "cash": null,
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066890/ex991_q326financialresults.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026050150/ex991_q226financialresults.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066890/ex991_q326financialresults.htm",
+   "quote": "5,773 Service 67,557 69,023 58,607 Electricity 9,815 9,951 10,354 Total revenue 1,235,837 1,065,365 519,048 Cost of revenue: Product 666,978 593,957 249,794 Installation"
+  },
+  {
+   "field": "revenue.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066890/ex991_q326financialresults.htm",
+   "quote": "ice 67,557 69,023 58,607 Electricity 9,815 9,951 10,354 Total revenue 1,235,837 1,065,365 519,048 Cost of revenue: Product 666,978 593,957 249,794 Installation 88,954 52"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066890/ex991_q326financialresults.htm",
+   "quote": "illion increased $239.4 million.•EPS of $0.78 increased $0.88. Non-GAAP EPS of $0.94 increased $0.79. KR Sridhar, Founder, Chairman and Chief Executive Officer of B"
+  },
+  {
+   "field": "grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066890/ex991_q326financialresults.htm",
+   "quote": "venue 809,621 700,002 361,410 Gross Profit 426,216 365,363 157,637 Gross Margin 34.5 % 34.3 % 30.4 % Operating Expenses 140,525 125,721 111,389 Operating Income 285"
+  }
+ ],
+ "releasedOn": "2026-10-22"
+}

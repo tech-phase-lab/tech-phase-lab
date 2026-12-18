@@ -1,0 +1,150 @@
+{
+ "version": 1,
+ "ticker": "AMD",
+ "period": "Q3 2026",
+ "periodEnd": "2026-09-26",
+ "currency": "USD",
+ "revenue": {
+  "current": 13377,
+  "previous": 11536,
+  "yearAgo": 9246
+ },
+ "eps": {
+  "value": 2.09,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 56,
+  "previous": 56
+ },
+ "guidance": {
+  "low": 16490,
+  "high": 17510
+ },
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-09-27",
+   "revenue": 9246
+  },
+  {
+   "label": "Q4",
+   "end": "2025-12-27",
+   "revenue": 10270
+  },
+  {
+   "label": "Q1",
+   "end": "2026-03-28",
+   "revenue": 10253
+  },
+  {
+   "label": "Q2",
+   "end": "2026-06-27",
+   "revenue": 11536
+  },
+  {
+   "label": "Q3 2026",
+   "end": "2026-09-26",
+   "revenue": 13377
+  }
+ ],
+ "segments": [
+  {
+   "key": "datacenter",
+   "nameJa": "データセンター",
+   "nameEn": "Data Center",
+   "current": 8546,
+   "previous": 6718
+  },
+  {
+   "key": "clientgaming",
+   "nameJa": "クライアント・ゲーム",
+   "nameEn": "Client and Gaming",
+   "current": 3722,
+   "previous": 3841
+  },
+  {
+   "key": "embedded",
+   "nameJa": "組み込み",
+   "nameEn": "Embedded",
+   "current": 1109,
+   "previous": 977
+  }
+ ],
+ "priorGuidance": {
+  "revenueLow": 12700.0,
+  "revenueHigh": 13300.0
+ },
+ "cash": null,
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000121/q22026991.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm",
+   "quote": "27, 2026 September 27, 2025 September 26, 2026 September 27, 2025 Net revenue $ 13,377 $ 11,536 $ 9,246 $ 35,166 $ 24,369 Cost of sales 5,910 5,073 4,206 15,559 12,02"
+  },
+  {
+   "field": "revenue.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm",
+   "quote": "September 27, 2025 September 26, 2026 September 27, 2025 Net revenue $ 13,377 $ 11,536 $ 9,246 $ 35,166 $ 24,369 Cost of sales 5,910 5,073 4,206 15,559 12,023 Amortiz"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm",
+   "quote": "Net income ($M) $3,471 $1,965 Up 77% $2,760 Up 26% Diluted earnings per share $2.09 $1.20 Up 74% $1.66 Up 26% Segment Summary•Data Center segment revenue was a rec"
+  },
+  {
+   "field": "grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm",
+   "quote": "11,536 Up 16% Gross profit ($M) $7,483 $4,992 Up 50% $6,488 Up 15% Gross margin 56% 54% Up 2 ppts 56% Flat Operating expenses ($M) $3,560 $2,754 Up 29% $3,394 Up"
+  },
+  {
+   "field": "segments.datacenter.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm",
+   "quote": "nt and Disaggregated Revenue Information (1) Net Revenue: Data Center Segment $ 8,546 $ 6,718 $ 4,341 $ 21,039 $ 11,255 Client and Gaming Segment Client 2,949 3,062"
+  },
+  {
+   "field": "segments.datacenter.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm",
+   "quote": "isaggregated Revenue Information (1) Net Revenue: Data Center Segment $ 8,546 $ 6,718 $ 4,341 $ 21,039 $ 11,255 Client and Gaming Segment Client 2,949 3,062 2,750 8,"
+  },
+  {
+   "field": "segments.clientgaming.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm",
+   "quote": ",062 2,750 8,896 7,543 Gaming 773 779 1,298 2,272 3,067 Total Client and Gaming 3,722 3,841 4,048 11,168 10,610 Embedded Segment 1,109 977 857 2,959 2,504 Total net"
+  },
+  {
+   "field": "segments.clientgaming.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm",
+   "quote": ",750 8,896 7,543 Gaming 773 779 1,298 2,272 3,067 Total Client and Gaming 3,722 3,841 4,048 11,168 10,610 Embedded Segment 1,109 977 857 2,959 2,504 Total net revenu"
+  },
+  {
+   "field": "segments.embedded.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm",
+   "quote": "3,067 Total Client and Gaming 3,722 3,841 4,048 11,168 10,610 Embedded Segment 1,109 977 857 2,959 2,504 Total net revenue $ 13,377 $ 11,536 $ 9,246 $ 35,166 $ 24,3"
+  },
+  {
+   "field": "segments.embedded.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm",
+   "quote": "Total Client and Gaming 3,722 3,841 4,048 11,168 10,610 Embedded Segment 1,109 977 857 2,959 2,504 Total net revenue $ 13,377 $ 11,536 $ 9,246 $ 35,166 $ 24,369 O"
+  },
+  {
+   "field": "priorGuidance.revenue",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000121/q22026991.htm",
+   "quote": "Statement” below. For the third quarter of 2026, AMD expects revenue to be approximately $13 billion, plus or minus $300 million. The mid-point of the revenue range represents year-o"
+  }
+ ],
+ "releasedOn": "2026-11-03"
+}
