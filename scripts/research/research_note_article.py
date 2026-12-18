@@ -1013,6 +1013,63 @@ def headline_ja(source, article):
     return first[0][:120] if first else ''
 
 
+# ---- freshness alarm (Dec 18, owner: 「更新されないのが1番問題」) ------------------------------------------------------
+# A warning incident, pushed to the owner's phone (incident_delivery OWNER_PUSH), when no Research Note article has been accepted for
+# STALE_SECONDS while announcements wait to be written (the lane is enabled). Resolved by the next accepted article or when nothing
+# waits. Decided with the hourly status line; /health shows the last decision (research_note_freshness).
+STALE_SECONDS = 24 * 3600
+FRESHNESS_KEY = 'research-note:freshness'
+FRESHNESS_CODE = 'research-note-stale'
+
+
+def last_accepted(db):
+    """Epoch seconds of the newest accepted article (a retry keeps its rejection's checked_at, so its retry stamp counts too), or None."""
+    stamps = []
+    if _table(db, 'research_note_articles'):
+        stamps.append(db.execute("SELECT MAX(checked_at) FROM research_note_articles WHERE state='ok'").fetchone()[0])
+    if _table(db, 'research_note_article_retries'):
+        stamps.append(db.execute("SELECT MAX(at) FROM research_note_article_retries WHERE outcome='ok'").fetchone()[0])
+    found = []
+    for stamp in stamps:
+        try:
+            value = datetime.fromisoformat(stamp)
+            found.append((value if value.tzinfo else value.replace(tzinfo=timezone.utc)).timestamp())
+        except (TypeError, ValueError):
+            continue
+    return max(found) if found else None
+
+
+def sync_freshness(db, now, candidates, enabled=True):
+    """Open or resolve the freshness incident; store the decision for /health. Returns it."""
+    last = last_accepted(db)
+    age = None if last is None else max(0, int(now - last))
+    stale = bool(enabled and candidates > 0 and (age is None or age > STALE_SECONDS))
+    at = datetime.fromtimestamp(now, timezone.utc).isoformat(timespec='seconds')
+    decision = {'checkedAt': at, 'stale': stale, 'candidates': candidates, 'limitHours': STALE_SECONDS // 3600,
+                'lastArticleAt': datetime.fromtimestamp(last, timezone.utc).isoformat(timespec='seconds') if last else None,
+                'hoursSinceLastArticle': None if age is None else round(age / 3600, 1)}
+    import monitor
+    with db:
+        db.execute('CREATE TABLE IF NOT EXISTS research_note_freshness(id INTEGER PRIMARY KEY CHECK(id=1), state TEXT NOT NULL)')
+        db.execute('INSERT OR REPLACE INTO research_note_freshness(id,state) VALUES(1,?)', (json.dumps(decision),))
+    if stale:
+        monitor.record_operational_incident(db, FRESHNESS_KEY, 'research-note', 'articles', 'warning', FRESHNESS_CODE, seen_at=at)
+    else:
+        monitor.resolve_operational_incident(db, FRESHNESS_KEY, resolved_at=at)
+    return decision
+
+
+def freshness_status(db):
+    """/health: the last freshness decision (read only), or {'checkedAt': None} before the first one."""
+    if not _table(db, 'research_note_freshness'):
+        return {'checkedAt': None}
+    row = db.execute('SELECT state FROM research_note_freshness WHERE id=1').fetchone()
+    try:
+        return json.loads(row[0]) if row else {'checkedAt': None}
+    except (TypeError, ValueError):
+        return {'checkedAt': None}
+
+
 def status(path, env=None, now=None):
     """The lane at a glance, for the hourly log line (Dec 14: the lane's idle / budget / disabled answers were never logged, so one
     article in six days could not be told apart from a lane that was off). Counts and codes only."""
@@ -1039,6 +1096,11 @@ def status(path, env=None, now=None):
                    'states': states, 'served': min(states.get('ok', 0), PUBLIC_LIMIT), 'calls24h': own,
                    'cap': daily_cap(limit) if config else 0, 'sharedUsed24h': used, 'sharedLimit': limit,
                    'budgetReached': bool(config) and (used >= limit or own >= daily_cap(limit))})
+    try:
+        with official_research.connect(path) as db:
+            result['freshness'] = sync_freshness(db, now, sum(1 for s in waiting if s['body']), enabled=config is not None)
+    except Exception as exc:
+        result['freshness'] = {'error': type(exc).__name__}
     return result
 
 
@@ -1066,6 +1128,31 @@ def saved_only_view(db, limit=SAVED_ONLY_LIMIT):
     return public_view(db, limit, earnings=True)
 
 
+def withdrawn(db):
+    """A test (note id, stored meta) -> True for an article no longer offered: its source title is now excluded by the selection rules,
+    or (a release of the other collected companies) the relevance verdict under the current policy says not relevant (Dec 18: Meta's
+    「豪州の未成年禁止措置で153万件超のアカウント削除」 had been written and served)."""
+    import research_note_selection
+    try:
+        verdicts = research_note_selection.release_verdicts(db)
+    except Exception:
+        verdicts = {}
+
+    def test(note_id, meta):
+        try:
+            value = json.loads(meta) if isinstance(meta, str) else meta
+        except ValueError:
+            return False
+        title = value.get('sourceTitle') if isinstance(value, dict) else None
+        if not isinstance(title, str) or not title.strip():
+            return False
+        if research_note_selection.classify(title) == 'exclude':
+            return True
+        match = re.fullmatch(r'ir-release-(\d+)', note_id)
+        return bool(match) and verdicts.get((int(match.group(1)), release_title_sha(title.strip()))) == 'exclude'
+    return test
+
+
 def public_view(db, limit=PUBLIC_LIMIT, *, earnings=False):
     """[{id, article, event?}] for the newest checked text of each note, only when that article passed (the app offers only these),
     newest announcement first. `event` carries the announcement's details, so the app offers it after it leaves the news feed.
@@ -1078,8 +1165,11 @@ def public_view(db, limit=PUBLIC_LIMIT, *, earnings=False):
     for row in db.execute(f'SELECT note_id,state,article,checked_at,{meta} FROM research_note_articles ORDER BY checked_at DESC, rowid DESC LIMIT 2000'):
         latest.setdefault(row['note_id'], row)
     items = []
+    dropped = withdrawn(db)
     for note_id, row in latest.items():
-        if row['state'] != 'ok' or is_earnings(note_id, row['meta']) != earnings:
+        # Dec 18: an article written before the rule or the verdict that now excludes it (e.g. a moderation statistic) is served apart
+        # with the earnings ones (savedOnly), so a saved copy still opens and the app never offers it.
+        if row['state'] != 'ok' or (is_earnings(note_id, row['meta']) or dropped(note_id, row['meta'])) != earnings:
             continue
         try:
             item = {'id': note_id, 'article': json.loads(row['article'])}

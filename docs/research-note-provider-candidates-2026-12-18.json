@@ -1,0 +1,380 @@
+{
+  "comment": "Prepared Dec 18 for the owner's approval (owner: 「新しいのも今後増やしたい」). NOT enabled: nothing reads this file. Each entry was checked with a read-only public request (plain User-Agent, no bot-protection bypass) from the build sandbox; production's address may be answered differently, so the first production run after adding one must be checked in the research-note-collected log line. To enable: add a providers.json entry with the company's SEC 8-K sources as supplementalSources (like AAPL), `source` as the primary (rss) or as a parallelSources entry with minPollSeconds 600 (news-json), the host to allowedHosts and the articleRule.",
+  "candidates": [
+    {
+      "ticker": "SMCI",
+      "name": "Super Micro Computer",
+      "sector": "servers",
+      "change": "add",
+      "scope": "earnings",
+      "source": {
+        "url": "https://ir.supermicro.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body"
+      },
+      "allowedHost": "ir.supermicro.com",
+      "articleRule": {
+        "host": "ir.supermicro.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+    },
+    {
+      "ticker": "CSCO",
+      "name": "Cisco",
+      "sector": "networking",
+      "change": "add",
+      "scope": "earnings",
+      "source": {
+        "url": "https://investor.cisco.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body"
+      },
+      "allowedHost": "investor.cisco.com",
+      "articleRule": {
+        "host": "investor.cisco.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+    },
+    {
+      "ticker": "CIEN",
+      "name": "Ciena",
+      "sector": "networking",
+      "change": "add",
+      "scope": "earnings",
+      "source": {
+        "url": "https://investor.ciena.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body"
+      },
+      "allowedHost": "investor.ciena.com",
+      "articleRule": {
+        "host": "investor.ciena.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+    },
+    {
+      "ticker": "SNPS",
+      "name": "Synopsys",
+      "sector": "semiconductors",
+      "change": "add",
+      "scope": "earnings",
+      "source": {
+        "url": "https://investor.synopsys.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body"
+      },
+      "allowedHost": "investor.synopsys.com",
+      "articleRule": {
+        "host": "investor.synopsys.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+    },
+    {
+      "ticker": "CDNS",
+      "name": "Cadence Design Systems",
+      "sector": "semiconductors",
+      "change": "add",
+      "scope": "earnings",
+      "source": {
+        "url": "https://investor.cadence.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body"
+      },
+      "allowedHost": "investor.cadence.com",
+      "articleRule": {
+        "host": "investor.cadence.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+    },
+    {
+      "ticker": "ENTG",
+      "name": "Entegris",
+      "sector": "semiconductors",
+      "change": "add",
+      "scope": "earnings",
+      "source": {
+        "url": "https://investor.entegris.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body"
+      },
+      "allowedHost": "investor.entegris.com",
+      "articleRule": {
+        "host": "investor.entegris.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+    },
+    {
+      "ticker": "RMBS",
+      "name": "Rambus",
+      "sector": "semiconductors",
+      "change": "add",
+      "scope": "earnings",
+      "source": {
+        "url": "https://investor.rambus.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body"
+      },
+      "allowedHost": "investor.rambus.com",
+      "articleRule": {
+        "host": "investor.rambus.com",
+        "pattern": "^/press-releases/press-release-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+    },
+    {
+      "ticker": "GLW",
+      "name": "Corning",
+      "sector": "networking",
+      "change": "add",
+      "scope": "earnings",
+      "source": {
+        "url": "https://investor.corning.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body"
+      },
+      "allowedHost": "investor.corning.com",
+      "articleRule": {
+        "host": "investor.corning.com",
+        "pattern": "^/news-and-events/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+    },
+    {
+      "ticker": "PSTG",
+      "name": "Pure Storage (Everpure)",
+      "sector": "storage",
+      "change": "add",
+      "scope": "earnings",
+      "source": {
+        "url": "https://investor.everpuredata.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body"
+      },
+      "allowedHost": "investor.everpuredata.com",
+      "articleRule": {
+        "host": "investor.everpuredata.com",
+        "pattern": "^/news-and-events/press-releases/press-release-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+    },
+    {
+      "ticker": "NTAP",
+      "name": "NetApp",
+      "sector": "storage",
+      "change": "add",
+      "scope": "earnings",
+      "source": {
+        "url": "https://investors.netapp.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body"
+      },
+      "allowedHost": "investors.netapp.com",
+      "articleRule": {
+        "host": "investors.netapp.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR); NetApp's article pages answer 200"
+    },
+    {
+      "ticker": "EQIX",
+      "name": "Equinix",
+      "sector": "ai-cloud",
+      "change": "add",
+      "scope": "earnings",
+      "source": {
+        "url": "https://investor.equinix.com/news-events/press-releases/rss",
+        "format": "rss"
+      },
+      "allowedHost": "investor.equinix.com",
+      "articleRule": {
+        "host": "investor.equinix.com",
+        "pattern": "^/news-events/press-releases/detail/\\d+/[^/]+/?$"
+      },
+      "verified": "2026-12-18: RSS 200 (10+ items, title/link/pubDate, no body), article page 200 with the full release"
+    },
+    {
+      "ticker": "INTC",
+      "name": "Intel",
+      "sector": "semiconductors",
+      "change": "upgrade: SEC 8-K only today, so no newsroom release reaches the Research Note",
+      "scope": "earnings",
+      "source": {
+        "url": "https://www.intc.com/news-events/press-releases/rss",
+        "format": "rss"
+      },
+      "allowedHost": "www.intc.com",
+      "articleRule": {
+        "host": "www.intc.com",
+        "pattern": "^/news-events/press-releases/detail/\\d+/[^/]+/?$"
+      },
+      "verified": "2026-12-18: RSS 200 (10+ items, title/link/pubDate, no body), article page 200 with the full release"
+    },
+    {
+      "ticker": "KLAC",
+      "name": "KLA",
+      "sector": "semiconductors",
+      "change": "upgrade: SEC 8-K only today, so no newsroom release reaches the Research Note",
+      "scope": "earnings",
+      "source": {
+        "url": "https://ir.kla.com/news-events/press-releases/rss",
+        "format": "rss"
+      },
+      "allowedHost": "ir.kla.com",
+      "articleRule": {
+        "host": "ir.kla.com",
+        "pattern": "^/news-events/press-releases/detail/\\d+/[^/]+/?$"
+      },
+      "verified": "2026-12-18: RSS 200 (10+ items, title/link/pubDate, no body), article page 200 with the full release"
+    },
+    {
+      "ticker": "SNOW",
+      "name": "Snowflake",
+      "sector": "software",
+      "change": "upgrade: SEC 8-K only today, so no newsroom release reaches the Research Note",
+      "scope": "earnings",
+      "source": {
+        "url": "https://investors.snowflake.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body"
+      },
+      "allowedHost": "investors.snowflake.com",
+      "articleRule": {
+        "host": "investors.snowflake.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+    }
+  ],
+  "notAvailable": [
+    {
+      "ticker": "TXN",
+      "reason": "investor.ti.com answers 403 (bot protection); no feed found"
+    },
+    {
+      "ticker": "ADI",
+      "reason": "investor.analog.com 403; www.analog.com feed did not answer"
+    },
+    {
+      "ticker": "ON",
+      "reason": "investor.onsemi.com 403"
+    },
+    {
+      "ticker": "NXPI",
+      "reason": "investors.nxp.com 403; no public feed found"
+    },
+    {
+      "ticker": "WDC",
+      "reason": "investor.wdc.com 403"
+    },
+    {
+      "ticker": "DLR",
+      "reason": "investor.digitalrealty.com 403"
+    },
+    {
+      "ticker": "LSCC",
+      "reason": "ir.latticesemi.com 403"
+    },
+    {
+      "ticker": "CLS",
+      "reason": "corporate.celestica.com 403"
+    },
+    {
+      "ticker": "FN",
+      "reason": "investor.fabrinet.com 403"
+    },
+    {
+      "ticker": "ETN",
+      "reason": "eaton.com 403"
+    },
+    {
+      "ticker": "AMAT",
+      "reason": "ir.appliedmaterials.com and appliedmaterials.com 403 (stays SEC only)"
+    },
+    {
+      "ticker": "QCOM",
+      "reason": "investor.qualcomm.com 403 (stays SEC only)"
+    },
+    {
+      "ticker": "CRWD",
+      "reason": "ir.crowdstrike.com 403"
+    },
+    {
+      "ticker": "PANW",
+      "reason": "investors.paloaltonetworks.com 403"
+    },
+    {
+      "ticker": "NOW",
+      "reason": "newsroom.servicenow.com 403"
+    },
+    {
+      "ticker": "HPE",
+      "reason": "www.hpe.com/us/en/newsroom/rss.xml answers (30 items) but its article pages timed out"
+    },
+    {
+      "ticker": "MCHP",
+      "reason": "no feed found at ir.microchip.com"
+    },
+    {
+      "ticker": "APLD",
+      "reason": "no feed found at ir.applieddigital.com"
+    },
+    {
+      "ticker": "TER",
+      "reason": "no feed found at investors.teradyne.com"
+    },
+    {
+      "ticker": "MPWR",
+      "reason": "the investor site redirects to a page with no feed"
+    }
+  ]
+}

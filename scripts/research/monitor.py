@@ -1806,8 +1806,8 @@ def canonical_source_identity_audit(db):
     }
 
 
-def _feed_inline_text(element):
-    """Convert one bounded RSS/Atom body field to safe plain-text evidence."""
+def _feed_inline_text(element, minimum=MIN_INLINE_FEED_CHARS):
+    """Convert one bounded RSS/Atom body field to safe plain-text evidence (`minimum`: the provider's inlineFeedMinChars)."""
     if element is None:
         return "", 0
     raw = "\n".join(element.itertext()).strip()
@@ -1818,7 +1818,7 @@ def _feed_inline_text(element):
     parser.close()
     text = parser.result()
     meaningful = sum(character.isalnum() for character in text)
-    if len(text) < MIN_INLINE_FEED_CHARS or meaningful < 80:
+    if len(text) < minimum or meaningful < 80:
         return "", len(raw.encode("utf-8"))
     return text, len(raw.encode("utf-8"))
 
@@ -1891,11 +1891,15 @@ def feed_links(body, ticker, content_type="application/rss+xml", source_url=None
                 # the ordinary remote queue, including previously inline rows.
                 links[canonical] = title
                 continue
+            # Dec 18: Apple's and Amazon's feeds carry a 120-180 character teaser; kept as the body, it stood in for the release (the
+            # page was never fetched) and every such release failed the Research Note's 1,200-character body bound. A provider's
+            # inlineFeedMinChars makes a shorter feed text no body, so the article page itself is fetched.
+            minimum = max(MIN_INLINE_FEED_CHARS, int(PROVIDERS.get(ticker, {}).get("inlineFeedMinChars") or 0))
             evidence_candidates = [
-                _feed_inline_text(item.find(content + "encoded")),
-                _feed_inline_text(item.find(atom + "content")),
-                _feed_inline_text(item.find("description")),
-                _feed_inline_text(item.find(atom + "summary")),
+                _feed_inline_text(item.find(content + "encoded"), minimum),
+                _feed_inline_text(item.find(atom + "content"), minimum),
+                _feed_inline_text(item.find("description"), minimum),
+                _feed_inline_text(item.find(atom + "summary"), minimum),
             ]
             evidence, content_bytes = max(evidence_candidates, key=lambda candidate: len(candidate[0]))
             published_on = _feed_publication_date(item)
@@ -1956,6 +1960,11 @@ def news_json_links(body, ticker, source):
             title = title[0]  # Sandisk's site search returns each field as a one-element list.
         title = " ".join(unescape(title).split())[:300] if isinstance(title, str) and title.strip() else None
         published = pick(item, source["dateKey"]) if source.get("dateKey") else None
+        us_date = re.match(r"(\d{2})/(\d{2})/(\d{4})(?:\s|$)", published) if isinstance(published, str) else None
+        if us_date:
+            # Dec 18: a Q4 investor site's press-release list (Oracle, Amphenol) states "MM/DD/YYYY HH:MM:SS" without a time zone:
+            # its calendar day only, never an invented instant.
+            published = "%s-%s-%s" % (us_date.group(3), us_date.group(1), us_date.group(2))
         published_on = published[:10] if isinstance(published, str) and re.match(r"\d{4}-\d{2}-\d{2}(?:T|$)", published) else None
         detail = {"title": title, "publishedOn": published_on} if published_on else {"title": title}
         published_at = consistent_publication_time(original_publication_time(published), published_on)
@@ -4277,6 +4286,8 @@ def discovery_cache_parser_version(ticker, source_url):
         "source": source,
         "articleRules": PROVIDERS[ticker].get("articleRules", []),
     }
+    if PROVIDERS[ticker].get("inlineFeedMinChars"):
+        material["inlineFeedMinChars"] = PROVIDERS[ticker]["inlineFeedMinChars"]
     encoded = json.dumps(
         material, ensure_ascii=True, sort_keys=True, separators=(",", ":")
     ).encode("utf-8")

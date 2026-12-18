@@ -58,3 +58,12 @@ test("many companies: the chips are ordered by article count, scroll on a phone 
   assert.match(css, /\.pickChips\[data-collapsed\] button\[data-extra\] \{ display:none; \}/);
   assert.match(css, /@media \(min-width: 900px\) \{\n  \.pickChips \{ flex-wrap:wrap;/);
 });
+
+test("Dec 18: a release a rule now excludes (Meta's moderation statistics) is no longer offered", () => {
+  const feed = [{ id: "ir-release-777", article, event: details({ ticker: "META", category: "regulation", url: "https://about.fb.com/news/2026/12/australia-minimum-age/",
+    sourceTitle: "Meta Has Removed More Than 1.53 Million Accounts in Australia Under the Social Media Minimum Age Law", publisher: "Meta Platforms IR" }) }];
+  const events = withNoteArticles(researchNoteEvents(feed), parseResearchNotes(feed));
+  assert.equal(events.length, 1);
+  assert.equal(noteCategory(events[0]), null);
+  assert.deepEqual(selectResearchNotes(events), []);
+});

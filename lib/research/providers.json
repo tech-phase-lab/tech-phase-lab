@@ -1087,7 +1087,21 @@
         "label": "SEC 8-K"
       }
     ],
+    "parallelSources": [
+      {
+        "url": "https://investor.oracle.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "Oracle investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
     "allowedHosts": [
+      "investor.oracle.com",
       "www.oracle.com",
       "data.sec.gov",
       "www.sec.gov"
@@ -1096,6 +1110,10 @@
       {
         "host": "www.oracle.com",
         "pattern": "^/news/announcement/.+"
+      },
+      {
+        "host": "investor.oracle.com",
+        "pattern": "^/investor-news/news-details/\\d{4}/[^/]+/default\\.aspx$"
       },
       {
         "host": "www.sec.gov",
@@ -1134,6 +1152,7 @@
         "label": "SEC 8-K"
       }
     ],
+    "inlineFeedMinChars": 1200,
     "allowedHosts": [
       "data.sec.gov",
       "www.apple.com",
@@ -1174,6 +1193,7 @@
         "label": "SEC 8-K"
       }
     ],
+    "inlineFeedMinChars": 1200,
     "allowedHosts": [
       "data.sec.gov",
       "www.aboutamazon.com",
@@ -1294,6 +1314,15 @@
         "label": "SEC 8-K"
       }
     ],
+    "parallelSources": [
+      {
+        "url": "https://newsroom.ibm.com/announcements?pagetemplate=rss",
+        "format": "rss",
+        "label": "IBM Newsroom announcements RSS",
+        "minPollSeconds": 600
+      }
+    ],
+    "inlineFeedMinChars": 1200,
     "allowedHosts": [
       "data.sec.gov",
       "newsroom.ibm.com",
@@ -1301,6 +1330,10 @@
       "www.sec.gov"
     ],
     "articleRules": [
+      {
+        "host": "newsroom.ibm.com",
+        "pattern": "^/\\d{4}-\\d{2}-\\d{2}-[^/]+$"
+      },
       {
         "host": "www.sec.gov",
         "pattern": "^/Archives/edgar/data/51143/.+"
@@ -1422,8 +1455,15 @@
     "name": "Applied Optoelectronics",
     "sector": "networking",
     "scope": "earnings",
-    "indexUrl": "https://newsroom.ao-inc.com/news-releases/",
-    "format": "html",
+    "indexUrl": "https://investors.ao-inc.com/news-releases?pagetemplate=rss",
+    "format": "rss",
+    "fallbackSources": [
+      {
+        "url": "https://newsroom.ao-inc.com/news-releases/",
+        "format": "html",
+        "label": "AOI Newsroom"
+      }
+    ],
     "supplementalSources": [
       {
         "url": "https://data.sec.gov/submissions/CIK0001158114.json",
@@ -1448,6 +1488,10 @@
       "www.sec.gov"
     ],
     "articleRules": [
+      {
+        "host": "investors.ao-inc.com",
+        "pattern": "^/\\d{4}-\\d{2}-\\d{2}-[^/]+$"
+      },
       {
         "host": "newsroom.ao-inc.com",
         "pattern": "^/news-releases/[^/]+/?$"
@@ -1533,12 +1577,29 @@
         "label": "SEC 8-K"
       }
     ],
+    "parallelSources": [
+      {
+        "url": "https://investors.amphenol.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "Amphenol investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
     "allowedHosts": [
       "data.sec.gov",
       "investors.amphenol.com",
       "www.sec.gov"
     ],
     "articleRules": [
+      {
+        "host": "investors.amphenol.com",
+        "pattern": "^/news-and-events/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
       {
         "host": "www.sec.gov",
         "pattern": "^/Archives/edgar/data/820313/.+"
@@ -1589,11 +1650,11 @@
     "name": "Vistra",
     "sector": "power-cooling",
     "scope": "earnings",
-    "indexUrl": "https://investor.vistracorp.com/news?pagetemplate=rss",
+    "indexUrl": "https://investor.vistracorp.com/news-events/news-releases/rss",
     "format": "rss",
     "fallbackSources": [
       {
-        "url": "https://investor.vistracorp.com/news",
+        "url": "https://investor.vistracorp.com/news-events/news-releases",
         "format": "html",
         "label": "Vistra investor news"
       }
@@ -1621,6 +1682,10 @@
       "www.sec.gov"
     ],
     "articleRules": [
+      {
+        "host": "investor.vistracorp.com",
+        "pattern": "^/news-events/news-releases/detail/\\d+/[^/]+/?$"
+      },
       {
         "host": "investor.vistracorp.com",
         "pattern": "^/\\d{4}-\\d{2}-\\d{2}-[^/]+$"

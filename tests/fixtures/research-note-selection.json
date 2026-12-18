@@ -22,6 +22,11 @@
     { "source": "AMD launches Instinct MI450 GPUs for AI data centers", "title": "AMD launches MI450 GPUs", "summary": "", "expected": "product" },
     { "source": "Micron breaks ground on new memory fab in New York", "title": "Micron starts building a New York fab", "summary": "", "expected": "capex" },
     { "source": "NVIDIA introduces Open Agent Safety Platform", "title": "NVIDIA introduces an agent safety platform", "summary": "", "expected": null },
-    { "source": "Shopify and Nebius partner to lower inference costs", "title": "Shopify and Nebius partner on inference", "summary": "", "expected": null }
+    { "source": "Shopify and Nebius partner to lower inference costs", "title": "Shopify and Nebius partner on inference", "summary": "", "expected": null },
+    { "source": "Meta Has Removed More Than 1.53 Million Accounts in Australia Under the Social Media Minimum Age Law", "title": "Meta removes 1.53 million accounts under Australia's under-16 ban", "summary": "", "expected": "exclude" },
+    { "source": "Introducing the Strongest Standard for Teens on Instagram and Facebook", "title": "Meta tightens teen accounts", "summary": "", "expected": "exclude" },
+    { "source": "Disrupting the Connectivity Behind Myanmar-Based Scam Centers", "title": "Meta disrupts scam centers", "summary": "", "expected": "exclude" },
+    { "source": "Our Q3 2026 Adversarial Threat Report", "title": "Meta publishes its threat report", "summary": "", "expected": "exclude" },
+    { "source": "Meta signs multi-year agreement for 1 GW of nuclear power", "title": "Meta signs a nuclear power deal", "summary": "", "expected": "partnership" }
   ]
 }
