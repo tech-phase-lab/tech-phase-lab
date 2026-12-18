@@ -669,8 +669,8 @@
       "rows": [
        {
         "label": {
-         "ja": "売掛金の大口",
-         "en": "Largest receivables"
+         "ja": "売掛金",
+         "en": "Receivables"
         },
         "value": {
          "ja": "18%と17%",
@@ -701,8 +701,8 @@
       "rows": [
        {
         "label": {
-         "ja": "米国の上位の直接顧客の比率",
-         "en": "Top direct customers’ share of U.S. revenue"
+         "ja": "米国の上位顧客",
+         "en": "Top U.S. direct customers"
         },
         "value": {
          "ja": "76%",
