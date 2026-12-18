@@ -14,7 +14,7 @@ const MAX_BYTES = 600_000;
 /** The newest analysis of this company in the new format (its `dive`: facts and checked words), from the monitor's members' endpoint.
  * Read on the server for an allowed viewer only; the members' route (app/api/research/deep-analysis) drops `dive` in its parser, so it
  * never reaches a browser through that route. */
-type MonitorDive = { facts: DeepFacts | null; copy: DeepCopyBlock | null; auto: boolean; memberVisible: boolean };
+type MonitorDive = { facts: DeepFacts | null; copy: DeepCopyBlock | null; auto: boolean; memberVisible: boolean; held: boolean };
 async function monitorDive(ticker: string): Promise<MonitorDive | null> {
   const base = process.env.RESEARCH_MONITOR_URL, token = process.env.RESEARCH_MONITOR_TOKEN;
   if (!base || !token) return null;
@@ -42,11 +42,11 @@ async function monitorDive(ticker: string): Promise<MonitorDive | null> {
   for (const [route, query, autoOnly] of [["deep-analysis-drafts", { subject: ticker }, true], ["deep-analyses", { kind: "earnings", subject: ticker, limit: "3" }, false],
     ["deep-analysis-drafts", { subject: ticker }, false]] as const) {
     for (const item of await items(route, query)) {
-      const it = item as { dive?: { facts?: unknown }; autoDive?: unknown; memberVisible?: unknown } | null;
+      const it = item as { dive?: { facts?: unknown }; autoDive?: unknown; memberVisible?: unknown; held?: unknown } | null;
       const dive = it?.dive, auto = it?.autoDive === true;
       if (!dive || typeof dive !== "object" || (autoOnly && !auto)) continue;
       const facts = parseDeepFacts(dive.facts), copy = parseDeepCopy(dive);
-      if (facts || copy) return { facts, copy, auto, memberVisible: auto && it?.memberVisible === true };
+      if (facts || copy) return { facts, copy, auto, memberVisible: auto && it?.memberVisible === true, held: auto && it?.held === true };
     }
   }
   return null;
@@ -107,11 +107,12 @@ export async function loadDeepDive({ ticker, name, member, dive, card, labels, n
   const base = dive ? factsFromDive(dive) : stored;
   if (!base) return null;
   const fromMonitor = await monitorDive(ticker);
-  let facts = mergeFacts(base, stored), copy: DeepCopyBlock | null = null, published = false;
+  let facts = mergeFacts(base, stored), copy: DeepCopyBlock | null = null, published = false, auto: DeepDiveInput["auto"] = null;
   if (fromMonitor?.facts && fromMonitor.facts.period === base.period && Math.abs(fromMonitor.facts.revenue.current - base.revenue.current) <= 0.5) {
     facts = mergeFacts(base, fromMonitor.facts);
     copy = fromMonitor.copy;
     published = fromMonitor.memberVisible;
+    if (fromMonitor.auto) auto = { held: fromMonitor.held, memberVisible: fromMonitor.memberVisible };
   } else if (fromMonitor?.facts && !dive && fromMonitor.facts.period !== base.period && (fromMonitor.facts.releasedOn ?? "") > (base.releasedOn ?? "")) {
     facts = fromMonitor.facts; copy = fromMonitor.copy;  // Micron: a newer quarter the monitor has written
   }
@@ -121,8 +122,9 @@ export async function loadDeepDive({ ticker, name, member, dive, card, labels, n
   const approved = draft && draft.period === facts.period ? parseDeepCopy(draft.copy) : null;
   if (!listed && !(published && copy)) return null;
   copy = approved ?? (owner || published ? copy : null);
+  if (approved || !owner || !copy) auto = null;  // the badge and hold button: the owner accounts only, on the automatic draft only
   const releasedOn = facts.releasedOn ?? dive?.releasedOn ?? "";
   const [cons] = await Promise.all([releasedOn ? consensus(ticker, releasedOn, facts, now).catch(() => null) : null]);
   const price = releasedOn ? afterHours(card, ticker, releasedOn) : null;
-  return { ticker, name, period: facts.period, releasedOn, facts, copy, band: cons || price ? { consensus: cons, price } : null, labels };
+  return { ticker, name, period: facts.period, releasedOn, facts, copy, band: cons || price ? { consensus: cons, price } : null, labels, auto };
 }
