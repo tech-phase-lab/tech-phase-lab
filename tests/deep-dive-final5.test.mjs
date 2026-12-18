@@ -172,3 +172,31 @@ test('automatic drafts (auto_dive.py): only PRO members, never FREE, signed-out 
   assert.match(server, /memberVisible: auto && it\?\.memberVisible === true/);
   assert.match(server, /\["deep-analysis-drafts", \{ subject: ticker \}, true\]/);
 });
+
+test('現金の使い道: the card stands on checked words alone, with one figure or none, and never shows an empty tile row', () => {
+  for (const ticker of ['ANET', 'ASML', 'MSFT', 'SNDK', 'TSM']) {
+    const raw = read(`lib/research/deep-dive/authored/${ticker}.json`);
+    const view = company(ticker, parseDeepCopy(raw.copy));
+    assert.ok(view.cash, ticker);
+    assert.equal(view.cash.readings.length, raw.copy.cash.readings.length, ticker);
+    assert.ok(view.cash.stats.length <= 3, ticker);
+  }
+  const bare = company('ANET', null);
+  assert.equal(bare.cash, null);  // no words and fewer than two figures: no card
+  const tsx = fs.readFileSync(new URL('../app/research/companies/deep-dive.tsx', import.meta.url), 'utf8');
+  assert.match(tsx, /c\.stats\.length > 0 && <div/);
+  assert.match(tsx, /repeat\(\$\{c\.stats\.length\}, minmax\(0, 1fr\)\)/);
+});
+
+test('the automatic draft\'s hold button: owner accounts only, on the automatic draft only, through an origin-checked owner route', () => {
+  const server = fs.readFileSync(new URL('../lib/research/deep-dive.server.ts', import.meta.url), 'utf8');
+  assert.match(server, /if \(approved \|\| !owner \|\| !copy\) auto = null;/);
+  const tsx = fs.readFileSync(new URL('../app/research/companies/deep-dive.tsx', import.meta.url), 'utf8');
+  assert.match(tsx, /\{input\.auto && <AutoDiveHold /);
+  const route = fs.readFileSync(new URL('../app/api/research/auto-dive/hold/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /request\.headers\.get\("origin"\) !== new URL\(request\.url\)\.origin/);
+  assert.match(route, /!member\.isAdmin \|\| !member\.ownerAccount \|\| member\.testing === true/);
+  assert.match(route, /\/admin\/auto-dive\/hold/);
+  assert.match(route, /RESEARCH_EDITOR_TOKEN/);
+  assert.match(route, /typeof input\.release !== "boolean"/);
+});
