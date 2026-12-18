@@ -15,6 +15,18 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/be-20260930.htm",
    "title": "Bloom Energy Q3 2026 quarterly report (SEC 10-Q)",
    "fixture": "tests/fixtures/deep-dive-sources/BE/be-20260930.txt.gz"
+  },
+  {
+   "key": "R2",
+   "url": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026050150/ex991_q226financialresults.htm",
+   "title": "Bloom Energy Q2 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/BE/ex991_q226financialresults.txt.gz"
+  },
+  {
+   "key": "K",
+   "url": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026047734/be-20260709.htm",
+   "title": "Bloom Energy 8-K of July 9, 2026 (Item 7.01)",
+   "fixture": "tests/fixtures/deep-dive-sources/BE/be-20260709.txt.gz"
   }
  ],
  "quotes": {
@@ -49,6 +61,82 @@
   "wc": {
    "source": "Q",
    "text": "Net cash provided by operating activities for the nine months ended September 30, 2026, was primarily due to business‑driven changes in working capital totaling $598.9 million."
+  },
+  "o_ex": {
+   "source": "Q",
+   "text": "Oracle completed a cashless exercise of the Warrant, resulting in the issuance of 1,905,433 shares of our common stock."
+  },
+  "o_asset": {
+   "source": "Q",
+   "text": "corresponding debits to current and long-term Customer Consideration Asset of $ 91.0 million and $ 215.5 million, respectively, as of September 30, 2026"
+  },
+  "o_amort": {
+   "source": "Q",
+   "text": "Customer Consideration Asset represents upfront share‑based consideration payable to a customer's customer and is amortized as a reduction of revenue as the underlying Energy Server systems sold under the Oracle arrangement are delivered. As of September 30, 2026, $ 17.3 million has been recognized on a cumulative basis as a reduction of revenue related to the Warrant."
+  },
+  "approved": {
+   "source": "R2",
+   "text": "all the major US hyperscalers and over a dozen US neoclouds, AI labs, and colocation data center operators have validated and approved our power solutions for their AI factories."
+  },
+  "cust": {
+   "source": "Q",
+   "text": "revenue from two customers*, the second of which is our related party (see Note 11— Related Party Transactions in this Quarterly Report on Form 10-Q), accounted for approximately 43 % and 26 % of our total revenue."
+  },
+  "relrev": {
+   "source": "Q",
+   "text": "Including related party revenue of $ 321.6 million and $ 697.7 million for the three and nine months ended September 30, 2026, respectively, and $ 288.0 million"
+  },
+  "ar3": {
+   "source": "Q",
+   "text": "accounted for approximately 31 %, 24 %, and 15 % of accounts receivable. As of December 31, 2025, three customers*, the first of which was our related party (see Note 11— Related Party Transactions in this Quarterly Report on Form 10-Q), accounted for approximately 41 %"
+  },
+  "jv": {
+   "source": "Q",
+   "text": "AI Fund JVs Bolt US Class A JVCo LLC 6.2 % 9.9 %"
+  },
+  "jvloss": {
+   "source": "Q",
+   "text": "Our maximum exposure to loss from the involvement with the Fund JVs as of September 30, 2026 is $ 63.4 million."
+  },
+  "jvsales": {
+   "source": "R2",
+   "text": "sales to the joint ventures between Brookfield Asset Management and the Company"
+  },
+  "wtab": {
+   "source": "Q",
+   "text": "Product performance $ 22,491 $ 16,791 Product warranty 1 47,776 3,222 $ 70,267 $ 20,013"
+  },
+  "wflow": {
+   "source": "Q",
+   "text": "Accrued warranty, net 1 and product performance liabilities 71,601 Product performance expenditures during the period ( 21,347 )"
+  },
+  "wspec": {
+   "source": "Q",
+   "text": "Includes a specific warranty reserve of $ 42.5 million, which is accounted for as an assurance-type warranty and recognized within cost of product revenue."
+  },
+  "hb": {
+   "source": "K",
+   "text": "a report was published by Hunterbrook Media LLC, an outlet that has disclosed it may hold positions that would profit from a decline in Bloom Energy's stock price"
+  },
+  "reject": {
+   "source": "K",
+   "text": "Bloom Energy categorically rejects the Report's claims regarding the Company's financial results and accounting. Those claims are false and misleading."
+  },
+  "scandium": {
+   "source": "K",
+   "text": "We have sufficient supply of scandium oxide to meet our current fuel cell demand and backlog, and our supply is not dependent on China."
+  },
+  "suit": {
+   "source": "Q",
+   "text": "The complaint's allegations mirror those contained in the recent shortseller report published by Hunterbrook Media in July 2026."
+  },
+  "merit": {
+   "source": "Q",
+   "text": "We believe the complaint to be without merit and we intend to vigorously defend."
+  },
+  "fremont": {
+   "source": "Q",
+   "text": "we entered into a lease agreement for approximately 158,400 square feet of manufacturing and warehousing space in Fremont, California."
   },
   "prod_share": {
    "calc": "(1073610-935413)/(1235837-1065365)*100",
@@ -168,6 +256,112 @@
     "bs"
    ],
    "text": "6.43億ドル"
+  },
+  "o_sh": {
+   "calc": "1905433/100/100",
+   "of": [
+    "o_ex"
+   ],
+   "text": "約190.5万株"
+  },
+  "o_tot": {
+   "calc": "(91.0+215.5)/100",
+   "of": [
+    "o_asset"
+   ],
+   "text": "3.07億ドル"
+  },
+  "o_cum": {
+   "calc": "17.3*100",
+   "of": [
+    "o_amort"
+   ],
+   "text": "1,730万ドル"
+  },
+  "o_pct": {
+   "calc": "17.3/(17.3+91.0+215.5)*100",
+   "of": [
+    "o_amort",
+    "o_asset"
+   ],
+   "text": "about 5% deducted so far"
+  },
+  "rel_b": {
+   "calc": "321.6/100",
+   "of": [
+    "relrev"
+   ],
+   "text": "3.22億ドル"
+  },
+  "rel_ya_b": {
+   "calc": "288.0/100",
+   "of": [
+    "relrev"
+   ],
+   "text": "2.88億ドル"
+  },
+  "two": {
+   "calc": "43+26",
+   "of": [
+    "cust"
+   ],
+   "text": "69% of revenue"
+  },
+  "jvloss_m": {
+   "calc": "63.4*100",
+   "of": [
+    "jvloss"
+   ],
+   "text": "6,340万ドル"
+  },
+  "w_m": {
+   "calc": "47776*100/1000",
+   "of": [
+    "wtab"
+   ],
+   "text": "4,778万ドル"
+  },
+  "w_prev_m": {
+   "calc": "3222*100/1000",
+   "of": [
+    "wtab"
+   ],
+   "text": "322万ドル"
+  },
+  "p_m": {
+   "calc": "22491*100/1000",
+   "of": [
+    "wtab"
+   ],
+   "text": "2,249万ドル"
+  },
+  "p_prev_m": {
+   "calc": "16791*100/1000",
+   "of": [
+    "wtab"
+   ],
+   "text": "1,679万ドル"
+  },
+  "ws_m": {
+   "calc": "42.5*100",
+   "of": [
+    "wspec"
+   ],
+   "text": "4,250万ドル"
+  },
+  "acc_m": {
+   "calc": "71601*100/1000",
+   "of": [
+    "wflow"
+   ],
+   "text": "7,160万ドル"
+  },
+  "paid_m": {
+   "calc": "21347*100/1000",
+   "of": [
+    "wflow"
+   ],
+   "text": "2,135万ドル"
   }
  },
  "copy": {
@@ -375,6 +569,264 @@
      "inv_ye_b",
      "wc",
      "dep"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "大口顧客との取り決め",
+     "en": "The arrangement with a large customer"
+    },
+    "subtitle": {
+     "ja": "オラクル向けの出荷はまだ大半がこれから",
+     "en": "Most Oracle deliveries are still ahead"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "オラクルとの提携に伴い渡した新株予約権をオラクルが行使し約190.5万株を受け取った",
+      "en": "Oracle exercised the warrant granted with the partnership and received about 1.905 million shares"
+     },
+     {
+      "ja": "その価値は顧客への対価として資産に3.07億ドルが計上されオラクル向けの燃料電池の引き渡しに応じて売上から差し引かれる",
+      "en": "Its value sits as a $307M customer consideration asset, deducted from revenue as Oracle-arrangement systems are delivered"
+     },
+     {
+      "ja": "期末までに差し引いた累計は1,730万ドル",
+      "en": "$17.3M has been deducted so far"
+     },
+     {
+      "ja": "会社は前期に米国の大手クラウドすべてと十数社の新興クラウドやAI研究所などが電源を承認したと述べた",
+      "en": "Last quarter the company said all major U.S. hyperscalers and over a dozen neoclouds, AI labs and colocation operators had approved its power"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "差し引き済みは計上額の合計の約5%で差し引きが引き渡しの量に応じて進むならオラクル向けの引き渡しはまだ大半がこれからと読める",
+      "en": "Only about 5% has been deducted; since deductions follow deliveries, most Oracle deliveries are still ahead"
+     },
+     {
+      "ja": "今後この差し引きが増えると売上の数字は小さく出るがそれはオラクル向けの出荷が進んでいる合図と読む",
+      "en": "As deductions grow, reported revenue looks smaller, but that is a sign Oracle shipments are moving"
+     }
+    ],
+    "cite": [
+     "o_ex",
+     "o_sh",
+     "o_asset",
+     "o_tot",
+     "o_amort",
+     "o_cum",
+     "o_pct",
+     "approved"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "売上を誰から得ているか",
+     "en": "Who the revenue comes from"
+    },
+    "subtitle": {
+     "ja": "二つの相手で売上の69%",
+     "en": "Two counterparties, 69% of revenue"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "最大の顧客",
+       "en": "Largest customer"
+      },
+      "value": {
+       "ja": "売上の43%",
+       "en": "43% of revenue"
+      },
+      "note": {
+       "ja": "名前は開示されていない",
+       "en": "Not named"
+      }
+     },
+     {
+      "label": {
+       "ja": "関連当事者",
+       "en": "Related party"
+      },
+      "value": {
+       "ja": "売上の26%",
+       "en": "26% of revenue"
+      },
+      "note": {
+       "ja": "3.22億ドル 前年同期は2.88億ドル",
+       "en": "$322M; $288M a year ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "売掛金の上位",
+       "en": "Largest receivables"
+      },
+      "value": {
+       "ja": "31%・24%・15%",
+       "en": "31%, 24%, 15%"
+      },
+      "note": {
+       "ja": "最上位は関連当事者 前年末は41%",
+       "en": "The largest is the related party; 41% a year earlier"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "関連当事者はブルックフィールドとの共同出資会社で会社の持ち分は6.2%に下がり 関わりで生じ得る最大の損失は6,340万ドルと開示している",
+      "en": "The related party is the joint venture with Brookfield; Bloom’s stake fell to 6.2% and its maximum exposure to loss is $63.4M"
+     },
+     {
+      "ja": "関連当事者の比率が26%から大きく上がるか最大の顧客の比率がさらに上がれば集中が進んだと読み 新しい資金の出し手が加われば売り先が広がった合図と読む",
+      "en": "If the related-party share climbs well above 26% or the largest customer grows further, concentration rose; new funders would widen the base"
+     }
+    ],
+    "cite": [
+     "cust",
+     "two",
+     "relrev",
+     "rel_b",
+     "rel_ya_b",
+     "ar3",
+     "jv",
+     "jvloss",
+     "jvloss_m",
+     "jvsales"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "保証の負担が急に増えた",
+     "en": "Warranty costs jumped"
+    },
+    "subtitle": {
+     "ja": "大量に出荷する局面で品質の費用が積み上がる",
+     "en": "Quality costs build as shipments surge"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "製品保証の引当金",
+       "en": "Product warranty reserve"
+      },
+      "value": {
+       "ja": "4,778万ドル",
+       "en": "$47.78M"
+      },
+      "note": {
+       "ja": "前年末は322万ドル",
+       "en": "$3.22M a year earlier"
+      }
+     },
+     {
+      "label": {
+       "ja": "うち特定の保証の引当",
+       "en": "Of which a specific warranty reserve"
+      },
+      "value": {
+       "ja": "4,250万ドル",
+       "en": "$42.5M"
+      },
+      "note": {
+       "ja": "製品の原価に計上",
+       "en": "Recognized in product cost"
+      }
+     },
+     {
+      "label": {
+       "ja": "性能保証の引当金",
+       "en": "Product performance reserve"
+      },
+      "value": {
+       "ja": "2,249万ドル",
+       "en": "$22.49M"
+      },
+      "note": {
+       "ja": "前年末は1,679万ドル",
+       "en": "$16.79M a year earlier"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "今年の累計で引当金を7,160万ドル積み2,135万ドルを支払っており特定の保証の引当が何の不具合に対するものかは開示されていない",
+      "en": "This year $71.60M was accrued and $21.35M paid; what the specific reserve covers is not disclosed"
+     },
+     {
+      "ja": "新たな特定の保証の引当が積まれるか性能保証の支払いが増え続ければ品質の費用が出荷の拡大に追いついていない合図と読む",
+      "en": "A new specific reserve or rising performance payments would signal quality costs not keeping up with the ramp"
+     }
+    ],
+    "cite": [
+     "wtab",
+     "wflow",
+     "wspec",
+     "w_m",
+     "w_prev_m",
+     "p_m",
+     "p_prev_m",
+     "ws_m",
+     "acc_m",
+     "paid_m"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "報道機関の報告と会社の反論",
+     "en": "A short report and the company’s reply"
+    },
+    "subtitle": {
+     "ja": "株価の下落で利益を得る立場を開示した報道機関の報告",
+     "en": "A report from an outlet that disclosed it may profit from a fall in the stock"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "株価の下落で利益を得る立場を持つ可能性を開示しているハンターブルック・メディアが会社の決算と会計と原料について主張する報告を出した",
+      "en": "Hunterbrook Media, which disclosed it may profit from a fall in the stock, published claims about Bloom’s results, accounting and materials"
+     },
+     {
+      "ja": "会社は決算と会計の主張を誤りで誤解を招くと全面的に否定しスカンジウム酸化物は今の需要と受注残を満たすのに十分で中国に頼っていないとした",
+      "en": "The company rejected the accounting claims as false and misleading and said its scandium oxide supply meets current demand and backlog without depending on China"
+     },
+     {
+      "ja": "報告と同じ内容の訴えが株主から起こされ会社は根拠がないとして争うとしている",
+      "en": "A shareholder complaint mirrors the report; the company calls it without merit and will defend"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "会社は原料の面では制約になりにくいと示しており実際の制約は工場の能力と据え付けの速さと読める 会社はフリーモントで製造と倉庫の建物の賃貸も新たに結んだ",
+      "en": "The company signals materials are not the constraint; plant capacity and installation speed are, and it signed a new manufacturing and warehouse lease in Fremont"
+     },
+     {
+      "ja": "訴えの手続きが進み会計の見直しや原料の調達先の変更が開示されたら見方を変える合図と読む",
+      "en": "If the case advances or an accounting revision or change in material sourcing is disclosed, revisit the view"
+     }
+    ],
+    "cite": [
+     "hb",
+     "reject",
+     "scandium",
+     "suit",
+     "merit",
+     "fremont"
     ]
    }
   ],
