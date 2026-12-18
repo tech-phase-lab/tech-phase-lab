@@ -21,6 +21,12 @@
    "url": "https://s206.q4cdn.com/479360582/files/doc_events/2026/Oct/28/2026_Q3_Earnings_Transcript.pdf",
    "title": "Alphabet Q3 2026 earnings call transcript (investor site)",
    "fixture": "tests/fixtures/deep-dive-sources/GOOGL/2026_Q3_Earnings_Transcript.txt.gz"
+  },
+  {
+   "key": "R1",
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000043/googexhibit991q12026.htm",
+   "title": "Alphabet Q1 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/GOOGL/googexhibit991q12026.txt.gz"
   }
  ],
  "quotes": {
@@ -63,6 +69,78 @@
   "tpu": {
    "source": "T",
    "text": "we're seeing strong demand for our TPU systems across a wide range of customers"
+  },
+  "capex1": {
+   "source": "R1",
+   "text": "Purchases of property and equipment (17,197) (35,674)"
+  },
+  "capex2": {
+   "source": "R2",
+   "text": "Purchases of property and equipment (22,446) (44,924)"
+  },
+  "cxg": {
+   "source": "T",
+   "text": "our full-year 2026 CapEx guidance range of $195-$205 billion remain unchanged. We continue to expect our CapEx to increase significantly in 2027"
+  },
+  "weigh": {
+   "source": "T",
+   "text": "the significant increase in our investment in technical infrastructure will continue to weigh on the P&L in the form of higher depreciation expenses and related data centers' operation costs such as energy."
+  },
+  "life": {
+   "source": "T",
+   "text": "Approximately 65% of our investments in technical infrastructure in Q3 was related to servers and networking equipment, which generally have useful lives of six years. The remaining 35% was for data centers, which have useful lives of seven to 40 years."
+  },
+  "commit": {
+   "source": "T",
+   "text": "we had future purchase commitments of $924 billion and pre-commencement leases and other obligations of $152 billion."
+  },
+  "srch": {
+   "source": "R",
+   "text": "Google Search & other $ 56,567 $ 63,350"
+  },
+  "srch1": {
+   "source": "R1",
+   "text": "Google Search & other $ 50,702 $ 60,399"
+  },
+  "srch2": {
+   "source": "R2",
+   "text": "Google Search & other $ 54,190 $ 63,271"
+  },
+  "fx": {
+   "source": "T",
+   "text": "First, there was FX. It was the single largest driver of Search deceleration relative to Q2. Second, there were vertical-specific dynamics. In retail, some of our APAC advertisers were impacted by the EU eliminating its de minimis exemption."
+  },
+  "cup": {
+   "source": "T",
+   "text": "spend normalized after an unseasonably strong Q2 driven by the FIFA World Cup"
+  },
+  "aimode": {
+   "source": "T",
+   "text": "the strong growth in AI Mode queries had an impact because of the lower monetization we were seeing in AI Mode."
+  },
+  "aiads": {
+   "source": "T",
+   "text": "we're now scaling ads within both AI Overviews and AI Mode to more users and more queries"
+  },
+  "dep": {
+   "source": "R",
+   "text": "Depreciation of property and equipment 5,611 8,369 15,096 21,955"
+  },
+  "dep2": {
+   "source": "R2",
+   "text": "Depreciation of property and equipment 4,998 7,104"
+  },
+  "grow25": {
+   "source": "R",
+   "text": "increased 25% to $127.6 billion"
+  },
+  "ob": {
+   "source": "T",
+   "text": "In Other Bets, revenues were $372 million, and the operating loss was $2 billion dollars as we continue to expand Waymo's business and invest in key Other Bets."
+  },
+  "waymo": {
+   "source": "T",
+   "text": "We've now driven more than 300 million fully autonomous miles. Waymo now operates in 15 major U.S. cities and just recently opened up service to the public in San Antonio, San Diego, and Tampa, with planned expansions into Canada, Germany, Singapore, and Spain."
   },
   "cloud_share": {
    "calc": "(30709-24768)/(127577-119796)*100",
@@ -171,6 +249,160 @@
     "cf"
    ],
    "text": "422.9億ドル"
+  },
+  "cx_b": {
+   "calc": "51355/100",
+   "of": [
+    "cf"
+   ],
+   "text": "513.6億ドル"
+  },
+  "cx_s": {
+   "calc": "51355/127577*100",
+   "of": [
+    "cf",
+    "rev"
+   ],
+   "text": "40.3% of revenue"
+  },
+  "ytd": {
+   "calc": "(35674+44924+51355)/100",
+   "of": [
+    "capex1",
+    "capex2",
+    "cf"
+   ],
+   "text": "1,319.5億ドル"
+  },
+  "q4lo": {
+   "calc": "(195*1000-(35674+44924+51355))/100",
+   "of": [
+    "cxg",
+    "capex1",
+    "capex2",
+    "cf"
+   ],
+   "text": "630億ドル"
+  },
+  "q4hi": {
+   "calc": "(205*1000-(35674+44924+51355))/100",
+   "of": [
+    "cxg",
+    "capex1",
+    "capex2",
+    "cf"
+   ],
+   "text": "730億ドル"
+  },
+  "c195": {
+   "calc": "195",
+   "of": [
+    "cxg"
+   ],
+   "text": "$195 billion"
+  },
+  "s_b": {
+   "calc": "63350/100",
+   "of": [
+    "srch"
+   ],
+   "text": "633.5億ドル"
+  },
+  "s_g": {
+   "calc": "63350/56567*100-100",
+   "of": [
+    "srch"
+   ],
+   "text": "+12.0%"
+  },
+  "s_g1": {
+   "calc": "60399/50702*100-100",
+   "of": [
+    "srch1"
+   ],
+   "text": "+19.1%"
+  },
+  "s_g2": {
+   "calc": "63271/54190*100-100",
+   "of": [
+    "srch2"
+   ],
+   "text": "+16.8%"
+  },
+  "d_b": {
+   "calc": "8369/100",
+   "of": [
+    "dep"
+   ],
+   "text": "83.7億ドル"
+  },
+  "d_yoy": {
+   "calc": "8369/5611*100-100",
+   "of": [
+    "dep"
+   ],
+   "text": "+49.2%"
+  },
+  "d_qoq": {
+   "calc": "8369/7104*100-100",
+   "of": [
+    "dep",
+    "dep2"
+   ],
+   "text": "+17.8%"
+  },
+  "d_s": {
+   "calc": "8369/127577*100",
+   "of": [
+    "dep",
+    "rev"
+   ],
+   "text": "6.6% of revenue"
+  },
+  "d_ytd": {
+   "calc": "21955/100",
+   "of": [
+    "dep"
+   ],
+   "text": "219.6億ドル"
+  },
+  "cx_dep": {
+   "calc": "(35674+44924+51355)/21955",
+   "of": [
+    "capex1",
+    "capex2",
+    "cf",
+    "dep"
+   ],
+   "text": "about 6.0 times depreciation"
+  },
+  "ob_b": {
+   "calc": "2047/100",
+   "of": [
+    "oi"
+   ],
+   "text": "20.47億ドル"
+  },
+  "ob_ya": {
+   "calc": "1426/100",
+   "of": [
+    "oi"
+   ],
+   "text": "14.26億ドル"
+  },
+  "ob_g": {
+   "calc": "2047/1426*100-100",
+   "of": [
+    "oi"
+   ],
+   "text": "+43.5%"
+  },
+  "ob_rev": {
+   "calc": "372/100",
+   "of": [
+    "ob"
+   ],
+   "text": "3.72億ドル"
   }
  },
  "copy": {
@@ -399,6 +631,317 @@
      "per_q",
      "bridge",
      "tpu"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "設備投資と現金",
+     "en": "Capital spending and cash"
+    },
+    "subtitle": {
+     "ja": "設備投資が売上の40.3%に",
+     "en": "Capital spending reached 40.3% of revenue"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "今期の設備投資",
+       "en": "Capital spending this quarter"
+      },
+      "value": {
+       "ja": "513.6億ドル",
+       "en": "$51.36B"
+      },
+      "note": {
+       "ja": "売上の40.3%",
+       "en": "40.3% of revenue"
+      }
+     },
+     {
+      "label": {
+       "ja": "年末の四半期の設備投資の計算",
+       "en": "Implied spending in the last quarter"
+      },
+      "value": {
+       "ja": "630億〜730億ドル",
+       "en": "$63.0B–$73.0B"
+      },
+      "note": {
+       "ja": "通期の見通し1,950億〜2,050億ドルから今年の累計1,319.5億ドルを引いた額",
+       "en": "Full-year guidance of $195B–$205B less $131.95B spent so far"
+      }
+     },
+     {
+      "label": {
+       "ja": "将来の購入の約束",
+       "en": "Future purchase commitments"
+      },
+      "value": {
+       "ja": "9,240億ドル",
+       "en": "$924B"
+      },
+      "note": {
+       "ja": "開始前のリースなどは別に1,520億ドル",
+       "en": "Plus $152B of pre-commencement leases and other obligations"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "投資の約65%は耐用年数がおおむね6年のサーバーとネットワーク機器で会社も減価償却とエネルギー費が損益の重しになり続けると述べている",
+      "en": "About 65% goes to servers and networking with roughly six-year lives, and the company says depreciation and energy will keep weighing on results"
+     },
+     {
+      "ja": "来年の設備投資は大きく増える見込みでその規模が示されたときに営業の現金で賄えない分が増えるなら資金調達への依存が続く側と読む",
+      "en": "Spending is set to rise sharply next year; if the plan outruns operating cash, read it as continued reliance on outside funding"
+     }
+    ],
+    "cite": [
+     "cf",
+     "rev",
+     "cx_b",
+     "cx_s",
+     "capex1",
+     "capex2",
+     "ytd",
+     "cxg",
+     "c195",
+     "q4lo",
+     "q4hi",
+     "commit",
+     "life",
+     "weigh"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "検索は問い合わせが増え伸び率は下がった",
+     "en": "Search: more queries, slower growth"
+    },
+    "subtitle": {
+     "ja": "AIの検索は使われているが広告の付き方はまだ途中",
+     "en": "AI search is used, but ads are still catching up"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "今期の検索の売上",
+       "en": "Search revenue this quarter"
+      },
+      "value": {
+       "ja": "633.5億ドル",
+       "en": "$63.35B"
+      },
+      "note": {
+       "ja": "前年同期比+12.0%",
+       "en": "+12.0% year on year"
+      }
+     },
+     {
+      "label": {
+       "ja": "前期の伸び",
+       "en": "Growth last quarter"
+      },
+      "value": {
+       "ja": "+16.8%",
+       "en": "+16.8%"
+      },
+      "note": {
+       "ja": "年初の四半期は+19.1%",
+       "en": "+19.1% at the start of the year"
+      }
+     },
+     {
+      "label": {
+       "ja": "問い合わせの伸び",
+       "en": "Query growth"
+      },
+      "value": {
+       "ja": "ここ五年で最も高い",
+       "en": "Highest in five years"
+      },
+      "note": {
+       "ja": "前年同期比の伸び率",
+       "en": "Year-on-year growth rate"
+      }
+     }
+    ],
+    "bullets": [
+     {
+      "ja": "会社は前期からの鈍化の最大の要因を為替とし 次に欧州の少額輸入の免税の廃止やワールドカップの反動を挙げた",
+      "en": "The company named FX as the largest driver of the slowdown, then the EU de minimis change and the World Cup comparison"
+     },
+     {
+      "ja": "AIモードの問い合わせが強く伸びたことも広告の付き方が低いため伸び率を押し下げた",
+      "en": "Strong AI Mode query growth also weighed, because monetization there is lower"
+     },
+     {
+      "ja": "AIによる概要とAIモードの広告をより多くの利用者と問い合わせに広げている",
+      "en": "Ads in AI Overviews and AI Mode are being scaled to more users and queries"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "問い合わせが増えても売上の伸びが下がったのは増えた分のかなりの部分がまだ広告の少ないAIの検索で起きているためで使われ方が先で収益化が後の段階と読める",
+      "en": "Revenue growth slowed even as queries grew because much of the growth is in AI search with fewer ads: usage first, monetization later"
+     },
+     {
+      "ja": "次の四半期に検索の伸びが+12.0%を下回り再びAIの検索の収益化の低さを理由に挙げれば移行が売上を抑える期間が長引いていると読む",
+      "en": "If Search growth falls below +12.0% next quarter with AI monetization cited again, the transition is weighing on revenue for longer"
+     }
+    ],
+    "cite": [
+     "srch",
+     "srch1",
+     "srch2",
+     "s_b",
+     "s_g",
+     "s_g1",
+     "s_g2",
+     "query",
+     "fx",
+     "cup",
+     "aimode",
+     "aiads"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "減価償却の増え方",
+     "en": "How depreciation is rising"
+    },
+    "subtitle": {
+     "ja": "設備投資の重さが損益に出始めた",
+     "en": "The weight of spending is reaching the income statement"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "今期の減価償却",
+       "en": "Depreciation this quarter"
+      },
+      "value": {
+       "ja": "83.7億ドル",
+       "en": "$8.37B"
+      },
+      "note": {
+       "ja": "前年同期比+49.2% 前期比+17.8%",
+       "en": "+49.2% year on year, +17.8% on the quarter"
+      }
+     },
+     {
+      "label": {
+       "ja": "売上に対する比率",
+       "en": "Share of revenue"
+      },
+      "value": {
+       "ja": "6.6%",
+       "en": "6.6%"
+      },
+      "note": {
+       "ja": "売上の伸びは+25%",
+       "en": "Revenue grew 25%"
+      }
+     },
+     {
+      "label": {
+       "ja": "今年の累計の設備投資",
+       "en": "Capital spending so far this year"
+      },
+      "value": {
+       "ja": "1,319.5億ドル",
+       "en": "$131.95B"
+      },
+      "note": {
+       "ja": "同じ期間の減価償却219.6億ドルの約6.0倍",
+       "en": "About 6.0 times the $21.96B of depreciation in the same period"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "今買っている設備がこれから何年もかけて費用になり前期比の伸びが一段上がったのは今年増やした設備が使われ始めた表れと読める",
+      "en": "Today’s purchases become expense over years, and the step-up on the quarter shows this year’s additions entering service"
+     },
+     {
+      "ja": "減価償却の伸びが売上の伸びを大きく上回り続け営業利益率が下がり始めれば投資の回収が追いついていない合図と読む",
+      "en": "If depreciation keeps far outgrowing revenue and operating margin starts falling, returns are not keeping up"
+     }
+    ],
+    "cite": [
+     "dep",
+     "dep2",
+     "d_b",
+     "d_yoy",
+     "d_qoq",
+     "d_s",
+     "rev",
+     "d_ytd",
+     "ytd",
+     "capex1",
+     "capex2",
+     "cf",
+     "cx_dep",
+     "life",
+     "grow25"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "その他の事業",
+     "en": "Other Bets"
+    },
+    "subtitle": {
+     "ja": "赤字は広がり展開する都市は増えた",
+     "en": "Losses widened as cities were added"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "その他の事業の売上は3.72億ドルで営業損失は20.47億ドル 前年同期の14.26億ドルから+43.5%広がった",
+      "en": "Other Bets revenue was $372M and the operating loss $2.047B, +43.5% from $1.426B a year ago"
+     },
+     {
+      "ja": "会社は損失の理由をウェイモの事業の拡大と主要なその他の事業への投資としている",
+      "en": "The company attributes the loss to expanding Waymo and investing in key Other Bets"
+     },
+     {
+      "ja": "ウェイモは完全自動運転で3億マイル超を走り米国の15都市で運行しカナダとドイツとシンガポールとスペインに広げる計画",
+      "en": "Waymo has driven over 300 million autonomous miles, runs in 15 U.S. cities and plans Canada, Germany, Singapore and Spain"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "赤字は全社の利益から見れば小さいが伸びは全社の費用より速いと読める",
+      "en": "The loss is small against group profit but growing faster than group costs"
+     },
+     {
+      "ja": "都市の数の拡大が売上の伸びとして表れ始めれば赤字の広がりが止まる側に傾いたと読む",
+      "en": "If more cities start showing up as revenue growth, the loss is turning toward stabilizing"
+     }
+    ],
+    "cite": [
+     "ob",
+     "oi",
+     "ob_b",
+     "ob_ya",
+     "ob_g",
+     "ob_rev",
+     "waymo"
     ]
    }
   ],
