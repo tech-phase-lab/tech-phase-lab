@@ -1189,10 +1189,27 @@ def dive_note(value, source, facts, diagnose=None):
     def cite(ids):
         return cited_quote({'evidenceIds': ids if isinstance(ids, list) else []}, excerpts)
 
-    def passes_text(item, quote):
+    def passes_text(item, quote, hypothesis=False):
         localized(item, source['subject'])
         money_units(item)
-        checked(item, quote, evidence)
+        if not hypothesis:
+            checked(item, quote, evidence)
+            return
+        # a supposition (「在庫日数が115日を上回ったら」, every branch condition): its figures must be figures of the evidence (any excerpt:
+        # the release, the company's material, the service's computed values), its wording passes the banned list, and both languages
+        # carry the same figures; its direction is supposed, so it is not matched against the source's directions (Dec 18 batch:
+        # unsupported-number / changed-direction on thresholds that were this quarter's own figures)
+        for lang in ('ja', 'en'):
+            text = item.get(lang)
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError('invalid-copy')
+            if len(text) > MAX_COPY_CHARS:
+                raise ValueError('copy-too-long')
+            code = banned_wording(text, quote)
+            if code:
+                raise ValueError('banned-wording:' + code)
+            factual_validation.validate_numbers(text, table_scaled_figures(evidence, within=evidence) + '\n' + evidence)
+        factual_validation.validate_pair(item['ja'], item['en'], polarity=False)
 
     try:
         copy = deep_dive_copy.bind(value, cite, passes_text, source['subject'], shown_figures(facts), diagnose)
@@ -1898,9 +1915,63 @@ DIVE_BATCH = ('SKHY', 'SNDK', 'NBIS', 'NVDA', 'AMD', 'AVGO', 'ARM', 'TSM', 'ASML
 DIVE_BATCH_MARKER = 'dive-batch-2026-12-18'
 
 
+# The second run (Dec 18): only the companies whose first result lacked a part (or LITE, whose release could not be rebuilt), once each,
+# under the fixed checks (a supposition's thresholds, three branches). Empty until the owner approves the list: no request of any kind.
+# Owner approval pending (the 14-company plan): the companies whose first result lacked a part, LITE (skipped), and those that lost a
+# branch to the checks. 14 paid calls at most, one per company.
+DIVE_BATCH_RETRY = ('SKHY', 'BE', 'CRWV', 'ANET', 'MRVL', 'ARM', 'NBIS', 'SNDK', 'LITE', 'ALAB', 'GEV', 'GOOGL', 'MSFT', 'PLTR')
+DIVE_BATCH_RETRY_MARKER = 'dive-batch-retry-2026-12-18'
+DIVE_PARTS = ('headline', 'bullets', 'themes', 'mix', 'cycle', 'cash', 'branches')
+
+
+def batch_source(db, ticker):
+    """(analysis row, source) of the newest finished earnings analysis whose release can be rebuilt and reads as a results release; the
+    stored page text of its URL when the event or revision is no longer stored. (None, None) when none fits (Dec 18: LITE)."""
+    import official_research
+    rows = db.execute("SELECT source_ref,created_at,source_url,source_title FROM deep_analyses WHERE kind='earnings' AND subject=? AND state='done' "
+                      "ORDER BY created_at DESC LIMIT 6", (ticker,)).fetchall()
+    for row in rows:
+        sources = stored_earnings_source(db, row['source_ref'])
+        if sources and release_text_ok(ticker, (sources[0].get('_text') or '')[:160000]):
+            return row, sources[0]
+    for row in rows:
+        if not row['source_url']:
+            continue
+        found = db.execute('SELECT extracted_text,sha256 FROM source_revisions WHERE url=? ORDER BY observed_at DESC LIMIT 1', (row['source_url'],)).fetchone()
+        text = found[0] if found else None
+        if text and release_text_ok(ticker, text[:160000]):
+            trimmed, trim = trim_release(text)
+            return row, with_derived({'ref': row['source_ref'], 'kind': 'earnings', 'subject': ticker, 'sha': found[1], 'url': row['source_url'],
+                                      'title': row['source_title'] or release_title(ticker, text), 'observedAt': row['created_at'],
+                                      'excerpts': official_research.evidence_excerpts(trimmed), 'trim': trim, '_text': text}, text)
+    return None, None
+
+
 def dive_batch_once(path, transport=None, env=None, now=None, tickers=None):
     """One listed company per call: 'idle' (nothing listed or left, no budget), 'drafted', or why nothing was kept."""
-    tickers = DIVE_BATCH if tickers is None else tickers
+    return _dive_batch(path, transport, env, now, DIVE_BATCH if tickers is None else tickers, DIVE_BATCH_MARKER, 'batch:', ':dive-batch')
+
+
+def dive_batch_retry_once(path, transport=None, env=None, now=None, tickers=None):
+    """The second run for the listed companies only (DIVE_BATCH_RETRY): the same single call, its parts merged over the first result."""
+    return _dive_batch(path, transport, env, now, DIVE_BATCH_RETRY if tickers is None else tickers, DIVE_BATCH_RETRY_MARKER, 'retry:', ':dive-batch-2')
+
+
+def _merged(ticker, db, note):
+    """A part the second run did not keep comes from the first run's result (never a step back)."""
+    row = db.execute("SELECT payload FROM deep_analysis_drafts WHERE subject=? AND state='done' AND source_ref LIKE '%:dive-batch' ORDER BY created_at DESC LIMIT 1",
+                     (ticker,)).fetchone()
+    try:
+        before = (json.loads(row[0]) or {}).get('dive') or {} if row else {}
+    except (TypeError, ValueError):
+        before = {}
+    for key in DIVE_PARTS:
+        if not note['dive'].get(key) and before.get(key):
+            note['dive'][key] = before[key]
+    return note
+
+
+def _dive_batch(path, transport, env, now, tickers, marker, prefix, suffix):
     if not tickers:
         return 'idle'
     config = configuration(env)
@@ -1908,36 +1979,42 @@ def dive_batch_once(path, transport=None, env=None, now=None, tickers=None):
         return 'idle'
     key, model, limit = config
     now = time.time() if now is None else now
+    event = 'deep-dive-batch' if prefix == 'batch:' else 'deep-dive-batch-retry'
     with connect(path) as db:
         remarks_schema(db)
-        rows = {r[0]: r[1] for r in db.execute('SELECT source_ref,outcome FROM deep_old_retries WHERE marker=?', (DIVE_BATCH_MARKER,))}
-        ticker = next((t for t in tickers if 'batch:' + t not in rows), None)
+        rows = {r[0]: r[1] for r in db.execute('SELECT source_ref,outcome FROM deep_old_retries WHERE marker=?', (marker,))}
+        ticker = next((t for t in tickers if prefix + t not in rows), None)
         if ticker is None:
-            if 'batch:summary' not in rows:  # one summary line when every listed company has its result (never twice)
-                outcomes = [batch_outcome(rows.get('batch:' + t, '')) for t in tickers]
-                db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)', ('batch:summary', DIVE_BATCH_MARKER, now, 'logged'))
-                print(json.dumps({'event': 'deep-dive-batch-summary', 'companies': len(tickers), 'stored': outcomes.count('stored'),
+            if prefix + 'summary' not in rows:  # one summary line when every listed company has its result (never twice)
+                outcomes = [batch_outcome(rows.get(prefix + t, '')) for t in tickers]
+                db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)', (prefix + 'summary', marker, now, 'logged'))
+                print(json.dumps({'event': event + '-summary', 'companies': len(tickers), 'stored': outcomes.count('stored'),
                                   'rejected': outcomes.count('rejected'), 'skipped': outcomes.count('skipped')}), flush=True)
             return 'idle'
         if used_today(db, now) >= limit - earnings_reserve(limit):
             return 'idle'
-        row = db.execute("SELECT source_ref,created_at FROM deep_analyses WHERE kind='earnings' AND subject=? AND state='done' ORDER BY created_at DESC LIMIT 1",
-                         (ticker,)).fetchone()
-        sources = stored_earnings_source(db, row['source_ref']) if row else []
+        row, source = batch_source(db, ticker)
         # recorded before the call, so a restart never repeats it
         db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)',
-                   ('batch:' + ticker, DIVE_BATCH_MARKER, now, 'started' if sources else 'source-unavailable'))
-    if not sources:
-        print(json.dumps({'event': 'deep-dive-batch', 'ticker': ticker, 'outcome': 'skipped', 'parts': []}), flush=True)
+                   (prefix + ticker, marker, now, 'started' if source else 'source-unavailable'))
+    if not source:
+        print(json.dumps({'event': event, 'ticker': ticker, 'outcome': 'skipped', 'parts': [], 'reason': 'no-release-to-rebuild'}), flush=True)
         return 'source-unavailable'
-    source, ref = sources[0], row['source_ref']
+    ref = row['source_ref']
     facts = with_dive_evidence(path, source, env=env)
-    batch_ref = ref + ':dive-batch'
+    batch_ref = ref + suffix
     with connect(path) as db:
         db.execute('INSERT INTO deep_analysis_calls VALUES(?,?,?,0)', (now, batch_ref, model))
     transport = transport or (lambda payload, api_key: brief_generator.request_response(payload, api_key, timeout=REQUEST_TIMEOUT_SECONDS))
     logged = {**source, 'ref': batch_ref}
-    diagnose = lambda kind, reason, item, quote: (log_rejected(logged, kind, reason, item, quote), save_rejected(path, logged, kind, reason, item, quote))  # noqa: E731
+    rejected = {}
+
+    def diagnose(kind, reason, item, quote):
+        if kind.startswith('dive-'):
+            rejected.setdefault(kind, []).append(str(reason)[:60])
+        log_rejected(logged, kind, reason, item, quote)
+        save_rejected(path, logged, kind, reason, item, quote)
+
     note, failure = None, None
     try:
         response = transport(request_payload(source, model), key)
@@ -1951,6 +2028,9 @@ def dive_batch_once(path, transport=None, env=None, now=None, tickers=None):
         except (ValueError, TypeError, KeyError):
             note = {'headline': None, 'summary': None, 'sections': [], 'scenarios': [], 'unknowns': [], 'next': [], 'points': [], 'watch': None}
         note['dive'] = dive_note(reply.get('dive'), source, facts, diagnose=diagnose)
+        if prefix == 'retry:':
+            with connect(path) as db:
+                note = _merged(ticker, db, note)
         if not any(note['dive'].get(k) for k in ('headline', 'bullets', 'themes', 'branches')):
             failure, note = 'dive-rejected', None
     except Exception as exc:  # noqa: BLE001 - a failed batch item changes nothing members see
@@ -1963,11 +2043,86 @@ def dive_batch_once(path, transport=None, env=None, now=None, tickers=None):
               source_title,released_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)''',
                        (batch_ref, 'earnings', ticker, 'done', model, json.dumps(note, ensure_ascii=False), None, None, None, source['url'],
                         source['title'], row['created_at'], datetime.fromtimestamp(now, timezone.utc).isoformat(timespec='seconds')))
-        db.execute('UPDATE deep_old_retries SET outcome=? WHERE source_ref=? AND marker=?', (outcome, 'batch:' + ticker, DIVE_BATCH_MARKER))
-    # one line per company (no text): stored / rejected, and which of the words' parts passed the checks
-    parts = [k for k in ('headline', 'bullets', 'themes', 'mix', 'cycle', 'cash', 'branches') if note and note['dive'].get(k)]
-    print(json.dumps({'event': 'deep-dive-batch', 'ticker': ticker, 'outcome': batch_outcome(outcome), 'parts': parts}), flush=True)
+        db.execute('UPDATE deep_old_retries SET outcome=? WHERE source_ref=? AND marker=?', (outcome, prefix + ticker, marker))
+    # one line per company (no text): stored / rejected, which of the words' parts passed, and why each rejected part was rejected
+    parts = [k for k in DIVE_PARTS if note and note['dive'].get(k)]
+    print(json.dumps({'event': event, 'ticker': ticker, 'outcome': batch_outcome(outcome), 'parts': parts, 'rejected': rejected}), flush=True)
     return outcome
+
+
+# The batch's words, for the coordinator's check before the owner reads them (Dec 18): each stored batch draft is written to the log
+# ONCE (its own marker per company), Japanese text only, in lines short enough for the log service; no figures beyond the checked
+# text, no secrets, nothing members can see.
+DIVE_TEXT_LOG_MARKER = 'dive-batch-text-log-2026-12-18'
+DIVE_TEXT_LINE_CHARS = 3000
+
+
+def _clip(text, limit=400):
+    text = ' '.join(str(text or '').split())
+    return text if len(text) <= limit else text[:limit] + '[…]'
+
+
+def batch_text_lines(ticker, dive):
+    """The log lines of one stored batch draft: {"event": "deep-dive-batch-text", "ticker", "part": n, ...} with the headline, the bullets,
+    the themes (title and readings) and the branches (kind, conditions and reading), Japanese only, split so that each line stays under
+    DIVE_TEXT_LINE_CHARS."""
+    ja = lambda item: _clip((item or {}).get('ja')) if isinstance(item, dict) else ''  # noqa: E731
+    fields = [('headline', ja(dive.get('headline'))), ('bullets', [ja(b) for b in dive.get('bullets') or []])]
+    fields += [('themes', [{'title': ja(t.get('title')), 'read': ' / '.join(ja(r) for r in t.get('readings') or [])}]) for t in dive.get('themes') or []]
+    for key in ('mix', 'cycle', 'cash'):
+        part = dive.get(key) or {}
+        if part.get('readings'):
+            fields.append((key, ' / '.join(ja(r) for r in part['readings'])))
+    fields += [('branches', [{'kind': b.get('case'), 'if': ' / '.join(ja(c) for c in b.get('conditions') or []), 'read': ja(b.get('reading'))}])
+               for b in dive.get('branches') or []]
+    lines, current = [], {}
+
+    def emit():
+        if current:
+            lines.append({'event': 'deep-dive-batch-text', 'ticker': ticker, 'part': len(lines) + 1, **current})
+
+    for key, value in fields:
+        trial = dict(current)
+        if isinstance(value, list) and key in ('themes', 'branches'):
+            trial[key] = list(trial.get(key) or []) + value
+        else:
+            trial[key] = value
+        if current and len(json.dumps(trial, ensure_ascii=False)) > DIVE_TEXT_LINE_CHARS:
+            emit()
+            current = {key: value} if not (isinstance(value, list) and key in ('themes', 'branches')) else {key: list(value)}
+        else:
+            current = trial
+    emit()
+    return [json.dumps(line, ensure_ascii=False) for line in lines]
+
+
+def log_batch_texts_once(path):
+    """Write each stored batch draft's words to the log once (a marker per company); returns how many companies were written."""
+    written = 0
+    with connect(path) as db:
+        remarks_schema(db)
+        done = {r[0] for r in db.execute('SELECT source_ref FROM deep_old_retries WHERE marker=?', (DIVE_TEXT_LOG_MARKER,))}
+        # the first run (:dive-batch) and the second run (:dive-batch-2), each once per company; the second run's lines say run 2
+        rows = db.execute("SELECT source_ref,subject,payload FROM deep_analysis_drafts WHERE state='done' AND (source_ref LIKE '%:dive-batch' "
+                          "OR source_ref LIKE '%:dive-batch-2') ORDER BY created_at").fetchall()
+        for row in rows:
+            second = row['source_ref'].endswith(':dive-batch-2')
+            mark = ('text2:' if second else 'text:') + row['subject']
+            if mark in done:
+                continue
+            try:
+                dive = (json.loads(row['payload']) or {}).get('dive') or {}
+            except (TypeError, ValueError):
+                dive = {}
+            for line in batch_text_lines(row['subject'], dive):
+                if second:
+                    line = json.dumps({**json.loads(line), 'run': 2}, ensure_ascii=False)
+                print(line, flush=True)
+            db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)',
+                       (mark, DIVE_TEXT_LOG_MARKER, time.time(), 'logged'))
+            done.add(mark)
+            written += 1
+    return written
 
 
 def batch_outcome(outcome):
