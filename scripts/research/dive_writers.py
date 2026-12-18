@@ -402,6 +402,28 @@ def deal_caution(deal, gl, gh, gm_now, gm_mid, ni):
 
 # ---- Broadcom (AVGO) --------------------------------------------------------------------------------------------------------
 
+def _g_figures():
+    import dive_figures
+    return dive_figures
+
+
+def ten_k_segments(fy, q3_quote, semis, soft):
+    """{'semis', 'software'}: the Q3 10-Q's segment rows (this quarter, a year earlier, nine months, nine months a year earlier) as the
+    previous file quoted them, when the 10-K's full year equals those nine months plus this quarter's release figures; else None."""
+    if not q3_quote:
+        return None
+    df, text = _g_figures(), q3_quote['quote']
+    out = {}
+    for key, label, before, rel, rev_i in (('semis', 'Semiconductor solutions: Net revenue', 'Infrastructure software:', semis, 0),
+                                          ('software', 'Infrastructure software: Net revenue', None, soft, 4)):
+        revenue = df.row(text, label, 4, None, before, width=4)
+        operating = df.row(text, 'Operating income', 4, label, before, width=4)
+        if not revenue or not operating or revenue.values[2] + rel.values[0] != fy.values[rev_i]:
+            return None  # the year does not add up from these filings: no quarter is derived
+        out[key] = operating
+    return out
+
+
 def ratio_calc(top, bottom, i):
     return f'{top.raws[i]} / {bottom.raws[i]} * 100'
 
@@ -432,11 +454,26 @@ def avgo(f, url, before_previous, report=None, events=None, previous=None, filin
     semis, soft, ai = f['semis'], f['software'], f['ai']
     # the AI change as the release states it: QoQ when printed, else YoY (Q4 FY2026, Dec 2026, states YoY only)
     qoq_ai = len(ai.raws) > 2
-    ai_ja = f'前期比+{ai.raws[2]}%' if qoq_ai else f'前年同期比+{ai.raws[1]}%'
-    ai_en = f'up {ai.raws[2]}% from the previous quarter' if qoq_ai else f'up {ai.raws[1]}% from a year earlier'
-    ai_short_en = f'up {ai.raws[2]}% QoQ' if qoq_ai else f'up {ai.raws[1]}% YoY'
     prev_segments = {s['key']: s for s in ((previous or {}).get('numbers') or {}).get('segments') or []}
     prev_quotes = {e['field']: e for e in (previous or {}).get('evidence') or []}
+    # Q4 FY2026 (Dec 2026) prints AI revenue with its YoY change only: the QoQ change is this quarter's figure against the previous
+    # file's own quoted AI figure (both quotes are the evidence), shown together with the YoY change the release prints
+    ai_prev_quote = prev_quotes.get('tiles[1].value')
+    ai_prev = _g_figures().sentence(ai_prev_quote['quote'], r'AI semiconductor revenue of \$([\d.]+) billion', (1,), multipliers=[1000]) if ai_prev_quote and not qoq_ai else None
+    ai_qoq = q(change(ai.values[0], ai_prev.values[0]), 1) if ai_prev else None
+    ai_qoq_text = ai.raws[2] if qoq_ai else (format(ai_qoq, 'f') if ai_qoq is not None else None)
+    if ai_qoq is not None:
+        for field in ('summary.conclusion', 'summary.cards.growth'):
+            ev.add(field, ai)
+            ev.items.append({**ai_prev_quote, 'field': field, 'calc': f'({ai.raws[0]} / {ai_prev.raws[0]} - 1) * 100', 'round': 1})
+    if ai_qoq_text is not None and not qoq_ai:
+        ai_ja = f'前期比+{ai_qoq_text}%、前年同期比+{ai.raws[1]}%'
+        ai_en = f'up {ai_qoq_text}% from the previous quarter and {ai.raws[1]}% from a year earlier'
+        ai_short_en = f'up {ai_qoq_text}% QoQ, {ai.raws[1]}% YoY'
+    else:
+        ai_ja = f'前期比+{ai.raws[2]}%' if qoq_ai else f'前年同期比+{ai.raws[1]}%'
+        ai_en = f'up {ai.raws[2]}% from the previous quarter' if qoq_ai else f'up {ai.raws[1]}% from a year earlier'
+        ai_short_en = f'up {ai.raws[2]}% QoQ' if qoq_ai else f'up {ai.raws[1]}% YoY'
     seg_prev = {k: Decimal(str(v['revenue'])) for k, v in prev_segments.items()}
     have_report = all(k in report for k in ('semisOpIncome', 'softwareOpIncome', 'semisReport', 'softwareReport'))
     margins = {}
@@ -455,6 +492,28 @@ def avgo(f, url, before_previous, report=None, events=None, previous=None, filin
             segments.append({'key': key, 'nameJa': ja, 'nameEn': en, 'revenue': float(rep.values[0]), 'previous': float(seg_prev[key]),
                              'operatingMargin': float(margin), 'previousOperatingMargin': prev_segments[key]['operatingMargin']})
         numbers['segments'] = segments
+    nine_months = None
+    if not have_report and 'fySegments' in report and set(prev_segments) == {'semis', 'software'}:
+        nine_months = ten_k_segments(report['fySegments'], prev_quotes.get('numbers.segments[0].revenue'), semis, soft)
+    if nine_months:
+        fy, q3_quote, nine = report['fySegments'], prev_quotes['numbers.segments[0].revenue'], nine_months
+        segments = []
+        for i, (key, ja, en, rel, op_i) in enumerate((('semis', '半導体', 'Semiconductor solutions', semis, 2),
+                                                     ('software', 'インフラ・ソフトウェア', 'Infrastructure software', soft, 6))):
+            q4_op = fy.values[op_i] - nine[key].values[2]
+            margin = q(q4_op / rel.values[0] * 100, 1)
+            margins[key] = (margin, Decimal(str(prev_segments[key]['operatingMargin'])))
+            ev.add(f'numbers.segments[{i}].revenue', rel)
+            ev.add(f'numbers.segments[{i}].operatingMargin', fy, url=fy.url)
+            ev.items.append({**q3_quote, 'field': f'numbers.segments[{i}].operatingMargin'})
+            ev.add(f'numbers.segments[{i}].operatingMargin', rel, calc=f'({fy.raws[op_i]} - {nine[key].raws[2]}) / {rel.raws[0]} * 100', rnd=1)
+            for old, new in (('revenue', 'previous'), ('operatingMargin', 'previousOperatingMargin')):
+                for e in [x for x in previous['evidence'] if x['field'] in (f'numbers.segments[{i}].{old}', f'numbers.segments.{key}.{old}')]:
+                    ev.items.append({**e, 'field': f'numbers.segments[{i}].{new}'})
+            segments.append({'key': key, 'nameJa': ja, 'nameEn': en, 'revenue': float(rel.values[0]), 'previous': float(seg_prev[key]),
+                             'operatingMargin': float(margin), 'previousOperatingMargin': prev_segments[key]['operatingMargin']})
+        numbers['segments'] = segments
+    fy_top = report.get('fyTopFive') if 'topFive' not in report else None
     tiles = [{'label': c('売上高', 'Revenue'), 'value': money_tile(ev, 0, rev, 0, None), 'note': c(f'前年同期比 {sign(yoy, 0)}', f'{sign(yoy, 0)} YoY')}]
     ev.add('tiles[0].note', rev, calc=f'({rev.raws[0]} / {rev.raws[2]} - 1) * 100', rnd=0)
     shown, places, scale = _g().money(ai.values[0], 'USD')
@@ -467,6 +526,12 @@ def avgo(f, url, before_previous, report=None, events=None, previous=None, filin
                       'note': c(f'前年同期は約{t5.values[2]}%', f'About {t5.values[2]}% a year earlier')})
         ev.add('tiles[2].value', t5, url=t5.url)
         ev.add('tiles[2].note', t5, url=t5.url)
+    elif fy_top:
+        tiles.append({'label': c('上位5社への売上比率(通期)', f'Top five end customers (FY{fy_top.raws[2]})'),
+                      'value': c(f'約{fy_top.raws[0]}%', f'~{fy_top.raws[0]}% of FY{fy_top.raws[2]} revenue'),
+                      'note': c(f'FY{fy_top.raws[3]}は約{fy_top.raws[1]}%', f'About {fy_top.raws[1]}% in FY{fy_top.raws[3]}')})
+        ev.add('tiles[2].value', fy_top, url=fy_top.url)
+        ev.add('tiles[2].note', fy_top, url=fy_top.url)
     else:
         tiles.append({'label': c('フリーキャッシュフロー', 'Free cash flow'), 'value': money_tile(ev, 2, fcf, 0, None),
                       'note': c(f'売上の{q(fcf.values[0] / r0 * 100, 0)}%', f'{q(fcf.values[0] / r0 * 100, 0)}% of revenue')})
@@ -481,10 +546,12 @@ def avgo(f, url, before_previous, report=None, events=None, previous=None, filin
     growth_sections = [
         {'key': 'happened', 'text': c((f'半導体部門の売上は{usd(sp)["ja"]}から{usd(s0)["ja"]}へ、{usd(s0 - sp)["ja"]}増えました。' if sp else f'半導体部門の売上は{usd(s0)["ja"]}でした。')
                                       + f'そのうちAI半導体の売上は{usd(ai.values[0])["ja"]}で、{ai_ja}です。'
-                                      + (f'部門の営業利益率は{margins["semis"][1]}%から{margins["semis"][0]}%になりました。' if margins else ''),
+                                      + (f'部門の営業利益率は{margins["semis"][1]}%から{margins["semis"][0]}%になりました。' if margins else '')
+                                      + ('Q4単独の部門利益は、年次報告書(10-K)の通期の数字から、第3四半期までの9か月分(10-Q)を引いて求めています。' if nine_months else ''),
                                       (f'Semiconductor solutions revenue rose from {usd(sp)["en"]} to {usd(s0)["en"]}, up {usd(s0 - sp)["en"]}. ' if sp else f'Semiconductor solutions revenue was {usd(s0)["en"]}. ')
                                       + f'AI semiconductor revenue within it was {usd(ai.values[0])["en"]}, {ai_en}.'
-                                      + (f' The segment operating margin went from {margins["semis"][1]}% to {margins["semis"][0]}%.' if margins else ''))}]
+                                      + (f' The segment operating margin went from {margins["semis"][1]}% to {margins["semis"][0]}%.' if margins else '')
+                                      + (' Q4 segment profit is the annual report\'s (10-K) full year minus the first nine months in the Q3 10-Q.' if nine_months else ''))}]
     soft_prev = seg_prev.get('software')
     if sp and d_total > 0:
         part = q((s0 - sp) / d_total * 100, 0)
@@ -494,13 +561,21 @@ def avgo(f, url, before_previous, report=None, events=None, previous=None, filin
                                                          f'Total revenue rose {usd(d_total)["en"]} from the previous quarter, and about {part}% of that came from this segment.'
                                                          + (f' Infrastructure software also grew from {usd(soft_prev)["en"]} to {usd(soft.values[0])["en"]}' if soft_prev else '')
                                                          + (f', with its operating margin going from {margins["software"][1]}% to {margins["software"][0]}%.' if margins and soft_prev else '.' if soft_prev else ''))})
-    growth_sections.append({'key': 'watch', 'text': c('伸びはAI向けの専用チップとネットワーク製品に集中しています。' + ('売上が大きく増えても、部門の利益率は' + ('少し下がりました。' if margins and margins['semis'][0] < margins['semis'][1] else '大きくは変わっていません。') if margins else ''),
-                                                      'Growth is concentrated in custom AI accelerators and networking.' + (' Even with much higher sales, the segment margin ' + ('edged down.' if margins and margins['semis'][0] < margins['semis'][1] else 'held roughly steady.') if margins else ''))})
+    ai_of_semis = q(ai.values[0] / s0 * 100, 0)
+    ev.add('summary.cards.growth', semis)
+    ev.add('summary.cards.growth', ai, calc=f'{ai.raws[0]} * 1000 / {semis.raws[0]} * 100', rnd=0)
+    margin_ja = ('売上が大きく増えても、部門の利益率は' + ('少し下がりました。' if margins['semis'][0] < margins['semis'][1] else '大きくは変わっていません。')) if margins else ''
+    margin_en = (' Even with much higher sales, the segment margin ' + ('edged down.' if margins['semis'][0] < margins['semis'][1] else 'held roughly steady.')) if margins else ''
+    growth_sections.append({'key': 'watch', 'text': c(f'AI半導体は半導体部門の売上の約{ai_of_semis}%を占め、部門の伸びはほぼAI向けの専用チップとネットワーク製品によるものです。' + margin_ja
+                                                      + '伸びが一つの用途と少数の大口顧客に集中しているため、その顧客の投資計画が変わると、部門の売上と利益率の両方が大きく動きます。',
+                                                      f'AI semiconductors are about {ai_of_semis}% of segment revenue, so the segment\'s growth comes almost entirely from custom AI accelerators and networking.'
+                                                      + margin_en + ' Because growth rests on one use and a few large customers, a change in their investment plans would move both segment revenue and margin sharply.')})
     growth = {'headline': c('半導体部門が伸びを主導', 'Semiconductor solutions led the growth'),
               'chips': [{'tone': 'up', 'text': c(f'部門売上 {sign(change(s0, sp))}', f'Segment revenue {sign(change(s0, sp))}')} if sp else
                         {'tone': 'up', 'text': c(f'部門売上 前年同期比 {sign(change(s0, semis.values[2]))}', f'Segment revenue {sign(change(s0, semis.values[2]))} YoY')}]
                        + ([{'tone': 'down' if margins['semis'][0] < margins['semis'][1] else 'up', 'text': c(f'部門営業利益率 {margins["semis"][1]}% → {margins["semis"][0]}%', f'Segment operating margin {margins["semis"][1]}% → {margins["semis"][0]}%')}]
-                          if margins else [{'tone': 'gold', 'text': c(f'AI半導体 {ai_ja.replace("+", " +")}', f'AI semiconductors +{ai.raws[2 if qoq_ai else 1]}% {"QoQ" if qoq_ai else "YoY"}')}]),
+                          if margins else [{'tone': 'gold', 'text': c(f'AI半導体 {ai_ja.replace("+", " +")}', f'AI semiconductors +{ai.raws[2]}% QoQ' if qoq_ai else f'AI semiconductors {ai_short_en}')}])
+                       + ([{'tone': 'up', 'text': c(f'AI半導体 前期比 +{ai_qoq_text}%', f'AI semiconductors +{ai_qoq_text}% QoQ')}] if margins and not qoq_ai and ai_qoq_text else []),
               'sections': growth_sections}
     om0, om1 = q(op.values[0] / r0 * 100, 1), q(op.values[1] / r1 * 100, 1)
     changes = {
@@ -535,6 +610,39 @@ def avgo(f, url, before_previous, report=None, events=None, previous=None, filin
                                            'A change in the ordering plans of a few large customers can move revenue sharply. The company itself says this concentration increases the risk of quarterly swings in its results.')},
                 {'key': 'means', 'text': c('成長は力強い一方、伸びるほど集中も高まっています。', 'Growth is strong, but the more it grows, the higher the concentration becomes.')},
                 {'key': 'view', 'text': c('次の決算で、上位顧客の比率がさらに上がるかを確かめます。', 'Check in the next report whether the top-customer share rises further.')}]}
+    elif fy_top:
+        # the annual report's FULL-YEAR concentration (FY2026), never shown as a quarter's; the previous quarter's own 10-Q figure, as its
+        # file quoted it, is named as that quarter's
+        dist, risk = report.get('fyDistributor'), report.get('fyRisk')
+        q3_top = prev_quotes.get('tiles[2].value')
+        q3_read = _g_figures().sentence(q3_top['quote'], r'accounted for approximately (\d+)\s?% and \d+\s?% of our net revenue for the fiscal quarter', (1,), unit='text') if q3_top else None
+        prev_q = previous.get('periodQuarter') if previous else None
+        ev.add('summary.cards.caution', fy_top, url=fy_top.url)
+        if dist:
+            ev.add('summary.cards.caution', dist, url=dist.url)
+        if risk:
+            ev.add('summary.cards.caution', risk, url=risk.url)
+        if q3_read:
+            ev.items.append({**q3_top, 'field': 'summary.cards.caution'})
+        y0, y1 = fy_top.raws[2], fy_top.raws[3]
+        caution = {
+            'headline': c(f'通期で売上の約{fy_top.raws[0]}%が上位5社', f'About {fy_top.raws[0]}% of FY{y0} revenue came from the top five customers'),
+            'chips': [{'tone': 'down', 'text': c(f'上位5社(通期) 約{fy_top.raws[1]}% → 約{fy_top.raws[0]}%', f'Top five (full year) ~{fy_top.raws[1]}% → ~{fy_top.raws[0]}%')}]
+                     + ([{'tone': 'gold', 'text': c(f'販売代理店1社(通期) {dist.raws[1]}% → {dist.raws[0]}%', f'One distributor (full year) {dist.raws[1]}% → {dist.raws[0]}%')}] if dist else []),
+            'sections': [
+                {'key': 'happened', 'text': c(f'年次報告書(10-K)によると、FY{y0}通期の売上のうち約{fy_top.raws[0]}%が上位5社の最終顧客向けで、FY{y1}の約{fy_top.raws[1]}%から上がりました。'
+                                              + (f'1社の販売代理店への直接販売も、通期の売上の{dist.raws[0]}%(FY{y1}は{dist.raws[1]}%)を占めています。' if dist else ''),
+                                              f'According to the annual report (10-K), the top five end customers made up about {fy_top.raws[0]}% of FY{y0} revenue, up from about {fy_top.raws[1]}% in FY{y1}.'
+                                              + (f' Direct sales to one distributor were {dist.raws[0]}% of full-year revenue ({dist.raws[1]}% in FY{y1}).' if dist else ''))},
+                {'key': 'watch', 'text': c('会社自身も、この顧客の集中が業績の変動リスクを高めるとしています。少数の大口顧客が発注を減らしたり先送りしたりすると、売上は大きく動きます。'
+                                           + (f'なお、これは通期の数字です。10-Kには四半期ごとの比率は載っておらず、Q{prev_q}単独では約{q3_read.raws[0]}%でした。' if q3_read and prev_q else 'なお、これは通期の数字で、10-Kには四半期ごとの比率は載っていません。'),
+                                           'The company itself says this concentration increases the risk of fluctuations in its results. If a few large customers cut or delay orders, revenue can move sharply.'
+                                           + (f' These are full-year figures: the 10-K gives no quarterly share, and Q{prev_q} alone was about {q3_read.raws[0]}%.' if q3_read and prev_q else ' These are full-year figures; the 10-K gives no quarterly share.'))},
+                {'key': 'means', 'text': c(f'AI向けの売上が伸びるほど、顧客の集中も高まっています。今期はAI半導体が売上の約{q(ai.values[0] / r0 * 100, 0)}%を占め、その傾向はさらに強まっています。',
+                                           f'The more AI revenue grows, the higher the concentration. This quarter AI semiconductors were about {q(ai.values[0] / r0 * 100, 0)}% of revenue, strengthening that trend.')},
+                {'key': 'view', 'text': c('次の四半期報告書(10-Q)で、四半期の上位顧客の比率がさらに上がるかを確かめます。', 'The next quarterly report (10-Q) will show whether the quarterly top-customer share rises further.')}]}
+        ev.add('summary.cards.caution', ai, calc=f'{ai.raws[0]} * 1000 / {rev.raws[0]} * 100', rnd=0)
+        ev.add('summary.cards.caution', rev)
     else:
         ai_share = q(ai.values[0] / r0 * 100, 0)
         # where members can read the customer concentration: the report after the release (a fiscal Q4: the annual 10-K, which states it
@@ -572,8 +680,10 @@ def avgo(f, url, before_previous, report=None, events=None, previous=None, filin
     conclusion = [
         c(f'売上は{usd(r0)["ja"]}で、前期から約{q(qoq, 0)}%増えました。けん引したのはAI半導体({usd(ai.values[0])["ja"]}、{ai_ja})です。',
           f'Revenue was {usd(r0)["en"]}, up about {q(qoq, 0)}% from the previous quarter, led by AI semiconductors ({usd(ai.values[0])["en"]}, {ai_short_en}).'),
-        c(f'一方、調整後粗利益率は{gm1}%から{gm0}%になりました。' + (f'売上の約{report["topFive"].values[0]}%は上位5社の最終顧客です。' if 'topFive' in report else ''),
-          f'Meanwhile, non-GAAP gross margin went from {gm1}% to {gm0}%.' + (f' About {report["topFive"].values[0]}% of revenue came from the top five end customers.' if 'topFive' in report else '')),
+        c(f'一方、調整後粗利益率は{gm1}%から{gm0}%になりました。' + (f'売上の約{report["topFive"].values[0]}%は上位5社の最終顧客です。' if 'topFive' in report else
+                                                               f'年次報告書によると、FY{fy_top.raws[2]}通期の売上の約{fy_top.raws[0]}%が上位5社の最終顧客向けです。' if fy_top else ''),
+          f'Meanwhile, non-GAAP gross margin went from {gm1}% to {gm0}%.' + (f' About {report["topFive"].values[0]}% of revenue came from the top five end customers.' if 'topFive' in report else
+                                                                             f' Per the annual report, about {fy_top.raws[0]}% of FY{fy_top.raws[2]} revenue came from the top five end customers.' if fy_top else '')),
         c(f'会社は次期の売上を約{usd(g.values[0])["ja"]}、そのうちAI半導体を{usd(gai)["ja"]}と見込んでいます。', f'The company expects next-quarter revenue of about {usd(g.values[0])["en"]}, including {usd(gai)["en"]} of AI semiconductor revenue.')]
     return {'tiles': tiles, 'numbers': numbers, 'evidence': ev.items,
             'summary': {'conclusion': conclusion, 'cards': {'growth': growth, 'change': changes, 'caution': caution, 'next': nxt}}}

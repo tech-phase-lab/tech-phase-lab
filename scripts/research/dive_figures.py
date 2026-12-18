@@ -941,6 +941,18 @@ def broadcom_report(t):
                                r'[^.]{0,120}?approximately (\d+)\s?%', (1, 2, 3), unit='percent'),
         'distributor': sentence(t, r'which is a distributor, accounted for (\d+)\s?% and (\d+)\s?% of our net revenue for the fiscal quarter and three fiscal quarters ended '
                                    + MONTHS + r' \d{1,2}, 20\d\d, respectively, and (\d+)\s?% and (\d+)\s?%', (1, 2, 3, 4), unit='percent'),
+        # the annual report (10-K, after a fiscal Q4): the segment note and the customer concentration for the FULL fiscal year only
+        # (Dec 18 2026, Q4 FY2026). The quarter's segment operating income is the year's minus the first three quarters (the Q3 10-Q).
+        'fySegments': sentence(t, r'Semiconductor solutions: (?:Net revenue|Revenue) \$ ([\d,]+) \$ ([\d,]+) \$ [\d,]+ Cost of revenue [\d,]+ [\d,]+ [\d,]+ '
+                                  r'Research and development [\d,]+ [\d,]+ [\d,]+ Selling, general and administrative [\d,]+ [\d,]+ [\d,]+ '
+                                  r'Operating income \$ ([\d,]+) \$ ([\d,]+) \$ [\d,]+ Infrastructure software: (?:Net revenue|Revenue) \$ ([\d,]+) \$ ([\d,]+) \$ [\d,]+ '
+                                  r'Cost of revenue [\d,]+ [\d,]+ [\d,]+ Research and development [\d,]+ [\d,]+ [\d,]+ '
+                                  r'Selling, general and administrative [\d,]+ [\d,]+ [\d,]+ Operating income \$ ([\d,]+) \$ ([\d,]+)', (1, 2, 3, 4, 5, 6, 7, 8)),
+        'fyTopFive': sentence(t, r'We believe aggregate sales through all channels to our top five end customers[^.]{0,80}?accounted for approximately (\d+)\s?% and '
+                                 r'(\d+)\s?% of our (?:net )?revenue for fiscal years (20\d\d) and (20\d\d), respectively', (1, 2, 3, 4), unit='text'),
+        'fyDistributor': sentence(t, r'Direct sales to one semiconductor solutions customer, which is a distributor, accounted for (\d+)\s?% and (\d+)\s?% of our '
+                                     r'(?:net )?revenue for fiscal years (20\d\d) and (20\d\d), respectively', (1, 2, 3, 4), unit='text'),
+        'fyRisk': sentence(t, r'(This customer concentration increases the risk of fluctuations in our results of operations)', (1,), unit='text'),
     }
 
 
