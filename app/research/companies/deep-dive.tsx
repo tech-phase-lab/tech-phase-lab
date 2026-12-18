@@ -1,6 +1,7 @@
 "use client";
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import ProTag from "../pro-experience/pro-tag";
+import AutoDiveHold from "./deep-dive-hold";
 import { deepDiveView, type DeepDiveInput, type DeepDiveView, type ResolvedTheme, type Tile } from "@/lib/research/deep-dive";
 import styles from "./deep-dive.module.css";
 
@@ -19,8 +20,9 @@ function Card({ title, subtitle, children, wide, className }: { title: string; s
     {children}
   </section>;
 }
-function Readings({ items }: { items: string[] }) {
-  return items.length ? <div className={styles.readings}>{items.map((r, i) => <p key={i}><Text>{r}</Text></p>)}</div> : null;
+function Readings({ items, first = false }: { items: string[]; first?: boolean }) {
+  // `first`: the card has nothing above its readings but the title (現金の使い道 on words alone), so they follow it with no gap or rule
+  return items.length ? <div className={`${styles.readings} ${first ? styles.readingsFirst : ""}`}>{items.map((r, i) => <p key={i}><Text>{r}</Text></p>)}</div> : null;
 }
 function Bullets({ items }: { items: string[] }) {
   return items.length ? <ul className={styles.bullets}>{items.map((b, i) => <li key={i}><Text>{b}</Text></li>)}</ul> : null;
@@ -92,6 +94,7 @@ function Theme({ th, wide }: { th: ResolvedTheme; wide: boolean }) {
     {th.kind === "timeline" && <><Bullets items={th.bullets} /><ol className={styles.timeline}>{th.points.map(p => <li key={p.when}><b>{p.when}</b><span>{p.label}</span></li>)}</ol></>}
     {th.kind === "stats3" && <div className={styles.stats}>{th.stats.map(s => <div key={s.label}><span className={styles.label}>{s.label}</span>
       <p><strong className={styles.keep}><Text>{s.value}</Text></strong>{s.note && <small><Text>{s.note}</Text></small>}</p></div>)}</div>}
+    {th.kind === "stats3" && <Bullets items={th.bullets} />}
     <Readings items={th.readings} />
   </Card>;
 }
@@ -103,9 +106,9 @@ function Cycle({ c, wide }: { c: NonNullable<DeepDiveView["cycle"]>; wide: boole
 }
 function Cash({ c, wide }: { c: NonNullable<DeepDiveView["cash"]>; wide: boolean }) {
   return <Card title={c.title} subtitle={c.subtitle} wide={wide}>
-    <div className={`${styles.cashStats} ${wide ? styles.cashWide : ""}`}>{c.stats.map(s => <div key={s.label}><span className={styles.label}>{s.label}</span>
-      <p><strong className={styles.keep}>{s.value}<small>{s.unit}</small></strong>{s.note && <small className={styles.cashNote}><Text>{s.note}</Text></small>}</p></div>)}</div>
-    <Readings items={c.readings} />
+    {c.stats.length > 0 && <div className={`${styles.cashStats} ${wide ? styles.cashWide : ""}`} style={wide ? { gridTemplateColumns: `repeat(${c.stats.length}, minmax(0, 1fr))` } : undefined}>{c.stats.map(s => <div key={s.label}><span className={styles.label}>{s.label}</span>
+      <p><strong className={styles.keep}>{s.value}<small>{s.unit}</small></strong>{s.note && <small className={styles.cashNote}><Text>{s.note}</Text></small>}</p></div>)}</div>}
+    <Readings items={c.readings} first={c.stats.length === 0} />
   </Card>;
 }
 function Branches({ b }: { b: NonNullable<DeepDiveView["branches"]> }) {
@@ -137,7 +140,7 @@ export default function DeepDive({ input, lang }: { input: DeepDiveInput; lang: 
   ];
   return <section className={styles.dive} data-deep-dive="v2">
     <header className={styles.top}>
-      <div className={styles.titleRow}><h2>{view.title}</h2><ProTag /></div>
+      <div className={styles.titleRow}><h2>{view.title}</h2><ProTag />{input.auto && <AutoDiveHold ticker={input.ticker} auto={input.auto} lang={lang} />}</div>
       <p className={styles.sub}>{view.sub}</p>
     </header>
     <Conclusion view={view} lang={lang} />

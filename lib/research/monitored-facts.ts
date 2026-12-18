@@ -11,7 +11,7 @@ import registry from "./providers.json" with { type: "json" };
  * five minutes, which refused the comparison's own warm reads too (allocator log, 07:53–07:56: warm:compare-statistics refused 200 a minute).
  * Now the minute job reads these cards' facts on the warm tier, a few credits a minute at most, and a member's request reads the copies. */
 export const MONITORED_FACTS_TICKERS: readonly string[] = (registry as { ticker: string; scope?: string }[])
-  .filter(p => p.scope !== "earnings").map(p => p.ticker);
+  .filter(p => !p.scope).map(p => p.ticker);
 const MONITORED = new Set(MONITORED_FACTS_TICKERS);
 /** True for a ticker whose facts the minute job keeps (a member's request never calls the provider for it). */
 export const isMonitoredFactsTicker = (ticker: string) => MONITORED.has(ticker);

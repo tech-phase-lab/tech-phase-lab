@@ -205,7 +205,7 @@ class XApiTests(unittest.TestCase):
         self.assertEqual({source["accounts"][0].lower() for source in x_sources},
                          {"tipranks", "wallstengine", "nebiusai", "aistocksavvy", "trade_the_news"})
         self.assertEqual({ticker for source in x_sources for ticker in source["tickers"]},
-                         set(monitor.PROVIDERS) | added)
+                         {t for t, p in monitor.PROVIDERS.items() if p.get("scope") != "notes"} | added)  # Dec 18: Research Note-only companies have no X route
         for source in x_sources:
             if source.get("officialUpdates"):
                 self.assertEqual(source["accounts"], ["nebiusai"])

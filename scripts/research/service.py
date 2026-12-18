@@ -85,6 +85,7 @@ import twelve_allocator
 import twelve_copies
 import logo_requests
 import official_research
+import auto_dive
 import deep_analysis
 import llm_cost
 import member_data_retention
@@ -1019,6 +1020,7 @@ class AutomaticMonitor:
         self.pulse_title_thread = self.supervisor.thread("pulse-titles", self.run_pulse_titles)
         self.official_research_thread = self.supervisor.thread("official-research", self.run_official_research)
         self.deep_analysis_thread = self.supervisor.thread("deep-analysis", self.run_deep_analysis)
+        self.auto_dive_thread = self.supervisor.thread("auto-dive", self.run_auto_dive)
         self.note_article_thread = self.supervisor.thread("research-note-articles", self.run_note_articles)
         self.watch_earnings_thread = self.supervisor.thread("watch-earnings", self.run_watch_earnings)
         self.earnings_patrol_thread = self.supervisor.thread("earnings-patrol", self.run_earnings_patrol)
@@ -1360,6 +1362,18 @@ class AutomaticMonitor:
                 log_publication_failure("deep-analysis-unavailable", exc)
             self.stop_event.wait(10)
 
+    def run_auto_dive(self):
+        # Dec 18 (owner: the deep dive within 30 minutes of a release): its own worker, so a release never waits for the analysis queue.
+        # Off unless RESEARCH_DIVE_AUTO=true (no request of any kind); publishing to members off unless RESEARCH_DIVE_AUTO_PUBLISH_HOURS.
+        while not self.stop_event.is_set():
+            state = "idle"
+            try:
+                auto_dive.publish_due(self.db_path)
+                state = auto_dive.run_once(self.db_path)
+            except Exception as exc:
+                log_publication_failure("auto-dive-unavailable", exc)
+            self.stop_event.wait(5 if state != "idle" else 30)
+
     def deep_analyses(self, query=None):
         """The PRO deep analyses (the site's server checks membership). Optional `kind`, `subject` (a ticker) and `limit` (1-30)
         narrow the answer; anything else is refused with ValueError."""
@@ -1386,7 +1400,7 @@ class AutomaticMonitor:
         if subject is None or not re.fullmatch(r"[A-Z]{1,5}(?:[.-][A-Z]{1,2})?", subject):
             raise ValueError("invalid-subject")
         with deep_analysis.connect(self.db_path) as db:
-            return {"ok": True, "items": deep_analysis.draft_view(db, subject)}
+            return {"ok": True, "items": auto_dive.view(db, subject) + deep_analysis.draft_view(db, subject)}
 
     def wake_publication_workers(self):
         # Notifications are local hints, not publication approval. Every worker
@@ -5537,6 +5551,17 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path in {"/inbox/start", "/inbox/finish"}:
             self.inbox_two_step(path)
+            return
+        if path == "/admin/auto-dive/hold":
+            if not self.editor_authorized():
+                self.send_json(401, {"ok": False, "error": "unauthorized"})
+                return
+            try:
+                self.send_json(200, {"ok": True, **auto_dive.hold(self.app.db_path, self.read_json())})
+            except ValueError as exc:
+                self.send_json(404 if str(exc) == "auto-dive-not-found" else 400, {"ok": False, "error": str(exc)})
+            except Exception:
+                self.send_json(503, {"ok": False, "error": "auto-dive-unavailable"})
             return
         if path == "/admin/event-results/withdraw":
             if not self.editor_authorized():

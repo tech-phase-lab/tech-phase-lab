@@ -15,6 +15,18 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1513845/000110465926094568/tm2622968d1_ex99-1.htm",
    "title": "Nebius Q2 2026 results release (SEC 6-K Exhibit 99.1)",
    "fixture": "tests/fixtures/deep-dive-sources/NBIS/tm2622968d1_ex99-1.txt.gz"
+  },
+  {
+   "key": "M",
+   "url": "https://www.sec.gov/Archives/edgar/data/1513845/000110465925088312/tm2525580d1_6k.htm",
+   "title": "Nebius agreement with Microsoft (SEC 6-K, September 2025)",
+   "fixture": "tests/fixtures/deep-dive-sources/NBIS/tm2525580d1_6k.txt.gz"
+  },
+  {
+   "key": "L25",
+   "url": "https://www.sec.gov/Archives/edgar/data/1513845/000110465925109806/tm2530882d1_ex99-2.htm",
+   "title": "Nebius Q3 2025 letter to shareholders (SEC 6-K Exhibit 99.2)",
+   "fixture": "tests/fixtures/deep-dive-sources/NBIS/tm2530882d1_ex99-2.txt.gz"
   }
  ],
  "quotes": {
@@ -58,6 +70,42 @@
    "source": "L",
    "text": "$12B TCV Signed since the beginning of Q3"
   },
+  "msft": {
+   "source": "M",
+   "text": "the total contract value is about $17.4 billion through 2031. Microsoft may also acquire additional services and/or capacity under the Agreement, which would increase the total contract value to about $19.4 billion."
+  },
+  "msft_term": {
+   "source": "M",
+   "text": "In the event that, following a grace period, Company fails to meet agreed delivery dates for a GPU Service and the Company cannot provide alternative capacity, Microsoft has the right to terminate that GPU Service."
+  },
+  "msft_2025": {
+   "source": "L25",
+   "text": "We are fully on track with the execu-tion of this contract and expect revenue from this deal to start ramping up throughout 2026."
+  },
+  "meta": {
+   "source": "L25",
+   "text": "Our agreement with Meta is valued at approximately $3 billion, with a five-year term."
+  },
+  "nj": {
+   "source": "L",
+   "text": "In New Jersey, we now expect to have delivered more than half of the capacity contracted with Microsoft by the end of the year, with the remaining tranches now scheduled for 2Q27 . In late Q3, DataOne started to retire some of the site's temporary generation ahead of the move to permanent power."
+  },
+  "rpo": {
+   "source": "L",
+   "text": "Remaining performance obligations (R PO) were $38. 7 billion as of the end of September, up 3 % from $37 .5 billion reported at the end of June."
+  },
+  "similar": {
+   "source": "L",
+   "text": "with more than $40 billion of similar committed revenue we see this as a repeatable framewor k."
+  },
+  "plan25": {
+   "source": "L25",
+   "text": "Connected power CYE 2024 CYE 2025 CYE 2026 220 MW 25 MW 800 MW – 1 GW 1 GW >2.5 GW Сontracted power at CYE 2026"
+  },
+  "gw_now": {
+   "source": "L",
+   "text": "We continue to expect to have 5 GW of contracted power by year-end 2026. We now have more than 4 GW contracted"
+  },
   "breakeven": {
    "source": "L",
    "text": "We expect to reach pre-tax breakeven by the end of 2027 ."
@@ -91,6 +139,33 @@
     "rev"
    ],
    "text": "10.38億ドル"
+  },
+  "q2": {
+   "calc": "2",
+   "of": [
+    "nj"
+   ],
+   "text": "2 (2Q27: the second quarter of 2027)"
+  },
+  "rpo_b": {
+   "calc": "38+7/10",
+   "of": [
+    "rpo"
+   ],
+   "given": {
+    "10": "the letter prints $38. 7 billion with a stray space (one decimal)"
+   },
+   "text": "$38.7 billion"
+  },
+  "rpo_prev_b": {
+   "calc": "37+5/10",
+   "of": [
+    "rpo"
+   ],
+   "given": {
+    "10": "the letter prints $37 .5 billion with a stray space (one decimal)"
+   },
+   "text": "$37.5 billion"
   },
   "rev_r": {
    "calc": "980.8",
@@ -287,33 +362,287 @@
      "own",
      "guide"
     ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "ヴァインランド拠点の遅れ",
+     "en": "The Vineland delay"
+    },
+    "subtitle": {
+     "ja": "マイクロソフト向けの専用拠点で残りは来年の第2四半期へ",
+     "en": "Microsoft’s dedicated site; the rest moves to 2Q27"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "昨年",
+       "en": "Last year"
+      },
+      "label": {
+       "ja": "マイクロソフトと2031年までの契約",
+       "en": "Microsoft contract through 2031"
+      }
+     },
+     {
+      "when": {
+       "ja": "今年末",
+       "en": "End of this year"
+      },
+      "label": {
+       "ja": "契約した能力の半分超を引き渡す見込み",
+       "en": "More than half of the capacity delivered"
+      }
+     },
+     {
+      "when": {
+       "ja": "来年の第2四半期",
+       "en": "2Q27"
+      },
+      "label": {
+       "ja": "残りの引き渡し",
+       "en": "The remaining tranches"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "契約額は2031年までで約174億ドル 追加の能力を買えば約194億ドル",
+      "en": "The contract is worth about $17.4B through 2031, about $19.4B with additional capacity"
+     },
+     {
+      "ja": "引き渡し日に間に合わず代わりの能力も用意できない場合はマイクロソフトがその分を解約できる",
+      "en": "If delivery dates are missed without alternative capacity, Microsoft may terminate that tranche"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "昨年は今年を通じて売上が増えると説明しており最大の契約先の専用拠点の遅れが今年の売上を下限に下げた理由の一つと読める",
+      "en": "Last year the company expected revenue to ramp through this year; the delay at its largest customer’s site is one reason this year landed at the low end"
+     },
+     {
+      "ja": "来年の第2四半期の引き渡しがさらにずれるか解約に触れたら最大の契約の前提が変わったと読める",
+      "en": "If 2Q27 deliveries slip again or termination comes up, the largest contract’s premise has changed"
+     }
+    ],
+    "cite": [
+     "msft",
+     "msft_term",
+     "msft_2025",
+     "nj",
+     "q2"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "主な契約先と開示された契約額",
+     "en": "Main customers and disclosed contract values"
+    },
+    "subtitle": {
+     "ja": "マイクロソフトとメタで契約残高の半分を超える規模",
+     "en": "Microsoft and Meta exceed half the backlog"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "マイクロソフト",
+       "en": "Microsoft"
+      },
+      "value": {
+       "ja": "約174億ドル",
+       "en": "about $17.4B"
+      },
+      "note": {
+       "ja": "追加の能力で約194億ドル",
+       "en": "about $19.4B with additional capacity"
+      }
+     },
+     {
+      "label": {
+       "ja": "メタ",
+       "en": "Meta"
+      },
+      "value": {
+       "ja": "約30億ドル",
+       "en": "about $3B"
+      },
+      "note": {
+       "ja": "複数年の契約",
+       "en": "a multi-year contract"
+      }
+     },
+     {
+      "label": {
+       "ja": "契約残高",
+       "en": "Remaining performance obligations"
+      },
+      "value": {
+       "ja": "387億ドル",
+       "en": "$38.7B"
+      },
+      "note": {
+       "ja": "6月末は375億ドル",
+       "en": "$37.5B at end-June"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "開示されたマイクロソフトとメタの契約額は契約残高の半分を超える規模で売上の先行きは少数の大型契約の引き渡しに左右されると読める",
+      "en": "The two disclosed contracts exceed half the backlog; revenue depends on delivering a few large contracts"
+     },
+     {
+      "ja": "会社は同様の確定した売上が400億ドル超あり借入の担保に使えるとしている",
+      "en": "The company says more than $40B of similar committed revenue can back its borrowing"
+     }
+    ],
+    "cite": [
+     "msft",
+     "meta",
+     "rpo",
+     "rpo_b",
+     "rpo_prev_b",
+     "similar"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "計画の変化",
+     "en": "How the plan changed"
+    },
+    "subtitle": {
+     "ja": "電力の確保は増え 売上は後ろへ",
+     "en": "More power secured; revenue later"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "昨年の計画",
+       "en": "Last year’s plan"
+      },
+      "value": {
+       "ja": "2.5ギガワット超",
+       "en": "over 2.5 GW"
+      },
+      "note": {
+       "ja": "今年末の契約済みの電力",
+       "en": "contracted power at end-2026"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "つながった電力",
+         "en": "Connected power"
+        },
+        "value": {
+         "ja": "800メガワット〜1ギガワット",
+         "en": "800 MW–1 GW"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "この計画を上回って確保",
+       "en": "Secured beyond this plan"
+      },
+      "tone": "neutral"
+     },
+     {
+      "title": {
+       "ja": "今の見込み",
+       "en": "Now"
+      },
+      "value": {
+       "ja": "5ギガワット",
+       "en": "5 GW"
+      },
+      "note": {
+       "ja": "今は4ギガワット超",
+       "en": "over 4 GW today"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "今年の売上",
+         "en": "This year’s revenue"
+        },
+        "value": {
+         "ja": "範囲の下限30億ドル",
+         "en": "the $3.0B low end"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "売上は後ろへ",
+       "en": "Revenue later"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "土地と電力の確保は計画を上回って進み最後の稼働が外部の拠点で遅れている形と読める",
+      "en": "Securing land and power ran ahead of plan; the last step, going live, is delayed at outside sites"
+     },
+     {
+      "ja": "つながった電力の数字が示され契約済みの電力に追いつき始めれば計画が売上に変わり始めたと読める",
+      "en": "If connected power is disclosed and starts catching up with contracted power, the plan is turning into revenue"
+     }
+    ],
+    "cite": [
+     "plan25",
+     "gw_now",
+     "guide",
+     "lo"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "来年に向けた契約と利益",
+     "en": "Contracts and profit into next year"
+    },
+    "subtitle": {
+     "ja": "契約は積み上がり 黒字化は来年末の見込み",
+     "en": "Contracts build; breakeven expected by end-2027"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "第3四半期の初めから120億ドルの契約を結んだ",
+      "en": "It has signed $12B of contracts since the start of the third quarter"
+     },
+     {
+      "ja": "会社は2027年末までに税引前の黒字化を見込む",
+      "en": "The company expects pre-tax breakeven by the end of 2027"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "通期の下限から逆算した次期の売上は約10.38億ドルでこれに届かなければ稼働の遅れが続いていると読める",
+      "en": "The full-year low end implies about $1.038B next quarter; falling short would mean delays continue"
+     }
+    ],
+    "cite": [
+     "tcv",
+     "breakeven",
+     "q4"
+    ]
    }
   ],
-  "cycle": {
-   "title": {
-    "ja": "来年に向けたシクリカル",
-    "en": "The cycle into next year"
-   },
-   "subtitle": {
-    "ja": "稼働と契約と利益を見る",
-    "en": "Watch capacity, contracts and profit"
-   },
-   "readings": [
-    {
-     "ja": "第3四半期の初めから120億ドルの契約を結び会社は2027年末までに税引前の黒字化を見込む",
-     "en": "It has signed $12B of contracts since the start of the third quarter and expects pre-tax breakeven by the end of 2027"
-    },
-    {
-     "ja": "通期の下限から逆算した次期の売上は約10.38億ドルでこれに届かなければ稼働の遅れが続いていると読める",
-     "en": "The full-year low end implies about $1.038B next quarter; falling short would mean delays continue"
-    }
-   ],
-   "cite": [
-    "tcv",
-    "breakeven",
-    "q4"
-   ]
-  },
   "branches": [
    {
     "case": "base",

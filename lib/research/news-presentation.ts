@@ -8,6 +8,7 @@ import { MARKETING_SHOWCASE_EN, MARKETING_SHOWCASE_JA } from './marketing-showca
 import { CONCRETE_EVENT } from './wire-stories.ts';
 import { classifyAnnouncement } from './research-note-selection.ts';
 import { sideStory } from './side-stories.ts';
+import { investorIrrelevantOfficial } from './official-noise.ts';
 
 const JAPANESE_CHARACTER = /[\u3040-\u30ff\u3400-\u9fff]/;
 
@@ -72,7 +73,9 @@ function marketingShowcase(item: OfficialUpdate) {
   return [item.translationJa ?? '', shown].some(text => MARKETING_SHOWCASE_JA.test(text));
 }
 // Weekly round-ups, robotaxi service-area changes and third parties' reactions (owner, Dec 13; lib/research/side-stories.ts).
-export const isNotNews = (item: OfficialUpdate) => NOT_NEWS.test(item.title) || NOT_NEWS.test(item.translationJa ?? '') || sideStory(item.title) || sideStory(item.translationJa ?? '') || marketingShowcase(item);
+// Consumer apps, philanthropy, sustainability stories, developer how-tos and policy essays on company sites (owner, Dec 18; official-noise.ts).
+export const isNotNews = (item: OfficialUpdate) => NOT_NEWS.test(item.title) || NOT_NEWS.test(item.translationJa ?? '') || sideStory(item.title) || sideStory(item.translationJa ?? '') || marketingShowcase(item)
+  || investorIrrelevantOfficial(item, companyBlogOrSocial(item));
 
 /** Owner, Dec 15 (「全部弾いてんだろ？」 and 「いい記事まではずすなよ」): a post on a company's own blog or X account is ハイテク速報 news only
  * when it announces something: the Research Note's announcement rules (results and guidance, M&A, contracts and partnerships, buybacks

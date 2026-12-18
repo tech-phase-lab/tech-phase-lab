@@ -128,9 +128,9 @@ test("one issuer article posted at two addresses is one 速報 row (production, 
     google("5558", "https://blog.google/innovation-and-ai/technology/developers-tools/file-slicing-controls/",
       { title: "Introducing file slicing controls in the Gemini API to reduce token costs for large PDFs, Office files, and multimedia",
         translationJa: "Gemini APIにファイルスライス制御を導入、PDFやOfficeファイル等の大容量ファイル処理のトークンコスト削減を実現", publishedAt: "2026-11-23T16:12:00Z", publishedOn: "2026-11-23" }),
-    // A different article on the same site stays.
-    google("5560", "https://blog.google/products/photos/holiday-memories-updates/",
-      { title: "Google Photos launches 11 new updates for holiday memories", translationJa: "Googleフォト、ホリデーメモリー向けに11の新機能", publishedAt: "2026-11-23T17:00:00Z" }),
+    // A different article on the same site stays (Dec 18: a consumer Photos post would no longer be listed at all).
+    google("5560", "https://blog.google/innovation-and-ai/infrastructure-and-cloud/google-cloud/ironwood-tpu-general-availability/",
+      { title: "Google Cloud launches Ironwood TPUs for all customers", translationJa: "Google Cloud、Ironwood TPUを全顧客に提供開始", publishedAt: "2026-11-23T17:00:00Z" }),
   ] };
   for (const lang of ["ja", "en"]) {
     const rows = flashRows(feed, {}, lang).filter(row => row.kind === "news");

@@ -1,5 +1,5 @@
 {
-  "comment": "Prepared Dec 18 for the owner's approval (owner: 「新しいのも今後増やしたい」). NOT enabled: nothing reads this file. Each entry was checked with a read-only public request (plain User-Agent, no bot-protection bypass) from the build sandbox; production's address may be answered differently, so the first production run after adding one must be checked in the research-note-collected log line. To enable: add a providers.json entry with the company's SEC 8-K sources as supplementalSources (like AAPL), `source` as the primary (rss) or as a parallelSources entry with minPollSeconds 600 (news-json), the host to allowedHosts and the articleRule.",
+  "comment": "Prepared Dec 18; the owner approved all 14 candidates the same day and they are now in lib/research/providers.json (SEC 8-K as before, the newsroom below as a parallelSources entry with minPollSeconds 600). Pure Storage now trades as Everpure (NYSE: P). Each was checked with a read-only public request (plain User-Agent, no bot-protection bypass) from the build sandbox; production's address may be answered differently, so the research-note-collected log line must show their rows after deploy. notAvailable lists the companies with no reachable official feed.",
   "candidates": [
     {
       "ticker": "SMCI",
@@ -21,7 +21,8 @@
         "host": "ir.supermicro.com",
         "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
       },
-      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)",
+      "enabled": "2026-12-18"
     },
     {
       "ticker": "CSCO",
@@ -43,7 +44,8 @@
         "host": "investor.cisco.com",
         "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
       },
-      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)",
+      "enabled": "2026-12-18"
     },
     {
       "ticker": "CIEN",
@@ -65,7 +67,8 @@
         "host": "investor.ciena.com",
         "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
       },
-      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)",
+      "enabled": "2026-12-18"
     },
     {
       "ticker": "SNPS",
@@ -87,7 +90,8 @@
         "host": "investor.synopsys.com",
         "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
       },
-      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)",
+      "enabled": "2026-12-18"
     },
     {
       "ticker": "CDNS",
@@ -109,7 +113,8 @@
         "host": "investor.cadence.com",
         "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
       },
-      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)",
+      "enabled": "2026-12-18"
     },
     {
       "ticker": "ENTG",
@@ -131,7 +136,8 @@
         "host": "investor.entegris.com",
         "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
       },
-      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)",
+      "enabled": "2026-12-18"
     },
     {
       "ticker": "RMBS",
@@ -153,7 +159,8 @@
         "host": "investor.rambus.com",
         "pattern": "^/press-releases/press-release-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
       },
-      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)",
+      "enabled": "2026-12-18"
     },
     {
       "ticker": "GLW",
@@ -175,11 +182,12 @@
         "host": "investor.corning.com",
         "pattern": "^/news-and-events/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
       },
-      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)",
+      "enabled": "2026-12-18"
     },
     {
-      "ticker": "PSTG",
-      "name": "Pure Storage (Everpure)",
+      "ticker": "P",
+      "name": "Everpure (formerly Pure Storage)",
       "sector": "storage",
       "change": "add",
       "scope": "earnings",
@@ -197,7 +205,8 @@
         "host": "investor.everpuredata.com",
         "pattern": "^/news-and-events/press-releases/press-release-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
       },
-      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)",
+      "enabled": "2026-12-18"
     },
     {
       "ticker": "NTAP",
@@ -219,7 +228,8 @@
         "host": "investors.netapp.com",
         "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
       },
-      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR); NetApp's article pages answer 200"
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR); NetApp's article pages answer 200",
+      "enabled": "2026-12-18"
     },
     {
       "ticker": "EQIX",
@@ -236,7 +246,8 @@
         "host": "investor.equinix.com",
         "pattern": "^/news-events/press-releases/detail/\\d+/[^/]+/?$"
       },
-      "verified": "2026-12-18: RSS 200 (10+ items, title/link/pubDate, no body), article page 200 with the full release"
+      "verified": "2026-12-18: RSS 200 (10+ items, title/link/pubDate, no body), article page 200 with the full release",
+      "enabled": "2026-12-18"
     },
     {
       "ticker": "INTC",
@@ -253,7 +264,8 @@
         "host": "www.intc.com",
         "pattern": "^/news-events/press-releases/detail/\\d+/[^/]+/?$"
       },
-      "verified": "2026-12-18: RSS 200 (10+ items, title/link/pubDate, no body), article page 200 with the full release"
+      "verified": "2026-12-18: RSS 200 (10+ items, title/link/pubDate, no body), article page 200 with the full release",
+      "enabled": "2026-12-18"
     },
     {
       "ticker": "KLAC",
@@ -270,7 +282,8 @@
         "host": "ir.kla.com",
         "pattern": "^/news-events/press-releases/detail/\\d+/[^/]+/?$"
       },
-      "verified": "2026-12-18: RSS 200 (10+ items, title/link/pubDate, no body), article page 200 with the full release"
+      "verified": "2026-12-18: RSS 200 (10+ items, title/link/pubDate, no body), article page 200 with the full release",
+      "enabled": "2026-12-18"
     },
     {
       "ticker": "SNOW",
@@ -292,7 +305,8 @@
         "host": "investors.snowflake.com",
         "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
       },
-      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)"
+      "verified": "2026-12-18: Q4 press-release JSON 200 with 20 releases and full bodies; robots.txt allows (crawl-delay 10); the article pages answer 403 to a plain request, so the body comes from the list (like ORCL/APH in this PR)",
+      "enabled": "2026-12-18"
     }
   ],
   "notAvailable": [

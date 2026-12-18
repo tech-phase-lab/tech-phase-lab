@@ -21,6 +21,12 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/supplementalfinancialinfor.htm",
    "title": "NVIDIA Q3 FY2027 supplemental financial information (SEC 8-K Exhibit 99.3)",
    "fixture": "tests/fixtures/deep-dive-sources/NVDA/supplementalfinancialinfor.txt.gz"
+  },
+  {
+   "key": "Q",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000101/nvda-20261025.htm",
+   "title": "NVIDIA Q3 FY2027 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/NVDA/nvda-20261025.txt.gz"
   }
  ],
  "quotes": {
@@ -96,6 +102,62 @@
    "source": "R",
    "text": "Revenue $ 115,844 $ 57,006"
   },
+  "cn_geo": {
+   "source": "Q",
+   "text": "China (including Hong Kong) (4) 11,050 2,973"
+  },
+  "us_geo": {
+   "source": "Q",
+   "text": "United States (2) $ 72,899 $ 39,177"
+  },
+  "geo_hq": {
+   "source": "Q",
+   "text": "Revenue by geographic region is designated based on the location of the headquarters of direct customers."
+  },
+  "hopper": {
+   "source": "C",
+   "text": "Shipments of Data Center Hopper products to China during the quarter were $2.4 billion."
+  },
+  "h200stop": {
+   "source": "Q",
+   "text": "we announced that we are no longer shipping H200 into the China market. At present, we are not pursuing licenses to ship a successor to the H200 into the China market."
+  },
+  "h200chg": {
+   "source": "Q",
+   "text": "we incurred a $0.4 billion charge associated with H200 for excess inventory and purchase obligations"
+  },
+  "taiwan": {
+   "source": "Q",
+   "text": "We continue to review certain Taiwan deliveries of controlled products involving one customer to ensure compliance with U.S. export rules and regulations."
+  },
+  "ar2": {
+   "source": "S",
+   "text": "Two direct customers accounted for 18% and 17% of our accounts receivable balance"
+  },
+  "us5": {
+   "source": "Q",
+   "text": "Our top five direct United States-headquartered customers represented 76 % and 85 % of our United States revenue"
+  },
+  "indirect": {
+   "source": "S",
+   "text": "indirect customers include CSPs, neoclouds, frontier labs, enterprises, and public sector entities"
+  },
+  "eq": {
+   "source": "Q",
+   "text": "These include equity investments of $114 billion and equity investment commitments of $20 billion as of October 25, 2026."
+  },
+  "eqfocus": {
+   "source": "C",
+   "text": "Our equity investments are focused on frontier labs, infrastructure financiers, and other private companies"
+  },
+  "eqbuy": {
+   "source": "R",
+   "text": "Purchases of equity securities (15,696) (3,706)"
+  },
+  "eqgain": {
+   "source": "C",
+   "text": "Net gains from equity securities for the third quarter were $1.8 billion, comprised of net gains of $2.8 billion from our publicly held equity securities and a net loss of $1.0 billion from our non-marketable equity securities, including impairment of $1.8 billion."
+  },
   "rev_b": {
    "calc": "115844/1000",
    "of": [
@@ -158,6 +220,73 @@
     "ocf"
    ],
    "text": "58% of operating cash flow returned"
+  },
+  "cn_b": {
+   "calc": "11050/100",
+   "of": [
+    "cn_geo"
+   ],
+   "text": "110.5億ドル"
+  },
+  "cn_prev_b": {
+   "calc": "2973/100",
+   "of": [
+    "cn_geo"
+   ],
+   "text": "29.7億ドル"
+  },
+  "cn_share": {
+   "calc": "11050/115844*100",
+   "of": [
+    "cn_geo",
+    "rev_m"
+   ],
+   "text": "9.5% of revenue"
+  },
+  "us_share": {
+   "calc": "72899/115844*100",
+   "of": [
+    "us_geo",
+    "rev_m"
+   ],
+   "text": "62.9% of revenue"
+  },
+  "us_top": {
+   "calc": "72899/115844*76",
+   "of": [
+    "us_geo",
+    "rev_m",
+    "us5"
+   ],
+   "text": "about 48% of revenue"
+  },
+  "ar_two": {
+   "calc": "18+17",
+   "of": [
+    "ar2"
+   ],
+   "text": "35% of receivables"
+  },
+  "eqbuy_b": {
+   "calc": "15696/100",
+   "of": [
+    "eqbuy"
+   ],
+   "text": "157億ドル"
+  },
+  "eqbuy_prev_b": {
+   "calc": "3706/100",
+   "of": [
+    "eqbuy"
+   ],
+   "text": "37億ドル"
+  },
+  "eqbuy_x": {
+   "calc": "15696/3706",
+   "of": [
+    "eqbuy"
+   ],
+   "text": "4.2 times"
   }
  },
  "copy": {
@@ -420,12 +549,299 @@
      "customers",
      "balance"
     ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "中国向けは見通しから外れている",
+     "en": "China is outside the outlook"
+    },
+    "subtitle": {
+     "ja": "売上はあるが次期以降の前提には入らない",
+     "en": "There is revenue, but it is not in the outlook"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "中国本社の顧客向けの売上",
+       "en": "Revenue from China-headquartered customers"
+      },
+      "value": {
+       "ja": "110.5億ドル",
+       "en": "$11.05B"
+      },
+      "note": {
+       "ja": "売上の9.5% 前年同期は29.7億ドル",
+       "en": "9.5% of revenue; $2.97B a year ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "うち中国へのデータセンター向けホッパーの出荷",
+       "en": "Data Center Hopper shipments to China"
+      },
+      "value": {
+       "ja": "24億ドル",
+       "en": "$2.4B"
+      },
+      "note": {
+       "ja": "今期の出荷",
+       "en": "This quarter"
+      }
+     },
+     {
+      "label": {
+       "ja": "H200の在庫と購入の約束の損失",
+       "en": "H200 charge for inventory and purchase obligations"
+      },
+      "value": {
+       "ja": "4億ドル",
+       "en": "$0.4B"
+      },
+      "note": {
+       "ja": "今年度の累計",
+       "en": "Fiscal year to date"
+      }
+     }
+    ],
+    "bullets": [
+     {
+      "ja": "会社は中国市場へのH200の出荷をやめたと発表し後継品の出荷の許可もいまは求めていない",
+      "en": "The company announced it is no longer shipping H200 into China and is not pursuing licenses for a successor"
+     },
+     {
+      "ja": "地域は直接の顧客の本社の場所で分けており最終的な顧客や出荷先とは違うことがある",
+      "en": "Regions follow the headquarters of direct customers; end customers and shipping locations can differ"
+     },
+     {
+      "ja": "ある顧客が関わる台湾向けの規制対象製品の出荷が米国の輸出規則に沿っているかを調べている",
+      "en": "It is reviewing certain Taiwan deliveries of controlled products involving one customer for compliance with U.S. export rules"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "中国の売上のうちデータセンター向けのホッパーは24億ドルで残りはゲームやネットワークなどの製品と読める",
+      "en": "Of the China revenue, $2.4B was Data Center Hopper; the rest reads as gaming, networking and other products"
+     },
+     {
+      "ja": "会社が中国向けの新しい製品の許可を求め始めたら見通しの外にあった上振れ要因が戻った合図と読む",
+      "en": "If the company starts seeking licenses for a new China product, read it as an upside source returning to the picture"
+     }
+    ],
+    "cite": [
+     "cn_geo",
+     "cn_b",
+     "cn_prev_b",
+     "cn_share",
+     "geo_hq",
+     "hopper",
+     "h200stop",
+     "h200chg",
+     "taiwan"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "売上はごく少数の顧客に集まっている",
+     "en": "Revenue sits with very few customers"
+    },
+    "subtitle": {
+     "ja": "請求先と本社の地域の二つの見方",
+     "en": "Two views: who is billed and where they are based"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "直接の顧客",
+       "en": "Direct customers"
+      },
+      "value": {
+       "ja": "14%・11%・11%",
+       "en": "14%, 11%, 11%"
+      },
+      "note": {
+       "ja": "大口の直接顧客それぞれの売上の比率",
+       "en": "Shares of revenue of the largest direct customers"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "売掛金",
+         "en": "Receivables"
+        },
+        "value": {
+         "ja": "18%と17%",
+         "en": "18% and 17%"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "請求先は少数",
+       "en": "Few billed customers"
+      },
+      "tone": "down"
+     },
+     {
+      "title": {
+       "ja": "米国に本社がある顧客",
+       "en": "U.S.-headquartered customers"
+      },
+      "value": {
+       "ja": "62.9%",
+       "en": "62.9%"
+      },
+      "note": {
+       "ja": "売上に占める比率",
+       "en": "Share of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "米国の上位顧客",
+         "en": "Top U.S. direct customers"
+        },
+        "value": {
+         "ja": "76%",
+         "en": "76%"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "前年同期",
+         "en": "A year ago"
+        },
+        "value": {
+         "ja": "85%",
+         "en": "85%"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "裾野は少し広がった",
+       "en": "The base widened a little"
+      },
+      "tone": "up"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "間接の顧客には大手クラウドやネオクラウドや最先端のAI研究所や企業や公的機関が含まれる",
+      "en": "Indirect customers include cloud providers, neoclouds, frontier labs, enterprises and public sector entities"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "米国の上位の直接顧客の比率が85%から76%に下がり買い手の裾野は少し広がったが売掛金は大口の顧客で35%を占める",
+      "en": "The top U.S. direct customers’ share fell from 85% to 76%, a slightly wider base, but two customers hold 35% of receivables"
+     },
+     {
+      "ja": "売掛金の回収日数が64日からさらに延びたら大口の顧客への支払い条件の緩みが広がっていると読む",
+      "en": "If days sales outstanding lengthen further from 64, read it as looser payment terms for large customers spreading"
+     }
+    ],
+    "cite": [
+     "customers",
+     "ar2",
+     "ar_two",
+     "us_geo",
+     "us_share",
+     "us5",
+     "us_top",
+     "indirect",
+     "ar",
+     "rev_m"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "顧客や取引先への出資が増えている",
+     "en": "Investments in customers and partners are growing"
+    },
+    "subtitle": {
+     "ja": "今期の株式の購入は前年同期の約4.2倍",
+     "en": "Equity purchases this quarter were about 4.2 times a year ago"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "株式などへの出資",
+       "en": "Equity investments"
+      },
+      "value": {
+       "ja": "1,140億ドル",
+       "en": "$114B"
+      },
+      "note": {
+       "ja": "出資の約束は別に200億ドル",
+       "en": "Plus $20B of investment commitments"
+      }
+     },
+     {
+      "label": {
+       "ja": "今期の株式の購入",
+       "en": "Equity purchases this quarter"
+      },
+      "value": {
+       "ja": "157億ドル",
+       "en": "$15.7B"
+      },
+      "note": {
+       "ja": "前年同期は37億ドル",
+       "en": "$3.7B a year ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "非上場株の減損",
+       "en": "Impairment on non-marketable equity"
+      },
+      "value": {
+       "ja": "18億ドル",
+       "en": "$1.8B"
+      },
+      "note": {
+       "ja": "上場株の評価益は28億ドル",
+       "en": "$2.8B of gains on publicly held equity"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社は出資先を最先端のAI研究所やインフラの資金の出し手などと説明しており製品を買う側の会社が含まれると読める",
+      "en": "The company names frontier labs and infrastructure financiers as its focus, so buyers of its products are among the investees"
+     },
+     {
+      "ja": "非上場株の減損が続くか出資の約束が増え続けたら需要を自社の資金で支える度合いが強まっている合図と読む",
+      "en": "If impairments on private holdings continue or commitments keep growing, read it as demand leaning more on the company’s own money"
+     }
+    ],
+    "cite": [
+     "eq",
+     "eqfocus",
+     "eqbuy",
+     "eqbuy_b",
+     "eqbuy_prev_b",
+     "eqbuy_x",
+     "eqgain"
+    ]
    }
   ],
   "cycle": {
    "title": {
-    "ja": "次期のシクリカル",
-    "en": "The cycle next quarter"
+    "ja": "次期に同時に起きる変化",
+    "en": "Changes landing together next quarter"
    },
    "subtitle": {
     "ja": "伸びの鈍化と利益率と在庫を見る",
@@ -452,16 +868,12 @@
     "ja": "営業キャッシュフローの約58%を株主還元に",
     "en": "About 58% of operating cash flow went back to shareholders"
    },
-   "notes": [
-    {
-     "key": "freeCashFlow",
-     "note": {
-      "ja": "株主還元は過去最高の281億ドル",
-      "en": "record $28.1B returned to shareholders"
-     }
-    }
-   ],
+   "notes": [],
    "readings": [
+    {
+     "ja": "株主還元は自社株買いと配当で過去最高の281億ドルだった",
+     "en": "A record $28.1B went back to shareholders through buybacks and dividends"
+    },
     {
      "ja": "自社株買いの残り枠2,273億ドルを2028年度中に使う計画でフリーキャッシュフローが今期並みでは足りない計算と読める",
      "en": "The $227.3B left in the buyback is planned for use through fiscal 2028; at this quarter’s free cash flow, that would not be enough"

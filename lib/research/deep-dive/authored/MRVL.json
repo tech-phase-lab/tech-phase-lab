@@ -28,6 +28,12 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1835632/000119312526442714/d81187dex991.htm",
    "title": "Marvell and Lumentum combination announcement (SEC 8-K Exhibit 99.1)",
    "fixture": "tests/fixtures/deep-dive-sources/MRVL/d81187dex991.txt.gz"
+  },
+  {
+   "key": "Q",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000034/mrvl-20261031.htm",
+   "title": "Marvell Q3 FY2027 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/MRVL/mrvl-20261031.txt.gz"
   }
  ],
  "quotes": {
@@ -82,6 +88,54 @@
   "ret": {
    "source": "P",
    "text": "$776M Operating cash flow Up 33% y/y · Up 28% q/q $254M Returned to shareholders $200M buybacks · $54M dividends"
+  },
+  "cust": {
+   "source": "Q",
+   "text": "Direct Customer: Customer A 22% 11% 18% 14% Distributor: Distributor A 46% 38% 45% 36%"
+  },
+  "distnote": {
+   "source": "Q",
+   "text": "believe these distributors' sales to diverse end customers and geographies further serve to mitigate our exposure to credit risk"
+  },
+  "rev3": {
+   "source": "Q",
+   "text": "$ 3,155.2 $ 2,074.5 $ 8,312.3 $ 5,975.9"
+  },
+  "prepay": {
+   "source": "Q",
+   "text": "Prepayments on supply capacity reservation agreements $ 742.5 $ 278.8"
+  },
+  "commit": {
+   "source": "Q",
+   "text": "supply capacity reservation payment commitments with foundries, substrate partners, and test and assembly partners"
+  },
+  "forfeit": {
+   "source": "Q",
+   "text": "if we do not meet such target quantities, we may forfeit a proportional portion of our advance payments."
+  },
+  "inv10q": {
+   "source": "Q",
+   "text": "Inventories 1,640.7 1,388.0"
+  },
+  "capex9": {
+   "source": "Q",
+   "text": "Purchases of property and equipment ( 463.9 ) ( 239.8 )"
+  },
+  "nvda": {
+   "source": "Q",
+   "text": "Marvell and NVIDIA Corporation (\"NVIDIA\") announced a strategic partnership to connect our custom XPUs and compatible scale-up networking with NVIDIA's AI infrastructure ecosystem. On March 31, 2026, we completed the issuance of Series A Convertible Preferred Stock to NVIDIA for an aggregate purchase price of $2.0 billion."
+  },
+  "conv": {
+   "source": "Q",
+   "text": "at an initial conversion price of approximately $ 91.84 per share into an aggregate maximum of approximately 21.8 million shares of common stock"
+  },
+  "celes": {
+   "source": "Q",
+   "text": "the Company completed the acquisition of Celestial AI, Inc. (\"Celestial\"), a provider of a Photonic Fabric TM technology platform purpose-built for next-generation scale-up interconnect."
+  },
+  "contingent": {
+   "source": "Q",
+   "text": "Change in fair value of contingent consideration liability 386.1"
   },
   "dc_share": {
    "calc": "(2650.4-2171.5)/(3155.2-2739.3)*100",
@@ -138,6 +192,85 @@
     "own"
    ],
    "text": "67%"
+  },
+  "a_now": {
+   "calc": "3155.2*22/100/100",
+   "of": [
+    "cust",
+    "rev3"
+   ],
+   "text": "約6.9億ドル"
+  },
+  "a_ya": {
+   "calc": "2074.5*11/100/100",
+   "of": [
+    "cust",
+    "rev3"
+   ],
+   "text": "約2.3億ドル"
+  },
+  "pp_b": {
+   "calc": "742.5/100",
+   "of": [
+    "prepay"
+   ],
+   "text": "7.43億ドル"
+  },
+  "pp_prev_b": {
+   "calc": "278.8/100",
+   "of": [
+    "prepay"
+   ],
+   "text": "2.79億ドル"
+  },
+  "pp_x": {
+   "calc": "742.5/278.8",
+   "of": [
+    "prepay"
+   ],
+   "text": "2.7 times"
+  },
+  "inv_b": {
+   "calc": "1640.7/100",
+   "of": [
+    "inv10q"
+   ],
+   "text": "16.41億ドル"
+  },
+  "inv_ye_b": {
+   "calc": "1388.0/100",
+   "of": [
+    "inv10q"
+   ],
+   "text": "13.88億ドル"
+  },
+  "cx9_b": {
+   "calc": "463.9/100",
+   "of": [
+    "capex9"
+   ],
+   "text": "4.64億ドル"
+  },
+  "cx9_ya_b": {
+   "calc": "239.8/100",
+   "of": [
+    "capex9"
+   ],
+   "text": "2.40億ドル"
+  },
+  "nv_m": {
+   "calc": "21.8*100",
+   "of": [
+    "conv"
+   ],
+   "text": "約2,180万株"
+  },
+  "cont_b": {
+   "calc": "386.1/100",
+   "of": [
+    "contingent"
+   ],
+   "text": "3.86億ドル"
   }
  },
  "copy": {
@@ -400,6 +533,209 @@
      "close",
      "eps31"
     ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "一社の直接顧客が売上の22%に",
+     "en": "One direct customer at 22% of revenue"
+    },
+    "subtitle": {
+     "ja": "直接の大口の比率は一年で倍に",
+     "en": "The large direct customer’s share doubled in a year"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "直接の顧客A",
+       "en": "Direct customer A"
+      },
+      "value": {
+       "ja": "売上の22%",
+       "en": "22% of revenue"
+      },
+      "note": {
+       "ja": "前年同期は11% 約2.3億ドルから約6.9億ドルへ",
+       "en": "11% a year ago; about $0.23B to about $0.69B"
+      }
+     },
+     {
+      "label": {
+       "ja": "販売代理店A",
+       "en": "Distributor A"
+      },
+      "value": {
+       "ja": "売上の46%",
+       "en": "46% of revenue"
+      },
+      "note": {
+       "ja": "前年同期は38% 代理店の先は多数の最終顧客",
+       "en": "38% a year ago; it sells on to many end customers"
+      }
+     },
+     {
+      "label": {
+       "ja": "今年の累計での顧客A",
+       "en": "Customer A year to date"
+      },
+      "value": {
+       "ja": "売上の18%",
+       "en": "18% of revenue"
+      },
+      "note": {
+       "ja": "前年の同じ期間は14%",
+       "en": "14% in the same period last year"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "販売代理店を通さない直接の顧客が一年で比率を倍にしたのは特定の顧客向けの大型案件が量産に入ったことを示すと読める 製品と顧客の対応は開示されていない",
+      "en": "A direct customer doubling its share in a year points to a large program entering volume; products and customers are not matched in the filing"
+     },
+     {
+      "ja": "顧客Aの比率が22%で止まりほかの顧客の比率が上がれば伸びが複数の顧客に広がり上がり続ければ一社の計画への依存が強まったと読む",
+      "en": "If customer A stays near 22% while others rise, growth is spreading; if it keeps rising, dependence on one plan grows"
+     }
+    ],
+    "cite": [
+     "cust",
+     "rev3",
+     "a_now",
+     "a_ya",
+     "distnote"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "供給枠への前払いが約2.7倍に",
+     "en": "Capacity prepayments up about 2.7 times"
+    },
+    "subtitle": {
+     "ja": "会社が工場や基板の枠に前払いしている",
+     "en": "Marvell is prepaying for foundry and substrate capacity"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "供給枠の予約への前払い",
+       "en": "Prepayments on capacity reservations"
+      },
+      "value": {
+       "ja": "7.43億ドル",
+       "en": "$743M"
+      },
+      "note": {
+       "ja": "年度の初めは2.79億ドル",
+       "en": "$279M at the start of the year"
+      }
+     },
+     {
+      "label": {
+       "ja": "在庫",
+       "en": "Inventory"
+      },
+      "value": {
+       "ja": "16.41億ドル",
+       "en": "$1.641B"
+      },
+      "note": {
+       "ja": "年度の初めは13.88億ドル",
+       "en": "$1.388B at the start of the year"
+      }
+     },
+     {
+      "label": {
+       "ja": "今年の累計の設備投資",
+       "en": "Capex year to date"
+      },
+      "value": {
+       "ja": "4.64億ドル",
+       "en": "$464M"
+      },
+      "note": {
+       "ja": "前年の同じ期間は2.40億ドル",
+       "en": "$240M a year earlier"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "約束にはファウンドリーや基板や検査と組立の取引先の枠の予約が含まれ上流の生産能力が取り合いになっていることを示す材料と読める",
+      "en": "Commitments include reservations with foundries, substrate and test partners, a sign upstream capacity is contested"
+     },
+     {
+      "ja": "決められた量を買えないと前払いの一部を失う決まりで売上の伸びが鈍るのに前払いと在庫だけが増えれば確保が需要より先行したと読む",
+      "en": "Missing target quantities can forfeit part of the prepayment; if growth slows while prepayments and inventory rise, buying has run ahead"
+     }
+    ],
+    "cite": [
+     "prepay",
+     "pp_b",
+     "pp_prev_b",
+     "pp_x",
+     "commit",
+     "forfeit",
+     "inv10q",
+     "inv_b",
+     "inv_ye_b",
+     "capex9",
+     "cx9_b",
+     "cx9_ya_b"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "エヌビディアの出資と買収の成果連動",
+     "en": "NVIDIA’s investment and an earn-out"
+    },
+    "subtitle": {
+     "ja": "将来の株数の増加要因を並べる",
+     "en": "Sources of future share growth"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "エヌビディアとはカスタムの演算チップとスケールアップのネットワークをエヌビディアのAIインフラにつなぐ提携を結び優先株を20億ドルで発行した",
+      "en": "Marvell partnered with NVIDIA to connect its custom XPUs and scale-up networking to NVIDIA’s AI ecosystem and sold it $2.0B of preferred stock"
+     },
+     {
+      "ja": "優先株は一株あたり約91.84ドルで普通株に転換でき最大で約2,180万株になる",
+      "en": "The preferred converts at about $91.84 a share, up to about 21.8 million common shares"
+     },
+     {
+      "ja": "ラック内の光接続の技術を持つセレスティアルAIを買収し成果連動の負債の評価の変動が今年の累計で会計上の利益を3.86億ドル押し下げた",
+      "en": "It acquired Celestial AI for scale-up photonic interconnect; earn-out remeasurement cut GAAP profit by $386M year to date"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "エヌビディアの出資は提携とセットでラック内の接続でマーベルの技術を使う関係を資本でも結んだものと読める",
+      "en": "NVIDIA’s investment pairs with the partnership, tying the scale-up relationship with capital"
+     },
+     {
+      "ja": "成果連動の負債が増え続ければ光接続の売上が目標に近づいていると読める一方で統合後の一株あたりの利益は株数の増加を差し引いて見る必要がある",
+      "en": "A rising earn-out liability means photonic revenue is nearing targets, while post-deal per-share profit must allow for more shares"
+     }
+    ],
+    "cite": [
+     "nvda",
+     "conv",
+     "nv_m",
+     "celes",
+     "contingent",
+     "cont_b"
+    ]
    }
   ],
   "mix": {
@@ -415,8 +751,8 @@
   },
   "cycle": {
    "title": {
-    "ja": "来年度に向けたシクリカル",
-    "en": "The cycle into next year"
+    "ja": "加速の裏側の在庫と設備",
+    "en": "Inventory and capacity behind the acceleration"
    },
    "subtitle": {
     "ja": "伸びの加速と粗利益率と在庫を見る",
@@ -443,15 +779,7 @@
     "ja": "自社株買いは四半期2億ドルで一定",
     "en": "Buybacks steady at $200M a quarter"
    },
-   "notes": [
-    {
-     "key": "operating",
-     "note": {
-      "ja": "前期比28%増",
-      "en": "up 28% from last quarter"
-     }
-    }
-   ],
+   "notes": [],
    "readings": [
     {
      "ja": "営業キャッシュフローが増えても還元は2.54億ドルにとどまり現金は買収と投資に回っていると読める",

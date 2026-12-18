@@ -292,7 +292,8 @@ class ResearchServiceTests(unittest.TestCase):
             # Dec 7: the daily off-site backup (returns at once unless TECH_PHASE_EXTERNAL_BACKUP_ENABLED=true).
             # Dec 7: the feed watchdog (created by PR #1228 but never started until start() started from the registry).
             # Dec 17: SK hynix and Samsung buyback filings from DART's RSS (returns at once unless OWNERSHIP_DATA_ENABLED=true).
-            self.assertEqual(len(observed), 42 + app.translation_workers)
+            # Dec 18: the automatic 決算の深掘り (auto_dive.py; idle unless RESEARCH_DIVE_AUTO=true).
+            self.assertEqual(len(observed), 43 + app.translation_workers)
             self.assertEqual(len(observed), len(app.supervisor.threads))
             self.assertTrue(all(observed))
 
@@ -377,7 +378,7 @@ class ResearchServiceTests(unittest.TestCase):
         legacy = ",".join(service.LEGACY_FULL_TICKERS)
         with patch.dict(os.environ, {"RESEARCH_TICKERS": legacy}, clear=False):
             app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
-        self.assertEqual(len(app.tickers), 50)
+        self.assertEqual(len(app.tickers), 61)  # Dec 18: 50 and the 11 Research Note-only companies
         self.assertIn("BE", app.tickers)
         self.assertEqual(set(app.tickers), set(monitor.PROVIDERS))
         # Oct 11: the 22-company list written before the additions also means all.

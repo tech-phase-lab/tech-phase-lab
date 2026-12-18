@@ -5,6 +5,30 @@
  "note": "Hand-written 決算の深掘り words for CoreWeave Q3 2026 (draft of Dec 18, independently number-checked). The quarterly outlook given orally was not available; next quarter is derived from the full-year range. Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
  "sources": [
   {
+   "key": "C1",
+   "url": "https://www.sec.gov/Archives/edgar/data/1769628/000119312525216497/d17274d8k.htm",
+   "title": "CoreWeave agreement with OpenAI (SEC 8-K, September 2025)",
+   "fixture": "tests/fixtures/deep-dive-sources/CRWV/d17274d8k.txt.gz"
+  },
+  {
+   "key": "C3",
+   "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962825000050/crwv-20250925.htm",
+   "title": "CoreWeave order form with Meta (SEC 8-K, September 2025)",
+   "fixture": "tests/fixtures/deep-dive-sources/CRWV/crwv-20250925.txt.gz"
+  },
+  {
+   "key": "C2",
+   "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000154/crwv-20260331.htm",
+   "title": "CoreWeave order form with Meta (SEC 8-K, March 2026)",
+   "fixture": "tests/fixtures/deep-dive-sources/CRWV/crwv-20260331.txt.gz"
+  },
+  {
+   "key": "R1",
+   "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000220/coreweave1q26earningspress.htm",
+   "title": "CoreWeave Q1 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/CRWV/coreweave1q26earningspress.txt.gz"
+  },
+  {
    "key": "R",
    "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000461/coreweave3q26earningspress.htm",
    "title": "CoreWeave Q3 2026 results release (SEC 8-K Exhibit 99.1)",
@@ -67,6 +91,42 @@
   "backlog_prev": {
    "source": "R2",
    "text": "Revenue backlog 1 was approximately $104 billion as of June 30, 2026."
+  },
+  "fund": {
+   "source": "R",
+   "text": "Raised approximately $4.2 billion through an upsized offering of convertible senior notes ◦ Established inaugural at-the-market equity program for up to 35 million shares of Class A common stock ◦ Closed the $2.6 billion DDTL 5.5 Facility, CoreWeave's first financing facility designed to support shorter-duration customer contracts"
+  },
+  "capexg": {
+   "source": "R",
+   "text": "capital expenditures of $37 billion to $39 billion, raising the low end of our prior guidance range of $35 billion to $39 billion. This is as a result of our expectation to deploy infrastructure and deliver it to customers sooner than planned."
+  },
+  "meta1": {
+   "source": "C3",
+   "text": "Meta has initially committed to pay the Company up to approximately $14.2 billion through December 14, 2031 under the Order Form"
+  },
+  "meta2": {
+   "source": "C2",
+   "text": "Meta has initially committed to pay the Company approximately $21 billion, inclusive of (i) access to new computing capacity under the Order Form through December 20, 2032"
+  },
+  "oai": {
+   "source": "C1",
+   "text": "OpenAI has committed to pay the Company up to approximately $6.5 billion through May 31, 2031 under the Order Form."
+  },
+  "few": {
+   "source": "Q",
+   "text": "We anticipate that we will continue to derive a significant portion of our revenue from a limited number of customers for the foreseeable future, and in some cases, the portion of our revenue attributable to certain customers may increase in the future."
+  },
+  "ddtl4": {
+   "source": "R1",
+   "text": "an $8.5 billion non-recourse 2 investment grade rated delayed draw term loan facility priced with a floating rate tranche of SOFR + 2.25%"
+  },
+  "notes": {
+   "source": "Q",
+   "text": "$2.8 billion aggregate principal amount of 2031 9.75% Senior Notes"
+  },
+  "livedelay": {
+   "source": "Q",
+   "text": "we anticipate that cost of revenue may fluctuate as a percentage of revenue in the future due to the timing of when data centers go live, including any delays in the availability of data centers that we lease or own"
   },
   "cust": {
    "source": "Q",
@@ -385,6 +445,251 @@
      "backlog_prev",
      "cust"
     ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "お金の集め方",
+     "en": "How it raises money"
+    },
+    "subtitle": {
+     "ja": "顧客の契約を担保にした借入が中心",
+     "en": "Mostly borrowing secured by customer contracts"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "今期は転換社債で約42億ドルを集めた",
+      "en": "It raised about $4.2B in convertible notes this quarter"
+     },
+     {
+      "ja": "最大3,500万株の新株を市場で売る仕組みを作った",
+      "en": "It set up a program to issue up to 35 million new shares in the market"
+     },
+     {
+      "ja": "短い契約向けの26億ドルの借入枠を新たに作った",
+      "en": "It closed a new $2.6B facility for shorter contracts"
+     },
+     {
+      "ja": "予定より早く引き渡す見込みとして通期の設備投資を370億ドル〜390億ドルに引き上げた",
+      "en": "Full-year capital spending was raised to $37B–$39B on expected earlier deliveries"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "新株を売る仕組みを作ったことは借入だけでなく株式でも集める選択肢を用意したと読める",
+      "en": "The share program adds equity as an option beside borrowing"
+     }
+    ],
+    "cite": [
+     "fund",
+     "capexg"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "主な顧客と開示された契約額",
+     "en": "Main customers and disclosed contract values"
+    },
+    "subtitle": {
+     "ja": "名前と金額が出ている大型の注文",
+     "en": "Large orders with names and values"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "メタ",
+       "en": "Meta"
+      },
+      "value": {
+       "ja": "最大約142億ドル",
+       "en": "up to about $14.2B"
+      },
+      "note": {
+       "ja": "2031年12月まで",
+       "en": "through December 2031"
+      }
+     },
+     {
+      "label": {
+       "ja": "メタの新しい注文",
+       "en": "Meta, new order"
+      },
+      "value": {
+       "ja": "約210億ドル",
+       "en": "about $21B"
+      },
+      "note": {
+       "ja": "2032年12月までの新しい能力など",
+       "en": "new capacity through December 2032 and more"
+      }
+     },
+     {
+      "label": {
+       "ja": "オープンAI",
+       "en": "OpenAI"
+      },
+      "value": {
+       "ja": "最大約65億ドル",
+       "en": "up to about $6.5B"
+      },
+      "note": {
+       "ja": "2031年5月まで",
+       "en": "through May 2031"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社は少数の顧客から売上の大きな部分を得る状態が続き特定の顧客の比率は上がる可能性もあるとしている",
+      "en": "The company expects a large share of revenue to keep coming from a few customers, possibly rising for some"
+     },
+     {
+      "ja": "新しい大口顧客が金額つきで加われば集中が薄まる側に傾くと読める",
+      "en": "A new large customer with a disclosed value would dilute the concentration"
+     }
+    ],
+    "cite": [
+     "meta1",
+     "meta2",
+     "oai",
+     "few"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "借入の金利は担保で決まる",
+     "en": "Borrowing costs follow the collateral"
+    },
+    "subtitle": {
+     "ja": "同じ設備の借入でも担保にする契約で金利が違う",
+     "en": "The same equipment, different rates by collateral"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "顧客の契約を担保にした借入",
+       "en": "Loans secured by customer contracts"
+      },
+      "value": {
+       "ja": "変動金利+2.25%",
+       "en": "floating +2.25%"
+      },
+      "note": {
+       "ja": "相手は投資適格",
+       "en": "investment-grade counterparties"
+      },
+      "rows": [],
+      "verdict": {
+       "ja": "金利が低い",
+       "en": "Lower rate"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "会社の信用で借りる社債",
+       "en": "Senior notes on the company’s own credit"
+      },
+      "value": {
+       "ja": "9.75%",
+       "en": "9.75%"
+      },
+      "note": {
+       "ja": "2031年満期",
+       "en": "due 2031"
+      },
+      "rows": [],
+      "verdict": {
+       "ja": "金利が高い",
+       "en": "Higher rate"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "顧客の幅を広げ会社自身の信用で借りる比重が増えるほど借入の金利は上がる構図と読める",
+      "en": "The more it borrows on its own credit to serve a wider customer base, the higher its borrowing costs"
+     }
+    ],
+    "cite": [
+     "ddtl4",
+     "notes"
+    ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "データセンターの稼働の時期",
+     "en": "When data centers go live"
+    },
+    "subtitle": {
+     "ja": "建物の遅れは売上の時期に効く",
+     "en": "Building delays move revenue"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "今期",
+       "en": "This quarter"
+      },
+      "label": {
+       "ja": "稼働電力を200メガワット超増やした",
+       "en": "Added over 200 MW of active power"
+      }
+     },
+     {
+      "when": {
+       "ja": "今年末",
+       "en": "Year-end"
+      },
+      "label": {
+       "ja": "稼働電力1.85ギガワット超の見込み",
+       "en": "Over 1.85 GW active expected"
+      }
+     },
+     {
+      "when": {
+       "ja": "通期",
+       "en": "Full year"
+      },
+      "label": {
+       "ja": "予定より早い引き渡しで設備投資を引き上げ",
+       "en": "Capex raised on earlier deliveries"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "会社は売上原価の比率が借りる拠点や自社の拠点の稼働の遅れで動きうるとしている",
+      "en": "The company says cost of revenue can swing with delays at leased or owned data centers"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "年末の稼働電力が1.85ギガワットに届かなければ引き渡しの遅れが再び売上の時期を後ろにずらし始めたと読める",
+      "en": "If year-end power misses 1.85 GW, delivery delays are pushing revenue back again"
+     }
+    ],
+    "cite": [
+     "power",
+     "yearend",
+     "capexg",
+     "livedelay"
+    ]
    }
   ],
   "cycle": {
@@ -417,15 +722,7 @@
     "ja": "営業キャッシュフローは増えたが設備投資がはるかに大きい",
     "en": "Operating cash flow rose, but capital spending is far larger"
    },
-   "notes": [
-    {
-     "key": "operating",
-     "note": {
-      "ja": "前期比 +190.9%",
-      "en": "+190.9% from last quarter"
-     }
-    }
-   ],
+   "notes": [],
    "readings": [
     {
      "ja": "設備投資を借入と前払いで賄う形が続き利息の負担が利益を上回る状態はしばらく続くと読める",

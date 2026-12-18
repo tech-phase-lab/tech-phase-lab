@@ -352,6 +352,9 @@ def sync(db, reference):
                 title = heading[0].strip()
                 db.execute('UPDATE sources SET title=? WHERE url=? AND sha256=? AND title IS NULL',
                            (title,row['url'],row['sha256']))
+        # Companies collected for the Research Note only (scope "notes", Dec 18) publish nothing to the news feed.
+        if monitor.PROVIDERS.get(row['ticker'], {}).get('scope') == 'notes':
+            continue
         # Earnings-only companies (scope "earnings") publish their results releases only.
         if monitor.PROVIDERS.get(row['ticker'], {}).get('scope') == 'earnings' and not sec:
             import release_watch

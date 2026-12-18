@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { deepDiveView, parseDeepCopy, parseDeepFacts, derive, factsFromDive, mergeFacts } from '../lib/research/deep-dive.ts';
-import { deepDiveAllowed, ownerViewer, DEEP_DIVE_PRO_VISIBLE } from '../lib/research/deep-dive-access.ts';
+import { autoDiveMemberAllowed, deepDiveAllowed, ownerViewer, DEEP_DIVE_PRO_VISIBLE } from '../lib/research/deep-dive-access.ts';
 import { diveDepth, oldShape } from '../lib/research/company-earnings-live.ts';
 import { validateCompanyDive, DIVE_TICKERS } from '../lib/research/company-dive.ts';
 import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } from '../lib/membership/entitlements.ts';
@@ -98,8 +98,12 @@ test('the new section: the owner accounts always (not in the FREE preview); PRO 
 
 test('members read only the approved words: the loader puts the approved sample first and gives a model\'s words to the owner only', () => {
   const server = fs.readFileSync(new URL('../lib/research/deep-dive.server.ts', import.meta.url), 'utf8');
-  assert.match(server, /copy = approved \?\? \(owner \? copy : null\);/);
+  assert.match(server, /copy = approved \?\? \(owner \|\| published \? copy : null\);/);
   assert.match(server, /deepDiveAllowed\(member, ticker, now\)/);
+  // a company not listed opens to members only through an automatic draft the monitor published (auto_dive.py), with its words
+  assert.match(server, /if \(!listed && !autoDiveMemberAllowed\(member, now\)\) return null;/);
+  assert.match(server, /if \(!listed && !\(published && copy\)\) return null;/);
+  assert.match(server, /published = fromMonitor\.memberVisible;/);
   assert.equal(muCopy.headline.ja, '売上とEPSは予想超え 伸びは加速');
 });
 
@@ -155,4 +159,57 @@ test('hand-written words (deep-dive/authored): the site keeps every part of ever
   }
   // owner, Dec 18: the 21 others stay owner-only until the owner approves them
   assert.deepEqual(DEEP_DIVE_PRO_VISIBLE, ['MU']);
+});
+
+test('automatic drafts (auto_dive.py): only PRO members, never FREE, signed-out or the owner\'s FREE preview, and the monitor decides when', () => {
+  const pro = { status: 'signed-in', plan: 'pro', userId: 'user_member', accessExpiresAt: Date.now() + 3_600_000 };
+  assert.equal(autoDiveMemberAllowed(pro), true);
+  assert.equal(autoDiveMemberAllowed({ ...pro, accessExpiresAt: Date.now() - 1 }), false);
+  assert.equal(autoDiveMemberAllowed({ status: 'signed-in', plan: 'free', userId: 'user_free' }), false);
+  assert.equal(autoDiveMemberAllowed({ status: 'signed-out', plan: 'free' }), false);
+  assert.equal(autoDiveMemberAllowed({ status: 'signed-in', plan: 'pro', userId: OWNER_ACCOUNT_ID, testing: true }), false);
+  const server = fs.readFileSync(new URL('../lib/research/deep-dive.server.ts', import.meta.url), 'utf8');
+  assert.match(server, /memberVisible: auto && it\?\.memberVisible === true/);
+  assert.match(server, /\["deep-analysis-drafts", \{ subject: ticker \}, true\]/);
+});
+
+test('現金の使い道: the card stands on checked words alone, with one figure or none, and never shows an empty tile row', () => {
+  for (const ticker of ['ANET', 'ASML', 'MSFT', 'SNDK', 'TSM']) {
+    const raw = read(`lib/research/deep-dive/authored/${ticker}.json`);
+    const view = company(ticker, parseDeepCopy(raw.copy));
+    assert.ok(view.cash, ticker);
+    assert.equal(view.cash.readings.length, raw.copy.cash.readings.length, ticker);
+    assert.ok(view.cash.stats.length <= 3, ticker);
+  }
+  const bare = company('ANET', null);
+  assert.equal(bare.cash, null);  // no words and fewer than two figures: no card
+  const tsx = fs.readFileSync(new URL('../app/research/companies/deep-dive.tsx', import.meta.url), 'utf8');
+  assert.match(tsx, /c\.stats\.length > 0 && <div/);
+  assert.match(tsx, /repeat\(\$\{c\.stats\.length\}, minmax\(0, 1fr\)\)/);
+});
+
+test('the automatic draft\'s hold button: owner accounts only, on the automatic draft only, through an origin-checked owner route', () => {
+  const server = fs.readFileSync(new URL('../lib/research/deep-dive.server.ts', import.meta.url), 'utf8');
+  assert.match(server, /if \(approved \|\| !owner \|\| !copy\) auto = null;/);
+  const tsx = fs.readFileSync(new URL('../app/research/companies/deep-dive.tsx', import.meta.url), 'utf8');
+  assert.match(tsx, /\{input\.auto && <AutoDiveHold /);
+  const route = fs.readFileSync(new URL('../app/api/research/auto-dive/hold/route.ts', import.meta.url), 'utf8');
+  assert.match(route, /request\.headers\.get\("origin"\) !== new URL\(request\.url\)\.origin/);
+  assert.match(route, /!member\.isAdmin \|\| !member\.ownerAccount \|\| member\.testing === true/);
+  assert.match(route, /\/admin\/auto-dive\/hold/);
+  assert.match(route, /RESEARCH_EDITOR_TOKEN/);
+  assert.match(route, /typeof input\.release !== "boolean"/);
+});
+
+test('more theme cards (owner, Dec 18): up to eight themes reach the page in order, and a figure card keeps its bullets', () => {
+  const raw = read('lib/research/deep-dive/authored/GEV.json');
+  assert.equal(raw.copy.themes.length, 8);
+  const view = company('GEV', parseDeepCopy(raw.copy));
+  assert.deepEqual(view.themes.map(t => t.title), raw.copy.themes.map(t => t.title.ja));
+  const nvda = parseDeepCopy(read('lib/research/deep-dive/authored/NVDA.json').copy);
+  const china = company('NVDA', nvda).themes.find(t => t.kind === 'stats3' && t.bullets.length);
+  assert.ok(china, 'a figure card with bullets');
+  const page = fs.readFileSync(new URL('../app/research/companies/deep-dive.tsx', import.meta.url), 'utf8');
+  assert.match(page, /th\.kind === "stats3" && <Bullets items=\{th\.bullets\} \/>/);
+  assert.match(page, /order\.length - 1 && order\.length % 2 === 1/, 'an odd last card takes the whole width');
 });

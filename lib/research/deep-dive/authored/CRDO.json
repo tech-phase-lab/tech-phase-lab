@@ -71,6 +71,58 @@
    "source": "R1",
    "text": "non-GAAP gross margin is expected to be between 67.0% and 69.0%"
   },
+  "geo": {
+   "source": "Q",
+   "text": "United States $ 376,714 $ 103,701 $ 632,156 $ 186,529 Hong Kong 46,002 117,890 137,177 188,273 Malaysia 31,547 9,086 106,002 15,469 Mainland China 542 23,633 1,637 75,414"
+  },
+  "geo_prev": {
+   "source": "Q1",
+   "text": "United States $ 255,442 $ 82,828 Hong Kong 91,175 74,885 Malaysia 74,455 6,383 Mainland China 1,095 51,781"
+  },
+  "dest": {
+   "source": "Q",
+   "text": "revenue disaggregated by primary geographical market based on destination for revenue, which may differ from the customer's principal offices"
+  },
+  "rev_t": {
+   "source": "Q",
+   "text": "$ 540,189 $ 268,027 $ 1,019,192 $ 491,101"
+  },
+  "sbc": {
+   "source": "R",
+   "text": "Reconciling items: Share-based compensation 101,973 87,979 45,324"
+  },
+  "opex": {
+   "source": "R",
+   "text": "GAAP operating expenses of $200.9 million and non-GAAP operating expenses of $102.8 million"
+  },
+  "amzn": {
+   "source": "Q",
+   "text": "the Company issued a warrant to Amazon.com NV Investment Holdings LLC (Holder) to purchase an aggregate of up to 4.1 million of the Company's ordinary shares at an exercise price of $ 10.74 per share"
+  },
+  "amzn_done": {
+   "source": "Q",
+   "text": "A total of 4.1 million Customer Warrant shares were fully vested and exercised as of May 2, 2026."
+  },
+  "rd_sbc": {
+   "source": "Q",
+   "text": "The increase was due primarily to a $28.4 million increase in share-based compensation expense driven by increased expense from new equity awards granted to employees"
+  },
+  "rpo": {
+   "source": "Q",
+   "text": "The contracted but unsatisfied performance obligation was approximately $ 9.6 million as of October 31, 2026, which the Company expects to recognize over the next 12 months."
+  },
+  "pc": {
+   "source": "Q",
+   "text": "Remainder of 2027 $ 302,155 $ 2,119 $ 304,274"
+  },
+  "pc_prev": {
+   "source": "Q1",
+   "text": "Remainder of 2027 $ 212,717 $ 3,513 $ 216,230"
+  },
+  "rd": {
+   "source": "Q",
+   "text": "Research and development $ 128,203 $ 57,916 121.4 %"
+  },
   "inv_b": {
    "calc": "397249/1000/100",
    "of": [
@@ -126,6 +178,156 @@
     "gm_prev"
    ],
    "text": "68.0%"
+  },
+  "us_b": {
+   "calc": "376714/1000/100",
+   "of": [
+    "geo"
+   ],
+   "text": "3.77億ドル"
+  },
+  "us_s": {
+   "calc": "376714/540189*100",
+   "of": [
+    "geo",
+    "rev_t"
+   ],
+   "text": "70% of revenue"
+  },
+  "us_prev_b": {
+   "calc": "255442/1000/100",
+   "of": [
+    "geo_prev"
+   ],
+   "text": "2.55億ドル"
+  },
+  "us_ya_b": {
+   "calc": "103701/1000/100",
+   "of": [
+    "geo"
+   ],
+   "text": "1.04億ドル"
+  },
+  "as_b": {
+   "calc": "(46002+31547+542)/1000/100",
+   "of": [
+    "geo"
+   ],
+   "text": "0.78億ドル"
+  },
+  "as_s": {
+   "calc": "(46002+31547+542)/540189*100",
+   "of": [
+    "geo",
+    "rev_t"
+   ],
+   "text": "14% of revenue"
+  },
+  "as_prev_b": {
+   "calc": "(91175+74455+1095)/1000/100",
+   "of": [
+    "geo_prev"
+   ],
+   "text": "1.67億ドル"
+  },
+  "as_ya_b": {
+   "calc": "(117890+9086+23633)/1000/100",
+   "of": [
+    "geo"
+   ],
+   "text": "1.51億ドル"
+  },
+  "cn_m": {
+   "calc": "542/1000*100",
+   "of": [
+    "geo"
+   ],
+   "text": "54万ドル"
+  },
+  "cn_ya_m": {
+   "calc": "23633/1000*100",
+   "of": [
+    "geo"
+   ],
+   "text": "2,363万ドル"
+  },
+  "sbc_b": {
+   "calc": "101973/1000/100",
+   "of": [
+    "sbc"
+   ],
+   "text": "1.02億ドル"
+  },
+  "sbc_ya_b": {
+   "calc": "45324/1000/100",
+   "of": [
+    "sbc"
+   ],
+   "text": "0.45億ドル"
+  },
+  "sbc_s": {
+   "calc": "101973/1000/540.2*100",
+   "of": [
+    "sbc",
+    "high"
+   ],
+   "text": "18.9% of revenue"
+  },
+  "opex_g": {
+   "calc": "200.9/100",
+   "of": [
+    "opex"
+   ],
+   "text": "2.01億ドル"
+  },
+  "opex_n": {
+   "calc": "102.8/100",
+   "of": [
+    "opex"
+   ],
+   "text": "1.03億ドル"
+  },
+  "rd_sbc_m": {
+   "calc": "28.4*100",
+   "of": [
+    "rd_sbc"
+   ],
+   "text": "2,840万ドル"
+  },
+  "rpo_m": {
+   "calc": "9.6*100",
+   "of": [
+    "rpo"
+   ],
+   "text": "約960万ドル"
+  },
+  "pc_b": {
+   "calc": "302155/1000/100",
+   "of": [
+    "pc"
+   ],
+   "text": "3.02億ドル"
+  },
+  "pc_prev_b": {
+   "calc": "212717/1000/100",
+   "of": [
+    "pc_prev"
+   ],
+   "text": "2.13億ドル"
+  },
+  "rd_b": {
+   "calc": "128203/1000/100",
+   "of": [
+    "rd"
+   ],
+   "text": "1.28億ドル"
+  },
+  "amzn_m": {
+   "calc": "4.1*100",
+   "of": [
+    "amzn"
+   ],
+   "text": "410万株"
   }
  },
  "copy": {
@@ -339,12 +541,310 @@
      "dust",
      "ceo"
     ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "出荷先の地図が変わった",
+     "en": "The shipping map changed"
+    },
+    "subtitle": {
+     "ja": "米国向けが70%に 中国本土向けはほぼゼロに",
+     "en": "The U.S. reached 70%; mainland China almost zero"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "米国向け",
+       "en": "United States"
+      },
+      "value": {
+       "ja": "3.77億ドル",
+       "en": "$377M"
+      },
+      "note": {
+       "ja": "売上の70%",
+       "en": "70% of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期",
+         "en": "Last quarter"
+        },
+        "value": {
+         "ja": "2.55億ドル",
+         "en": "$255M"
+        },
+        "tone": "neutral"
+       },
+       {
+        "label": {
+         "ja": "前年同期",
+         "en": "A year ago"
+        },
+        "value": {
+         "ja": "1.04億ドル",
+         "en": "$104M"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "急増",
+       "en": "Surged"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "香港とマレーシアと中国本土向け",
+       "en": "Hong Kong, Malaysia and mainland China"
+      },
+      "value": {
+       "ja": "0.78億ドル",
+       "en": "$78M"
+      },
+      "note": {
+       "ja": "売上の14%",
+       "en": "14% of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期",
+         "en": "Last quarter"
+        },
+        "value": {
+         "ja": "1.67億ドル",
+         "en": "$167M"
+        },
+        "tone": "neutral"
+       },
+       {
+        "label": {
+         "ja": "前年同期",
+         "en": "A year ago"
+        },
+        "value": {
+         "ja": "1.51億ドル",
+         "en": "$151M"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "縮小",
+       "en": "Shrank"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "地域は売上の仕向け地で集計され顧客の本社の場所とは違うことがある",
+      "en": "Regions follow the shipping destination, which can differ from customers’ headquarters"
+     },
+     {
+      "ja": "中国本土向けは54万ドルで前年同期の2,363万ドルからほぼなくなった",
+      "en": "Mainland China fell to $0.54M from $23.63M a year ago"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "仕向け地はケーブルを受け取って機器に組み込む工場の場所を表し大口顧客の入れ替わりと同じ時期に米国で組み立てる形の顧客が伸びたと読める",
+      "en": "Destinations show where cables are built into equipment; as large customers changed places, U.S.-assembled business grew"
+     },
+     {
+      "ja": "次期に香港とマレーシア向けが再び増えれば減っていた顧客の発注が戻り始めたと読む",
+      "en": "If Hong Kong and Malaysia rise again next quarter, read it as the shrinking customer’s orders returning"
+     }
+    ],
+    "cite": [
+     "geo",
+     "geo_prev",
+     "dest",
+     "rev_t",
+     "us_b",
+     "us_s",
+     "us_prev_b",
+     "us_ya_b",
+     "as_b",
+     "as_s",
+     "as_prev_b",
+     "as_ya_b",
+     "cn_m",
+     "cn_ya_m"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "株式報酬とアマゾンのワラント",
+     "en": "Stock pay and the Amazon warrant"
+    },
+    "subtitle": {
+     "ja": "株式報酬は売上の18.9%",
+     "en": "Stock compensation is 18.9% of revenue"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "株式報酬",
+       "en": "Stock compensation"
+      },
+      "value": {
+       "ja": "1.02億ドル",
+       "en": "$102M"
+      },
+      "note": {
+       "ja": "売上の18.9% 前年同期は0.45億ドル",
+       "en": "18.9% of revenue; $45M a year ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "営業経費",
+       "en": "Operating expenses"
+      },
+      "value": {
+       "ja": "2.01億ドル",
+       "en": "$201M"
+      },
+      "note": {
+       "ja": "調整後は1.03億ドルで差のほとんどが株式報酬",
+       "en": "$103M adjusted; most of the gap is stock pay"
+      }
+     },
+     {
+      "label": {
+       "ja": "アマゾンへのワラント",
+       "en": "Warrant for Amazon"
+      },
+      "value": {
+       "ja": "410万株",
+       "en": "4.1 million shares"
+      },
+      "note": {
+       "ja": "行使価格は10.74ドル 全てが確定して行使された",
+       "en": "At $10.74; fully vested and exercised"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "研究開発費の増加のうち2,840万ドルは従業員への新しい株式報酬で調整後の利益は株式報酬を除いた数字である点に注意がいる",
+      "en": "Of the R&D increase, $28.4M was new employee stock awards, and adjusted profit leaves stock pay out"
+     },
+     {
+      "ja": "株式報酬の売上比が18.9%から下がり始めれば売上の伸びが人件費の上乗せを追い越し始めたと読む",
+      "en": "If stock pay falls below 18.9% of revenue, read it as revenue growth starting to outrun the added pay"
+     }
+    ],
+    "cite": [
+     "sbc",
+     "sbc_b",
+     "sbc_ya_b",
+     "sbc_s",
+     "high",
+     "opex",
+     "opex_g",
+     "opex_n",
+     "amzn",
+     "amzn_done",
+     "amzn_m",
+     "rd_sbc",
+     "rd_sbc_m"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "受注残はごく小さく研究開発費は+121.4%",
+     "en": "Thin backlog, R&D up 121.4%"
+    },
+    "subtitle": {
+     "ja": "先の売上が契約で見えないまま開発を急ぐ",
+     "en": "Developing fast without contracted future revenue"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "契約で確定した未履行の売上",
+       "en": "Contracted, unsatisfied obligations"
+      },
+      "value": {
+       "ja": "約960万ドル",
+       "en": "about $9.6M"
+      },
+      "note": {
+       "ja": "すべて今後12か月で売上になる見込み",
+       "en": "All expected within 12 months"
+      }
+     },
+     {
+      "label": {
+       "ja": "製造委託先への購入の約束",
+       "en": "Purchase commitments to manufacturing vendors"
+      },
+      "value": {
+       "ja": "3.02億ドル",
+       "en": "$302M"
+      },
+      "note": {
+       "ja": "前期末は2.13億ドル",
+       "en": "$213M a quarter ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "研究開発費",
+       "en": "R&D"
+      },
+      "value": {
+       "ja": "1.28億ドル",
+       "en": "$128M"
+      },
+      "note": {
+       "ja": "前年同期比+121.4%",
+       "en": "+121.4% year on year"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "複数年の契約で約束された売上がほとんどなく売上は顧客の個々の発注で決まるため大口顧客の入れ替わりは前もって数字に出にくいと読める",
+      "en": "With almost no multi-year contracted revenue, sales follow individual orders, so customer shifts do not show up ahead of time"
+     },
+     {
+      "ja": "購入の約束が売上の伸びより速く増え続ければ需要より先に部材を押さえる度合いが強まったと読む",
+      "en": "If purchase commitments keep growing faster than revenue, read it as buying ahead of demand"
+     }
+    ],
+    "cite": [
+     "rpo",
+     "rpo_m",
+     "pc",
+     "pc_prev",
+     "pc_b",
+     "pc_prev_b",
+     "rd",
+     "rd_b"
+    ]
    }
   ],
   "cycle": {
    "title": {
-    "ja": "今年度後半のシクリカル",
-    "en": "The second-half cycle"
+    "ja": "伸びの見通しと在庫と設備の釣り合い",
+    "en": "Growth outlook against inventory and capital spending"
    },
    "subtitle": {
     "ja": "伸びと設備投資と在庫を見る",

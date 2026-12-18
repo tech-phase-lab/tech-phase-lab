@@ -15,6 +15,12 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000039/a2026q2ex991pressrelease.htm",
    "title": "Palantir Q2 2026 results release (SEC 8-K Exhibit 99.1)",
    "fixture": "tests/fixtures/deep-dive-sources/PLTR/a2026q2ex991pressrelease.txt.gz"
+  },
+  {
+   "key": "Q",
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000048/pltr-20260930.htm",
+   "title": "Palantir Q3 2026 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/PLTR/pltr-20260930.txt.gz"
   }
  ],
  "quotes": {
@@ -45,6 +51,46 @@
   "cash": {
    "source": "R",
    "text": "Cash from Operations $ 1,204,570 52 % Adjusted Free Cash Flow $ 1,216,077 53 %"
+  },
+  "rpo": {
+   "source": "Q",
+   "text": "The Company's remaining performance obligations were $ 4.9 billion as of September 30, 2026, of which the Company expects to recognize approximately 44 % as revenue over the next 12 months, 37 % as revenue over the subsequent 13 to 36 months"
+  },
+  "tfc": {
+   "source": "Q",
+   "text": "the Company allows many of its customers to terminate contracts for convenience prior to the end of the stated term with less than twelve months' notice."
+  },
+  "short": {
+   "source": "Q",
+   "text": "The Company has elected the practical expedient allowing the Company to not disclose remaining performance obligations for contracts with original terms of twelve months or less."
+  },
+  "contr": {
+   "source": "Q",
+   "text": "Government revenue $ 1,145,540 $ 632,676 $ 2,993,982 $ 1,672,622 Expenses attributable to government segment ( 348,282 ) ( 214,967 ) ( 866,207 ) ( 603,541 ) Government contribution 797,258 70 % 417,709 66 % 2,127,775 71 % 1,069,081 64 % Commercial revenue 1,167,871 548,416 2,887,476 1,396,022 Expenses attributable to commercial segment ( 270,346 ) ( 188,039 ) ( 692,051 ) ( 506,924 ) Commercial contribution 897,525 77 % 360,377 66 %"
+  },
+  "cdef": {
+   "source": "Q",
+   "text": "A segment's contribution is calculated as segment revenue less the related costs of revenue and sales and marketing expenses."
+  },
+  "top20": {
+   "source": "Q",
+   "text": "Our average revenue for the top twenty customers during the trailing twelve months ended September 30, 2026 was $146 million, which grew 76% from an average of $83 million"
+  },
+  "exist": {
+   "source": "Q",
+   "text": "Revenue from government customers increased by $513 million, or 81%, for the three months ended September 30, 2026 compared to the same period in 2025. Of the increase, $484 million was from government customers existing as of December 31, 2025."
+  },
+  "exist_c": {
+   "source": "Q",
+   "text": "Revenue from commercial customers increased by $619 million, or 113%, for the three months ended September 30, 2026 compared to the same period in 2025. Of the increase, $407 million was from commercial customers existing as of December 31, 2025."
+  },
+  "row": {
+   "source": "Q",
+   "text": "Rest of world (1) 376,222 16 % 298,521 25 %"
+  },
+  "revq": {
+   "source": "Q",
+   "text": "Total revenue $ 2,313,411 $ 1,181,092"
   },
   "com_share": {
    "calc": "(984-764)/(2.313*1000-1.935*1000)*100",
@@ -83,6 +129,84 @@
     "outlook"
    ],
    "text": "$2.653 billion"
+  },
+  "rpo_x": {
+   "calc": "4.9/2.313",
+   "of": [
+    "rpo",
+    "high"
+   ],
+   "text": "about 2.1 times quarterly revenue"
+  },
+  "rpo12": {
+   "calc": "4.9*1000/100*44/100",
+   "of": [
+    "rpo"
+   ],
+   "text": "約21.6億ドル"
+  },
+  "com_b": {
+   "calc": "1167871/1000/100",
+   "of": [
+    "contr"
+   ],
+   "text": "11.68億ドル"
+  },
+  "gov_b": {
+   "calc": "1145540/1000/100",
+   "of": [
+    "contr"
+   ],
+   "text": "11.46億ドル"
+  },
+  "com_c": {
+   "calc": "897525/1000/100",
+   "of": [
+    "contr"
+   ],
+   "text": "8.98億ドル"
+  },
+  "gov_c": {
+   "calc": "797258/1000/100",
+   "of": [
+    "contr"
+   ],
+   "text": "7.97億ドル"
+  },
+  "gov_ex": {
+   "calc": "484/513*100",
+   "of": [
+    "exist"
+   ],
+   "text": "94% from existing customers"
+  },
+  "com_ex": {
+   "calc": "407/619*100",
+   "of": [
+    "exist_c"
+   ],
+   "text": "66% from existing customers"
+  },
+  "com_new": {
+   "calc": "(619-407)/100",
+   "of": [
+    "exist_c"
+   ],
+   "text": "約2.12億ドル"
+  },
+  "gap7": {
+   "calc": "77-70",
+   "of": [
+    "contr"
+   ],
+   "text": "7 points"
+  },
+  "row_b": {
+   "calc": "376222/1000/100",
+   "of": [
+    "row"
+   ],
+   "text": "3.76億ドル"
   }
  },
  "copy": {
@@ -322,6 +446,289 @@
     "cite": [
      "high"
     ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "解約できない契約の残りは横ばい",
+     "en": "Non-cancelable backlog is flat"
+    },
+    "subtitle": {
+     "ja": "多くの契約は期限の前に解約できる",
+     "en": "Many contracts can be ended early"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "解約できない契約の残り",
+       "en": "Remaining performance obligations"
+      },
+      "value": {
+       "ja": "49億ドル",
+       "en": "$4.9B"
+      },
+      "note": {
+       "ja": "四半期の売上の約2.1倍",
+       "en": "About 2.1 times quarterly revenue"
+      }
+     },
+     {
+      "label": {
+       "ja": "今後12か月で売上になる分",
+       "en": "Due in the next 12 months"
+      },
+      "value": {
+       "ja": "約44%",
+       "en": "about 44%"
+      },
+      "note": {
+       "ja": "約21.6億ドル",
+       "en": "about $2.16B"
+      }
+     },
+     {
+      "label": {
+       "ja": "13か月から36か月で売上になる分",
+       "en": "Due in months 13 to 36"
+      },
+      "value": {
+       "ja": "約37%",
+       "en": "about 37%"
+      },
+      "note": {
+       "ja": "残りはその後",
+       "en": "The rest after that"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社は多くの顧客に12か月未満の通知で都合による解約を認めており契約の残りは解約できない分だけを数えているので売上の多くは更新と拡大から来る形と読める",
+      "en": "Many customers can terminate for convenience on under twelve months’ notice, and the backlog counts only non-cancelable revenue, so much of revenue rests on renewals and expansion"
+     },
+     {
+      "ja": "年末に契約の残りが49億ドルから増えなければ契約の確定の伸びが止まった状態が続いていると読む",
+      "en": "If year-end backlog does not rise from $4.9B, the pause in contracted growth continues"
+     }
+    ],
+    "cite": [
+     "rpo",
+     "rpo12",
+     "rpo_x",
+     "tfc",
+     "short",
+     "high"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "政府と民間の利益の出方",
+     "en": "How government and commercial earn"
+    },
+    "subtitle": {
+     "ja": "民間は売上も利益率も政府を上回った",
+     "en": "Commercial now leads on revenue and margin"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "民間",
+       "en": "Commercial"
+      },
+      "value": {
+       "ja": "11.68億ドル",
+       "en": "$1.168B"
+      },
+      "note": {
+       "ja": "前年同期比+113%",
+       "en": "+113% year on year"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "部門の貢献利益",
+         "en": "Segment contribution"
+        },
+        "value": {
+         "ja": "8.98億ドル",
+         "en": "$898M"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "貢献利益率",
+         "en": "Contribution margin"
+        },
+        "value": {
+         "ja": "77% 前年同期66%",
+         "en": "77%; 66% a year ago"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "伸びも利益率も上",
+       "en": "Higher growth and margin"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "政府",
+       "en": "Government"
+      },
+      "value": {
+       "ja": "11.46億ドル",
+       "en": "$1.146B"
+      },
+      "note": {
+       "ja": "前年同期比+81%",
+       "en": "+81% year on year"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "部門の貢献利益",
+         "en": "Segment contribution"
+        },
+        "value": {
+         "ja": "7.97億ドル",
+         "en": "$797M"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "貢献利益率",
+         "en": "Contribution margin"
+        },
+        "value": {
+         "ja": "70% 前年同期66%",
+         "en": "70%; 66% a year ago"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "伸びは安定 利益率も改善",
+       "en": "Steady growth, better margin"
+      },
+      "tone": "up"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "部門の貢献利益は売上から原価と販売費を引いた利益",
+      "en": "Contribution is segment revenue less cost of revenue and sales and marketing"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "一年前は政府と民間の利益率が同じ66%だったが今は民間が7ポイント上で同じ仕組みを多くの企業に広げるほど追加の費用が小さく済む形と読める",
+      "en": "A year ago both earned 66%; commercial now leads by seven points, as the same platform spreads across companies at low added cost"
+     },
+     {
+      "ja": "民間の貢献利益率が政府の70%を下回るか政府の伸びが民間を上回る四半期が続けば民間が利益率を押し上げる流れが一服したと読む",
+      "en": "If commercial margin drops below government’s 70% or government outgrows commercial for several quarters, the commercial lift is pausing"
+     }
+    ],
+    "cite": [
+     "contr",
+     "cdef",
+     "com_b",
+     "gov_b",
+     "com_c",
+     "gov_c",
+     "exist",
+     "exist_c",
+     "gap7"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "既存顧客の拡大と上位二十社",
+     "en": "Existing customers and the top twenty"
+    },
+    "subtitle": {
+     "ja": "伸びの大半は既存の顧客から",
+     "en": "Most growth comes from existing customers"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "上位二十社の平均売上",
+       "en": "Average revenue of the top twenty"
+      },
+      "value": {
+       "ja": "1.46億ドル",
+       "en": "$146M"
+      },
+      "note": {
+       "ja": "直近12か月 一年前の0.83億ドルから+76%",
+       "en": "Trailing twelve months; +76% from $83M"
+      }
+     },
+     {
+      "label": {
+       "ja": "政府の増収のうち既存顧客",
+       "en": "Government growth from existing customers"
+      },
+      "value": {
+       "ja": "94%",
+       "en": "94%"
+      },
+      "note": {
+       "ja": "5.13億ドルのうち4.84億ドル",
+       "en": "$484M of $513M"
+      }
+     },
+     {
+      "label": {
+       "ja": "民間の増収のうち既存顧客",
+       "en": "Commercial growth from existing customers"
+      },
+      "value": {
+       "ja": "66%",
+       "en": "66%"
+      },
+      "note": {
+       "ja": "6.19億ドルのうち4.07億ドル",
+       "en": "$407M of $619M"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "民間では増収のうち約2.12億ドルが今年の新しい顧客から来ており裾野も広がっている一方で米国以外の売上は3.76億ドルで比率は16%に下がった",
+      "en": "In commercial, about $212M of growth came from new customers this year, but outside the U.S. revenue was $376M and its share fell to 16%"
+     },
+     {
+      "ja": "上位二十社の平均売上の伸びが鈍るか民間の新しい顧客からの増収の割合が下がれば拡大の勢いが落ち始めた合図と読む",
+      "en": "If top-twenty growth slows or new commercial customers contribute less, expansion is losing momentum"
+     }
+    ],
+    "cite": [
+     "top20",
+     "exist",
+     "exist_c",
+     "gov_ex",
+     "com_ex",
+     "com_new",
+     "row",
+     "row_b",
+     "revq"
+    ]
    }
   ],
   "cycle": {
@@ -353,16 +760,12 @@
     "ja": "売上の半分を現金に",
     "en": "Half of revenue becomes cash"
    },
-   "notes": [
-    {
-     "key": "freeCashFlow",
-     "note": {
-      "ja": "売上の53%",
-      "en": "53% of revenue"
-     }
-    }
-   ],
+   "notes": [],
    "readings": [
+    {
+     "ja": "調整後フリーキャッシュフローは売上の53%だった",
+     "en": "Adjusted free cash flow was 53% of revenue"
+    },
     {
      "ja": "営業キャッシュフローは売上の52%で利益がそのまま現金になる形が続いていると読める",
      "en": "Operating cash flow was 52% of revenue: profit keeps turning straight into cash"

@@ -9,6 +9,18 @@
    "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068243/sndkq1-27ex991xpressrelease.htm",
    "title": "Sandisk Q1 FY2027 results release (SEC 8-K Exhibit 99.1)",
    "fixture": "tests/fixtures/deep-dive-sources/SNDK/sndkq1-27ex991xpressrelease.txt.gz"
+  },
+  {
+   "key": "Q",
+   "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068601/sndk-20261002.htm",
+   "title": "Sandisk Q1 FY2027 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/SNDK/sndk-20261002.txt.gz"
+  },
+  {
+   "key": "K",
+   "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026057406/sndk-20260703.htm",
+   "title": "Sandisk fiscal 2026 annual report (SEC 10-K)",
+   "fixture": "tests/fixtures/deep-dive-sources/SNDK/sndk-20260703.txt.gz"
   }
  ],
  "quotes": {
@@ -43,6 +55,58 @@
   "buyback": {
    "source": "R",
    "text": "Returned $5.0 billion to stockholders through the repurchase of approximately 3.2 million shares during the quarter. Over the past two fiscal quarters, repurchased 6.0 million shares, representing approximately 4% of total shares outstanding."
+  },
+  "eb_all": {
+   "source": "Q",
+   "text": "Total products sold increased by almost 10% on an exabyte basis."
+  },
+  "eb_dc": {
+   "source": "Q",
+   "text": "Datacenter revenue increased by 1,685% , or $4.5 billion , in the three months ended October 2, 2026 compared to the three months ended October 3, 2025 , primarily due to higher sales and higher pricing. Total products sold increased by almost 330% on an exabyte basis. Revenue per gigabyte increased by almost 320%."
+  },
+  "eb_edge": {
+   "source": "Q",
+   "text": "Edge revenue increased 320% , or $4.4 billion , in the three months ended October 2, 2026 compared to the three months ended October 3, 2025 , primarily due to higher pricing. Revenue per gigabyte increased by more than 450%, which was partially offset by a 20% decrease in products sold on an exabyte basis."
+  },
+  "eb_con": {
+   "source": "Q",
+   "text": "Consumer revenue decreased 39%, or $255 million in the three months ended October 2, 2026 compared to the three months ended October 3, 2025 , primarily due to lower sales. Total products sold decreased by more than 70% on an exabyte basis, partially offset by an increase of more than 110% in r evenue per gigabyte."
+  },
+  "gm55": {
+   "source": "Q",
+   "text": "Gross margin increased by approximately 5,500 basis points for the three months ended October 2, 2026 from the comparable period in the prior year, primarily due to a higher revenue per gigabyte and an increase in exabytes sold."
+  },
+  "rpo": {
+   "source": "Q",
+   "text": "The aggregate amount of collateral issued or held by third-party financial institutions was $ 12.8 billion as of October 2, 2026, representing the maximum potential proceeds available to the Company in the event of customer default or breach. As of October 2, 2026, the transaction price allocated to remaining performance obligations was $ 88.9 billion, of which $ 87.4 billion has not yet been billed and $ 1.5 billion has been recorded as contract liabilities. Approximately 20 % of the remaining performance obligations from these contracts with customers are expected to be recognized as revenue over the next twelve months . The remaining performance obligations are entirely related to NBMs."
+  },
+  "rpo_k": {
+   "source": "K",
+   "text": "The aggregate amount of collateral issued or held by third-party financial institutions was $ 5.0 billion as of July 3, 2026, representing the maximum potential proceeds available to the Company in the event of customer default or breach. As of July 3, 2026, the transaction price allocated to remaining performance obligations was $ 59.8 billion"
+  },
+  "nbm": {
+   "source": "Q",
+   "text": "These agreements generally commit us to deliver, and our customers to purchase, a stated volume of products, mostly over multi-year periods. The agreements include pricing mechanisms consisting of fixed and variable components and are supported by financial guarantees"
+  },
+  "fv": {
+   "source": "Q",
+   "text": "Flash Ventures related commitments (1) $ 7,141 $ 2,481 $ 2,975 $ 1,504 $ 181"
+  },
+  "fv_cols": {
+   "source": "Q",
+   "text": "Total Remaining nine months of 2027 2-3 Years (2028 - 2029) 4-5 Years (2030 - 2031) More than 5 Years (Beyond 2031)"
+  },
+  "fv_sub": {
+   "source": "K",
+   "text": "The terms of our agreements with Kioxia with respect to Flash Ventures require that substantially all of our flash-based memory be obtained from Flash Ventures"
+  },
+  "fv_cap": {
+   "source": "K",
+   "text": "$275 million in net issuances from activity related to Flash Ventures and $177 million in capital expenditures"
+  },
+  "fv_lease": {
+   "source": "K",
+   "text": "All of the lease obligations are guaranteed 50% by us and 50% by Kioxia."
   },
   "dc_share": {
    "calc": "(4802-2977)/(11031-8965)*100",
@@ -142,6 +206,74 @@
     "fcf"
    ],
    "text": "88% of adjusted free cash flow"
+  },
+  "rpo12": {
+   "calc": "88.9*1000/100*20/100",
+   "of": [
+    "rpo"
+   ],
+   "text": "約178億ドル"
+  },
+  "rpo_up": {
+   "calc": "(88.9-59.8)*1000/100",
+   "of": [
+    "rpo",
+    "rpo_k"
+   ],
+   "text": "約291億ドル"
+  },
+  "rpo_x": {
+   "calc": "88.9*20/100/(11031*4/1000)*100",
+   "of": [
+    "rpo",
+    "end"
+   ],
+   "given": {
+    "4": "quarters in a year"
+   },
+   "text": "about 40% of this quarter’s revenue times four"
+  },
+  "y29": {
+   "calc": "2028+1",
+   "of": [
+    "fv_cols"
+   ],
+   "text": "fiscal 2029"
+  },
+  "y31": {
+   "calc": "2030+1",
+   "of": [
+    "fv_cols"
+   ],
+   "text": "fiscal 2031"
+  },
+  "fv_b": {
+   "calc": "7141/100",
+   "of": [
+    "fv"
+   ],
+   "text": "71.4億ドル"
+  },
+  "fv1_b": {
+   "calc": "2481/100",
+   "of": [
+    "fv"
+   ],
+   "text": "24.8億ドル"
+  },
+  "fv2_b": {
+   "calc": "2975/100",
+   "of": [
+    "fv"
+   ],
+   "text": "29.8億ドル"
+  },
+  "fv3_b": {
+   "calc": "1504/100",
+   "of": [
+    "fv"
+   ],
+   "text": "15.0億ドル"
   }
  },
  "copy": {
@@ -331,6 +463,236 @@
      "cl_b",
      "cl_prev_b"
     ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "量と価格",
+     "en": "Volume and price"
+    },
+    "subtitle": {
+     "ja": "データセンターは量も単価も大きく伸び エッジは量が減った",
+     "en": "Data center grew in volume and price; edge volume fell"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "データセンター",
+       "en": "Data center"
+      },
+      "value": {
+       "ja": "量 約+330%",
+       "en": "Volume about +330%"
+      },
+      "note": {
+       "ja": "容量あたりの売上 約+320% 売上+1,685%",
+       "en": "Revenue per gigabyte about +320%; revenue +1,685%"
+      }
+     },
+     {
+      "label": {
+       "ja": "エッジ",
+       "en": "Edge"
+      },
+      "value": {
+       "ja": "量は20%減",
+       "en": "Volume down 20%"
+      },
+      "note": {
+       "ja": "容量あたりの売上 +450%超 売上+320%",
+       "en": "Revenue per gigabyte over +450%; revenue +320%"
+      }
+     },
+     {
+      "label": {
+       "ja": "消費者向け",
+       "en": "Consumer"
+      },
+      "value": {
+       "ja": "量は70%超の減少",
+       "en": "Volume down over 70%"
+      },
+      "note": {
+       "ja": "容量あたりの売上 +110%超 売上は39%減",
+       "en": "Revenue per gigabyte over +110%; revenue down 39%"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社全体の出荷量は前年同期比で約10%増にとどまり伸びのほとんどは価格で 限られた量をデータセンター向けに振り向けエッジと消費者向けは値上げで量を絞った形と読める",
+      "en": "Total exabytes rose only about 10%, so most growth was price: limited supply went to data centers while edge and consumer were priced up and cut back"
+     },
+     {
+      "ja": "エッジの容量あたりの売上の伸びが鈍り量も減り続ければ値上げが需要を削り始めたと読む",
+      "en": "If edge price gains slow while volume keeps falling, price increases are starting to cut demand"
+     }
+    ],
+    "cite": [
+     "eb_all",
+     "eb_dc",
+     "eb_edge",
+     "eb_con",
+     "gm55"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "長期契約の受注残",
+     "en": "The long-term contract backlog"
+    },
+    "subtitle": {
+     "ja": "一四半期で約291億ドル増えて889億ドル",
+     "en": "Up about $29.1B in a quarter to $88.9B"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "受注残",
+       "en": "Remaining performance obligations"
+      },
+      "value": {
+       "ja": "889億ドル",
+       "en": "$88.9B"
+      },
+      "note": {
+       "ja": "前期末は598億ドル すべて長期契約",
+       "en": "$59.8B a quarter ago; all long-term agreements"
+      }
+     },
+     {
+      "label": {
+       "ja": "今後12か月で売上になる分",
+       "en": "Due in the next 12 months"
+      },
+      "value": {
+       "ja": "約20%",
+       "en": "about 20%"
+      },
+      "note": {
+       "ja": "約178億ドル",
+       "en": "about $17.8B"
+      }
+     },
+     {
+      "label": {
+       "ja": "第三者の金融機関の担保",
+       "en": "Collateral at third-party banks"
+      },
+      "value": {
+       "ja": "128億ドル",
+       "en": "$12.8B"
+      },
+      "note": {
+       "ja": "前期末は50億ドル",
+       "en": "$5.0B a quarter ago"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "長期契約は決まった量を納め顧客が買うことを約束する形で価格は固定と変動の部分からなり今後12か月の売上の約4割が契約で裏づけられた計算と読める",
+      "en": "The agreements commit volumes with fixed and variable pricing, so about 40% of the next year’s revenue run rate is contracted"
+     },
+     {
+      "ja": "受注残が次の四半期に増えないか今後12か月分の比率が20%から下がれば新しい契約が細ったと読む",
+      "en": "If backlog stops growing or the 12-month share drops below 20%, new contracts are thinning"
+     }
+    ],
+    "cite": [
+     "rpo",
+     "rpo_k",
+     "rpo12",
+     "rpo_up",
+     "rpo_x",
+     "nbm",
+     "end"
+    ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "生産はキオクシアとの合弁",
+     "en": "Production through the Kioxia joint venture"
+    },
+    "subtitle": {
+     "ja": "自前の設備投資は小さく合弁への約束は大きい",
+     "en": "Small own capex, large joint-venture commitments"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "今年度の残り",
+       "en": "Rest of this fiscal year"
+      },
+      "label": {
+       "ja": "合弁への支払いの約束 24.8億ドル",
+       "en": "Joint-venture commitments of $2.48B"
+      }
+     },
+     {
+      "when": {
+       "ja": "2028年度から2029年度",
+       "en": "Fiscal 2028–2029"
+      },
+      "label": {
+       "ja": "同じく29.8億ドル",
+       "en": "$2.98B"
+      }
+     },
+     {
+      "when": {
+       "ja": "2030年度から2031年度",
+       "en": "Fiscal 2030–2031"
+      },
+      "label": {
+       "ja": "同じく15.0億ドル",
+       "en": "$1.50B"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "合弁への約束は合計71.4億ドル",
+      "en": "Joint-venture commitments total $7.14B"
+     },
+     {
+      "ja": "キオクシアとの取り決めでフラッシュメモリーの実質的にすべてを合弁から調達する 前年度の自社の設備投資は1.77億ドルだった",
+      "en": "Under the Kioxia agreements, substantially all flash comes from the venture; own capex last fiscal year was $177M"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "工場の設備は合弁が持ち会社は貸付や費用の負担で生産能力を確保する仕組みのため供給がどれだけ増えるかは自社の設備投資ではなく合弁への約束で見る必要がある",
+      "en": "The venture owns the equipment and Sandisk funds capacity through loans and cost sharing, so supply growth shows up in venture commitments rather than its own capex"
+     },
+     {
+      "ja": "合弁への約束が大きく増えるか新しい生産能力への貸付の増額が開示されたら供給を増やす局面に入ったと読む",
+      "en": "If venture commitments jump or new capacity loans are disclosed, read it as a move to add supply"
+     }
+    ],
+    "cite": [
+     "fv",
+     "fv_cols",
+     "y29",
+     "y31",
+     "fv_b",
+     "fv1_b",
+     "fv2_b",
+     "fv3_b",
+     "fv_sub",
+     "fv_cap",
+     "fv_lease"
+    ]
    }
   ],
   "mix": {
@@ -377,16 +739,12 @@
     "ja": "調整後フリーキャッシュフローの約88%を自社株買いに",
     "en": "About 88% of adjusted free cash flow went to buybacks"
    },
-   "notes": [
-    {
-     "key": "freeCashFlow",
-     "note": {
-      "ja": "売上の51.6% 前払いは除く",
-      "en": "51.6% of revenue, prepayments excluded"
-     }
-    }
-   ],
+   "notes": [],
    "readings": [
+    {
+     "ja": "調整後フリーキャッシュフローは売上の51.6%で顧客の前払いは除いている",
+     "en": "Adjusted free cash flow was 51.6% of revenue, excluding customer prepayments"
+    },
     {
      "ja": "今期は約320万株を50億ドルで買い戻しこの半年で発行済み株数の約4%を減らした",
      "en": "About 3.2 million shares were bought back for $5.0B, about 4% of shares over the past half year"

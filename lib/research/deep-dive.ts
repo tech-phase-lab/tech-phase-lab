@@ -46,6 +46,8 @@ export type DeepBand = {
 export type DeepDiveInput = {
   ticker: string; name: string; period: string; releasedOn: string; facts: DeepFacts; copy: DeepCopyBlock | null; band: DeepBand | null;
   labels: { margin: Copy; eps: Copy };
+  /** Dec 18: the words are the automatic draft (scripts/research/auto_dive.py); set for the owner accounts only (the hold button). */
+  auto?: { held: boolean; memberVisible: boolean } | null;
 };
 
 /* ---- the site's words rules (INSTRUCTIONS 3) --------------------------------------------------------------------------------- */
@@ -105,6 +107,8 @@ export function parseDeepFacts(raw: unknown): DeepFacts | null {
 }
 
 const KINDS = ["compare2", "timeline", "stats3", "bullets"] as const;
+/** Dec 18 (owner: 「MU同様に3つぐらい追加したい」): up to eight theme cards, two by two on a PC, one under another on a phone. */
+export const MAX_THEMES = 8;
 const CASES = ["base", "upside", "reassessment"] as const;
 const CASH_KEYS: readonly CashKey[] = ["held", "buybackAdded", "dividendPerShare", "operating", "capex", "freeCashFlow"];
 function theme(raw: unknown): DeepTheme | null {
@@ -138,7 +142,7 @@ export function parseDeepCopy(raw: unknown): DeepCopyBlock | null {
     return c && conditions.length && reading ? [{ case: c, conditions, reading }] : [];
   }).filter((b, i, all) => all.findIndex(x => x.case === b.case) === i).sort((a, b) => CASES.indexOf(a.case) - CASES.indexOf(b.case)) : [];
   return { headline: headline && !/\d|。$/.test(headline.ja) ? headline : null, bullets: copies(raw.bullets, 3),
-    themes: Array.isArray(raw.themes) ? raw.themes.map(theme).filter((t): t is DeepTheme => !!t).slice(0, 4) : [],
+    themes: Array.isArray(raw.themes) ? raw.themes.map(theme).filter((t): t is DeepTheme => !!t).slice(0, MAX_THEMES) : [],
     mix: mix?.readings.length ? mix : null, cycle, cash, branches };
 }
 
@@ -220,7 +224,7 @@ export type ResolvedTheme = {
 };
 
 /** The cycle card follows semiconductors, memory and equipment (INSTRUCTIONS 5-3). */
-export const CYCLICAL = new Set(["MU", "SKHY", "SNDK", "NVDA", "AMD", "AVGO", "ARM", "TSM", "ASML", "MRVL", "CRDO", "ALAB", "LITE"]);
+export const CYCLICAL = new Set(["MU", "SKHY", "SNDK", "NVDA", "AMD", "ARM", "TSM", "ASML", "MRVL", "CRDO", "ALAB", "LITE"]);
 const signed = (v: number, unit = "%", places = 1) => `${v > 0 ? "+" : v < 0 ? "-" : ""}${fixedHalfUp(Math.abs(v), places)}${unit}`;
 const trimZero = (text: string) => text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text;
 /** One decimal kept (「+15.0億ドル」, as the mock shows the bar values and the segment increases). */
@@ -371,8 +375,10 @@ export function deepDiveView(input: DeepDiveInput, lang: Lang): DeepDiveView {
   if (c.buybackAdded !== undefined) { const a = amount(c.buybackAdded); stats.push({ label: ja ? "自社株買いの枠" : "Buyback authorization", value: `+${a.value}`, unit: a.unit, note: notes.get("buybackAdded") ?? (ja ? "今回の追加分" : "added this quarter") }); }
   if (c.dividendPerShare !== undefined) stats.push({ label: ja ? "配当" : "Dividend", ...perShare(c.dividendPerShare), note: notes.get("dividendPerShare") ?? (ja ? "1株あたり" : "per share") });
   if (stats.length < 3 && c.capex !== undefined) stats.push({ label: ja ? "設備投資" : "Capital expenditure", ...amount(c.capex), note: notes.get("capex") ?? null });
-  const cash = stats.length >= 2 ? { title: ja ? "現金の使い道" : "Where the cash goes", subtitle: t(copy?.cash?.subtitle), stats: stats.slice(0, 3), readings: (copy?.cash?.readings ?? []).map(r => r[lang]) } : null;
-  part("現金の使い道", !!cash, cash ? stats.slice(0, 3).map(s => s.label).join("・") : `取れた行が${stats.length}行(2行未満)`);
+  // Dec 18 (owner: 「もっと表示できるなら表示したい」): the card also stands on checked words alone, with whatever figures there are (one or none)
+  const cashReadings = (copy?.cash?.readings ?? []).map(r => r[lang]);
+  const cash = stats.length >= 2 || cashReadings.length ? { title: ja ? "現金の使い道" : "Where the cash goes", subtitle: t(copy?.cash?.subtitle), stats: stats.slice(0, 3), readings: cashReadings } : null;
+  part("現金の使い道", !!cash, cash ? (stats.length ? stats.slice(0, 3).map(s => s.label).join("・") : "読みだけ") : `取れた行が${stats.length}行(2行未満)で読みも無い`);
 
   /* branches */
   const LABEL = { base: { ja: "想定どおり", en: "As expected" }, upside: { ja: "上振れ", en: "Upside" }, reassessment: { ja: "見直し", en: "Reassess" } };

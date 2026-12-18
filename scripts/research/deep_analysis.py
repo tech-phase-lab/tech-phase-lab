@@ -389,7 +389,7 @@ def earnings_sources(db, reference, excerpts=True, *, read_only=False):
         if not official_research.earnings_release(row):
             continue
         # Deep analysis is for the research roster; earnings-only companies get results only.
-        if row['ticker'] not in ROSTER and monitor.PROVIDERS.get(row['ticker'], {}).get('scope') == 'earnings':
+        if row['ticker'] not in ROSTER and monitor.PROVIDERS.get(row['ticker'], {}).get('scope') in ('earnings', 'notes'):
             continue
         rows.append({'ref': 'event:%s:%s' % (row['id'], row['sha']), 'kind': 'earnings', 'subject': row['ticker'],
                      'sha': row['sha'], 'title': row['title'], 'url': row['url'],

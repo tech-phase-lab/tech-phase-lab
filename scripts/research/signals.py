@@ -43,7 +43,7 @@ X_AUTHOR_INTAKE_SOURCE_IDS = frozenset({"x-tipranks", "x-wallstengine"})
 X_RETENTION_TARGET = 1000
 # Research roster only. Companies with scope "earnings" (Oct 11 additions) are
 # matched by cashtag on X for earnings and price targets, never by name.
-ALIASES = {ticker: [p["name"]] for ticker, p in monitor.PROVIDERS.items() if p.get("scope") != "earnings"}
+ALIASES = {ticker: [p["name"]] for ticker, p in monitor.PROVIDERS.items() if not p.get("scope")}
 ALIASES.update({
     "ARM": ["Arm Holdings"], "BE": ["Bloom Energy"],
     "MU": ["Micron", "マイクロン"], "NBIS": ["Nebius", "ネビウス"],
