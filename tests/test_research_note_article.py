@@ -114,7 +114,7 @@ class GenerationTests(unittest.TestCase):
         with research.connect(self.path):
             pass
         self.sources = [{'id': 'ir-result-6984', 'ticker': 'GOOGL', 'url': 'https://blog.google/x', 'title': 'PQC', 'body': BODY}]
-        patcher = mock.patch.object(article, 'note_sources', side_effect=lambda db, reference: self.sources)
+        patcher = mock.patch.object(article, 'note_sources', side_effect=lambda db, reference, **_: self.sources)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.calls = []
@@ -570,6 +570,56 @@ class Dec19OfficialReleaseTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'number-not-in-text'):
             article.validate(reply, BODY, 'GOOGL', needs_headline=True)
         self.assertIn('headline', article.response_schema()['required'])
+
+
+
+class Dec19CollectedDiagnosisTests(Dec19OfficialReleaseTests):
+    """Dec 19 (#1561 live, no ir-release note): an undecided newsroom title was dropped. It now waits for the relevance lane's verdict,
+    and each run logs every company's count at each step."""
+
+    def test_an_undecided_title_waits_for_the_relevance_verdict_and_each_stage_is_counted(self):
+        import research_note_selection as selection
+        with research.connect(self.path) as db:
+            self.add(db, 'META', 'https://about.fb.com/news/2026/12/meta-llama-enterprise/', 'Introducing Llama for enterprises')
+            self.add(db, 'META', 'https://about.fb.com/news/2026/12/holiday-gift-guide/', 'Our holiday gift guide for families')
+            stats, waiting = {}, []
+            self.assertEqual(article.collected_releases(db, self.reference, stats, waiting), [])
+            self.assertEqual([w['title'] for w in waiting], ['Introducing Llama for enterprises'])
+            self.assertEqual(stats['META'], {'rows': 2, 'afterUrl': 2, 'afterTitle': 2, 'afterBody': 2, 'afterWindow': 2, 'afterRule': 0})
+            self.assertEqual(stats['ORCL']['rows'], 0)
+            selection.release_schema(db)
+            db.execute('INSERT INTO research_note_release_relevance VALUES(?,?,?,?,?,?)',
+                       (waiting[0]['id'], waiting[0]['sha'], 1, 'product', '2026-12-19T06:00:00+00:00', 'm'))
+            stats, waiting = {}, []
+            [found] = article.collected_releases(db, self.reference, stats, waiting)
+        self.assertEqual((found['meta']['category'], waiting, stats['META']['afterRule']), ('product', [], 1))
+
+    def test_the_relevance_lane_judges_a_waiting_release(self):
+        import research_note_selection as selection
+        with research.connect(self.path) as db:
+            self.add(db, 'META', 'https://about.fb.com/news/2026/12/meta-llama-enterprise/', 'Introducing Llama for enterprises')
+        sent = []
+
+        def transport(payload, key):
+            sent.append(json.loads(payload['input']))
+            return reply({'relevant': True, 'category': 'product'})
+        self.assertEqual(selection.run_once(self.path, transport, HEADLINE_ENV, self.reference.timestamp()), 'done')
+        self.assertEqual(sent[0]['sourceTitle'], 'Introducing Llama for enterprises')
+        with research.connect(self.path) as db:
+            [found] = article.collected_releases(db, self.reference)
+            self.assertEqual(found['meta']['category'], 'product')
+        self.assertEqual(selection.run_once(self.path, transport, HEADLINE_ENV, self.reference.timestamp() + 60), 'idle')
+        self.assertEqual(len(sent), 1)
+
+    def test_each_writer_run_logs_the_counts(self):
+        with research.connect(self.path) as db:
+            self.add(db, 'META', 'https://about.fb.com/news/2026/12/meta-llama-enterprise/', 'Introducing Llama for enterprises')
+        out = io.StringIO()
+        with redirect_stdout(out):
+            article.run_once(self.path, lambda payload, key: None, ENV, self.reference.timestamp())
+        lines = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{')]
+        [line] = [l for l in lines if l.get('event') == 'research-note-collected']
+        self.assertEqual(line['perTicker']['META']['afterWindow'], 1)
 
 
 if __name__ == '__main__':
