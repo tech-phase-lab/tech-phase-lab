@@ -27,6 +27,10 @@
     { "source": "Introducing the Strongest Standard for Teens on Instagram and Facebook", "title": "Meta tightens teen accounts", "summary": "", "expected": "exclude" },
     { "source": "Disrupting the Connectivity Behind Myanmar-Based Scam Centers", "title": "Meta disrupts scam centers", "summary": "", "expected": "exclude" },
     { "source": "Our Q3 2026 Adversarial Threat Report", "title": "Meta publishes its threat report", "summary": "", "expected": "exclude" },
-    { "source": "Meta signs multi-year agreement for 1 GW of nuclear power", "title": "Meta signs a nuclear power deal", "summary": "", "expected": "partnership" }
+    { "source": "Meta signs multi-year agreement for 1 GW of nuclear power", "title": "Meta signs a nuclear power deal", "summary": "", "expected": "partnership" },
+    { "source": "Fine-Tune NVIDIA Nemotron 3.5 Decision with PyTorch", "title": "Fine-tuning Nemotron 3.5 with PyTorch", "summary": "", "expected": "exclude" },
+    { "source": "Google.org Launches Fund Supporting 12 Teams Validating AI-Driven Science", "title": "Google.org funds 12 research teams", "summary": "", "expected": "exclude" },
+    { "source": "When propaganda becomes entertainment: How AI is changing foreign influence operations", "title": "Microsoft reports AI use in propaganda", "summary": "", "expected": "exclude" },
+    { "source": "EU regulators fine Microsoft over Teams bundling", "title": "Microsoft fined over Teams", "summary": "", "expected": "regulation" }
   ]
 }
