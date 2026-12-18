@@ -171,6 +171,8 @@ def check(ticker, data=None):
             err(f'{where} breaks the words rules ({code})')
         if ADVICE.search(ja) or ADVICE.search(en):
             err(f'{where} reads as advice or a target')
+        if '米ドル' in ja:
+            err(f'{where} says 米ドル (the site writes ドル, or ドル建て)')
         if '$' in ja or re.search(r'billion|million', ja, re.I):
             err(f'{where} must use Japanese money units')
         if deep_analysis.english_in_ja(ja, ticker):
