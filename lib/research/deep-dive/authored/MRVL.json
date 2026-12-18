@@ -1,0 +1,533 @@
+{
+ "ticker": "MRVL",
+ "period": "Q3 FY2027",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Marvell Q3 FY2027 (draft of Dec 18, independently number-checked). Written for the quarter after the committed facts: shown once the page's figures reach Q3 FY2027.",
+ "newerThanFacts": true,
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000110465926133339/tm2630963d1_ex99-1.htm",
+   "title": "Marvell Q3 FY2027 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/MRVL/tm2630963d1_ex99-1.txt.gz"
+  },
+  {
+   "key": "P",
+   "url": "https://investor.marvell.com/_assets/_933fe8c262e1514f38e78d58e99eb696/marvell/db/3734/35446/presentation/2026_12_01_Marvell_Q3_FY27_financial_business_results_FINAL.pdf",
+   "title": "Marvell Q3 FY2027 financial and business results (investor site)",
+   "fixture": "tests/fixtures/deep-dive-sources/MRVL/2026_12_01_Marvell_Q3_FY27_financial_business_results_FINAL.txt.gz"
+  },
+  {
+   "key": "A",
+   "url": "https://investor.marvell.com/_assets/_933fe8c262e1514f38e78d58e99eb696/marvell/db/3734/35446/additional_earnings_information/MRVL_Q3%2727_Additional_Information_FINAL.pdf",
+   "title": "Marvell Q3'27 additional information (investor site)",
+   "fixture": "tests/fixtures/deep-dive-sources/MRVL/MRVL_Q3_2727_Additional_Information_FINAL.txt.gz"
+  },
+  {
+   "key": "M",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000119312526442714/d81187dex991.htm",
+   "title": "Marvell and Lumentum combination announcement (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/MRVL/d81187dex991.txt.gz"
+  }
+ ],
+ "quotes": {
+  "seg": {
+   "source": "A",
+   "text": "Data center $ 1,365.8 $ 1,440.6 $ 1,490.5 $ 1,517.9 $ 1,651.3 $ 1,832.7 $ 2,171.5 $ 2,650.4 Communications and other 451.6 454.7 515.6 556.6 567.4 585.1 567.8 504.8 Total Net Revenue $ 1,817.4 $ 1,895.3 $ 2,006.1 $ 2,074.5 $ 2,218.7 $ 2,417.8 $ 2,739.3 $ 3,155.2"
+  },
+  "mixpct": {
+   "source": "A",
+   "text": "Data center 75 % 76 % 74 % 73 % 74 % 76 % 79 % 84 %"
+  },
+  "summary": {
+   "source": "P",
+   "text": "Q3 record data center revenue of $2,650M increased 75% y/y and 22% q/q ▪ Q3 communications and other revenue of $505M decreased 9% y/y and 11% q/q"
+  },
+  "fy": {
+   "source": "P",
+   "text": "Q4 revenue forecasted to grow 24% q/q and >75% y/y at guidance midpoint to $3.9B ▪ FY27 data center revenue expected to grow ~65% y/y, up from prior expectation of ~60% y/y ▪ FY28 revenue expected to grow ~80% y/y to ~$22B, approximately $2B higher than prior outlook ▪ FY28 data center revenue expected to grow ~100% y/y, up from prior expectation of ~80% y/y"
+  },
+  "dc": {
+   "source": "P",
+   "text": "Strong demand for 800G optical DSPs for scale-out with 1.6T continuing to ramp at high volume ▪ Scale-across optics approaching billion-dollar annual run rate ahead of prior expectation for FY28 ▪ Scale-up optics expected to exceed a billion-dollar annual run rate by the end of FY28 ▪ Expect scale-out and scale-up switching revenue to significantly exceed $1B in FY28 ▪ Q4 revenue forecasted to grow nearly 30% q/q and >100% y/y ▪ Expect custom business to grow >2x y/y in FY28"
+  },
+  "outlook": {
+   "source": "R",
+   "text": "Net revenue is expected to be $3.900 billion +/- 5%. · GAAP gross margin is expected to be 55.3% to 56.3%. · Non-GAAP gross margin is expected to be 59.0% to 60.0%."
+  },
+  "gm": {
+   "source": "P",
+   "text": "51.6% 53.1% 52.8% 59.7% 58.9% 58.4% Non-GAAP gross margin was 58.4%, well above the midpoint of guidance."
+  },
+  "close": {
+   "source": "R",
+   "text": "we're increasingly optimistic about our goal to close by the end of calendar 2027."
+  },
+  "deal": {
+   "source": "M",
+   "text": "Lumentum stockholders will receive a fixed exchange ratio of 4.500 shares of Marvell common stock for each share of Lumentum common stock they own. The transaction has an implied enterprise value of $115 billion for Lumentum"
+  },
+  "own": {
+   "source": "M",
+   "text": "implying pro forma ownership of approximately 33% of the combined company for Lumentum stockholders"
+  },
+  "eps31": {
+   "source": "R",
+   "text": "By our fiscal year 2031, we are targeting combined company non-GAAP EPS of over $35"
+  },
+  "inv": {
+   "source": "A",
+   "text": "Inventories 1,029.7 1,071.4 1,051.6 1,014.5 1,388.0 1,400.9 1,360.6 1,640.7"
+  },
+  "ret": {
+   "source": "P",
+   "text": "$776M Operating cash flow Up 33% y/y · Up 28% q/q $254M Returned to shareholders $200M buybacks · $54M dividends"
+  },
+  "dc_share": {
+   "calc": "(2650.4-2171.5)/(3155.2-2739.3)*100",
+   "of": [
+    "seg"
+   ],
+   "text": "115% of the revenue increase"
+  },
+  "rev_qoq": {
+   "calc": "3155.2/2739.3*100-100",
+   "of": [
+    "seg"
+   ],
+   "text": "+15.2%"
+  },
+  "dc_b": {
+   "calc": "2650.4/100",
+   "of": [
+    "seg"
+   ],
+   "text": "26.5億ドル"
+  },
+  "co_b": {
+   "calc": "504.8/100",
+   "of": [
+    "seg"
+   ],
+   "text": "5.05億ドル"
+  },
+  "inv_up": {
+   "calc": "(1640.7-1360.6)/100",
+   "of": [
+    "inv"
+   ],
+   "text": "2.80億ドル"
+  },
+  "lo": {
+   "calc": "3.900-3.900*5/100",
+   "of": [
+    "outlook"
+   ],
+   "text": "$3.705 billion"
+  },
+  "hi": {
+   "calc": "3.900+3.900*5/100",
+   "of": [
+    "outlook"
+   ],
+   "text": "$4.095 billion"
+  },
+  "own_m": {
+   "calc": "100-33",
+   "of": [
+    "own"
+   ],
+   "text": "67%"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "データセンターが加速 全体は予想どおり",
+   "en": "Data center sped up; total in line"
+  },
+  "bullets": [
+   {
+    "ja": "売上の増加分はすべてデータセンター向けが生み通信その他は前期比11%減った",
+    "en": "Data center produced all of the revenue increase; communications and other fell 11%",
+    "cite": [
+     "dc_share",
+     "summary"
+    ]
+   },
+   {
+    "ja": "会社は次期にデータセンター向けが前期比30%近く伸びると見て来年度の売上見通しも約220億ドルに引き上げた",
+    "en": "The company expects data center to grow nearly 30% next quarter and raised next year’s revenue outlook to about $22B",
+    "cite": [
+     "dc",
+     "fy"
+    ]
+   },
+   {
+    "ja": "ルメンタムとの統合が決まり会社は2027年末までの完了を目標にしている",
+    "en": "The Lumentum combination is agreed, with closing targeted by the end of 2027",
+    "cite": [
+     "close"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "データセンターと通信その他",
+     "en": "Data center and communications"
+    },
+    "subtitle": {
+     "ja": "伸びる側と凸凹の側がはっきり分かれた",
+     "en": "One side grows, the other is uneven"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "データセンター",
+       "en": "Data center"
+      },
+      "value": {
+       "ja": "26.5億ドル",
+       "en": "$2.65B"
+      },
+      "note": {
+       "ja": "売上の84%",
+       "en": "84% of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期比",
+         "en": "From last quarter"
+        },
+        "value": {
+         "ja": "+22%",
+         "en": "+22%"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "次期の会社の見方",
+         "en": "Company’s next-quarter view"
+        },
+        "value": {
+         "ja": "前期比30%近く",
+         "en": "nearly 30%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "加速が続く",
+       "en": "Still accelerating"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "通信その他",
+       "en": "Communications and other"
+      },
+      "value": {
+       "ja": "5.05億ドル",
+       "en": "$505M"
+      },
+      "note": {
+       "ja": "企業向けや通信事業者など",
+       "en": "enterprise, carriers and more"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期比",
+         "en": "From last quarter"
+        },
+        "value": {
+         "ja": "11%減",
+         "en": "down 11%"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "凸凹が続く",
+       "en": "Uneven"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "規模拡大用の800G光通信用チップの需要が強く1.6Tも大量生産が続く",
+      "en": "Demand for 800G optical DSPs is strong, and 1.6T keeps ramping at high volume"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "伸びはすでに大量出荷に入った光通信用チップとこれから立ち上がるカスタムチップやスイッチの二段構えと読める",
+      "en": "Growth rests on optical DSPs already in volume and custom chips and switches still to ramp"
+     },
+     {
+      "ja": "次期のデータセンター向けが前期比30%近く伸びれば新しい製品群が数字に表れ始めたと読める",
+      "en": "If data center grows nearly 30% next quarter, the new products are starting to show"
+     }
+    ],
+    "cite": [
+     "dc_b",
+     "co_b",
+     "summary",
+     "mixpct",
+     "dc"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "来年度の見通しを引き上げ",
+     "en": "Next year’s outlook raised"
+    },
+    "subtitle": {
+     "ja": "今年度の着地と来年度の目標",
+     "en": "This year’s landing and next year’s target"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "次期の売上は中央値で約39億ドル 前期比24%増の見込み",
+      "en": "Next quarter’s revenue is guided to about $3.9B, up 24% at the midpoint"
+     },
+     {
+      "ja": "来年度の売上は約220億ドル 前年比約80%増で前回の見通しより約20億ドル多い",
+      "en": "Next year’s revenue is expected at about $22B, up about 80%, about $2B above the prior outlook"
+     },
+     {
+      "ja": "来年度のデータセンター向けは約100%増の見込みで前回の約80%増から引き上げ",
+      "en": "Next year’s data center growth is now about 100%, up from about 80%"
+     },
+     {
+      "ja": "カスタムチップの事業は来年度に2倍超を見込む",
+      "en": "The custom business is expected to more than double next year"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "来年度の目標は今期の伸びに近いペースが続く前提で受注に裏付けられているかが焦点と読める",
+      "en": "The target assumes growth near this quarter’s pace continues; the question is whether orders back it"
+     }
+    ],
+    "cite": [
+     "fy",
+     "dc"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "ルメンタムとの統合",
+     "en": "Combining with Lumentum"
+    },
+    "subtitle": {
+     "ja": "株式交換で光部品の会社を取り込む",
+     "en": "An all-stock deal for an optical components maker"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "交換比率",
+       "en": "Exchange ratio"
+      },
+      "value": {
+       "ja": "相手の株あたり4.5株",
+       "en": "4.5 shares per share"
+      },
+      "note": {
+       "ja": "企業価値 約1,150億ドル",
+       "en": "enterprise value about $115B"
+      }
+     },
+     {
+      "label": {
+       "ja": "統合後の持分",
+       "en": "Ownership after closing"
+      },
+      "value": {
+       "ja": "マーベル 約67%",
+       "en": "Marvell about 67%"
+      },
+      "note": {
+       "ja": "ルメンタムの株主 約33%",
+       "en": "Lumentum holders about 33%"
+      }
+     },
+     {
+      "label": {
+       "ja": "完了の目標",
+       "en": "Target close"
+      },
+      "value": {
+       "ja": "2027年末まで",
+       "en": "by end of 2027"
+      },
+      "note": {
+       "ja": "2031年度に統合後のEPS 35ドル超が目標",
+       "en": "combined EPS over $35 targeted for fiscal 2031"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "光が使われる場所がラック内に近づくほど電気側と光側を一体で設計できる会社が有利になるという見立てと読める",
+      "en": "The bet is that as optics move into the rack, a company designing both the electrical and optical sides gains"
+     },
+     {
+      "ja": "完了時期が2027年末より後ろにずれれば統合の効果が出る時期も後ろにずれると読める",
+      "en": "If closing slips past the end of 2027, the benefits slip too"
+     }
+    ],
+    "cite": [
+     "deal",
+     "own",
+     "own_m",
+     "close",
+     "eps31"
+    ]
+   }
+  ],
+  "mix": {
+   "readings": [
+    {
+     "ja": "データセンター向けの比率は84%に達し前年同期の73%から上がったと読める",
+     "en": "Data center reached 84% of revenue, up from 73% a year earlier"
+    }
+   ],
+   "cite": [
+    "mixpct"
+   ]
+  },
+  "cycle": {
+   "title": {
+    "ja": "来年度に向けたシクリカル",
+    "en": "The cycle into next year"
+   },
+   "subtitle": {
+    "ja": "伸びの加速と粗利益率と在庫を見る",
+    "en": "Watch accelerating growth, gross margin and inventory"
+   },
+   "readings": [
+    {
+     "ja": "在庫は前期末から2.80億ドル増え次期の出荷に向けた積み上げと読める",
+     "en": "Inventory rose $280M, read as a build for next quarter’s shipments"
+    },
+    {
+     "ja": "粗利益率は前年同期の59.7%から58.4%に下がり次期の見通しは59.0%〜60.0%で59%を下回れば製品構成の変化による低下が続いていると読める",
+     "en": "Gross margin slipped from 59.7% to 58.4% in a year; the outlook is 59.0%–60.0%, and below 59% the mix-driven decline continues"
+    }
+   ],
+   "cite": [
+    "inv_up",
+    "gm",
+    "outlook"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "自社株買いは四半期2億ドルで一定",
+    "en": "Buybacks steady at $200M a quarter"
+   },
+   "notes": [
+    {
+     "key": "operating",
+     "note": {
+      "ja": "前期比28%増",
+      "en": "up 28% from last quarter"
+     }
+    }
+   ],
+   "readings": [
+    {
+     "ja": "営業キャッシュフローが増えても還元は2.54億ドルにとどまり現金は買収と投資に回っていると読める",
+     "en": "Even as cash flow rose, returns stayed at $254M; cash is going to acquisitions and investment"
+    }
+   ],
+   "cite": [
+    "ret"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が見通しの範囲37.05億ドル〜40.95億ドルに入る",
+      "en": "Next quarter’s revenue lands within $3.705B–$4.095B"
+     },
+     {
+      "ja": "粗利益率が59.0%〜60.0%に入る",
+      "en": "Gross margin lands within 59.0%–60.0%"
+     }
+    ],
+    "reading": {
+     "ja": "光通信用チップとカスタムチップが計画どおり立ち上がり来年度の見通しの前提が保たれていると読める",
+     "en": "Optical DSPs and custom chips ramp as planned and next year’s outlook holds"
+    },
+    "cite": [
+     "outlook",
+     "lo",
+     "hi"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が40.95億ドルを超える",
+      "en": "Revenue tops $4.095B"
+     },
+     {
+      "ja": "データセンター向けが前期比30%近くを上回る",
+      "en": "Data center grows by more than nearly 30%"
+     }
+    ],
+    "reading": {
+     "ja": "来年度の約220億ドルの見通しにさらに上積みの余地があると読める",
+     "en": "There is room above next year’s outlook of about $22B"
+    },
+    "cite": [
+     "outlook",
+     "dc",
+     "fy",
+     "hi"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "売上が約39億ドルを下回る",
+      "en": "Revenue falls short of about $3.9B"
+     },
+     {
+      "ja": "粗利益率が59%を下回る",
+      "en": "Gross margin falls below 59%"
+     }
+    ],
+    "reading": {
+     "ja": "加速の流れが止まり来年度の見通しの前提が崩れ始めたという見方に切り替える",
+     "en": "Switch to the reading that acceleration has stalled and next year’s outlook is at risk"
+    },
+    "cite": [
+     "outlook"
+    ]
+   }
+  ]
+ }
+}

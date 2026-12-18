@@ -2,7 +2,7 @@ import "server-only";
 import { deepDiveAllowed, ownerViewer } from "./deep-dive-access";
 import { deepDiveView, factsFromDive, mergeFacts, parseDeepCopy, parseDeepFacts, type DeepBand, type DeepCopyBlock, type DeepDiveInput, type DeepFacts } from "./deep-dive";
 import { consensusFromBriefs } from "./deep-dive-consensus";
-import { STORED_DRAFTS, STORED_FACTS } from "./deep-dive-stored";
+import { STORED_AUTHORED, STORED_FACTS } from "./deep-dive-stored";
 import { recentBriefs } from "./company-earnings-live.server";
 import type { DepthShape } from "./company-earnings-live";
 import type { CompanyDive } from "./company-dive";
@@ -65,7 +65,7 @@ export async function deepDiveContent(ticker: string, dive: CompanyDive | null, 
   if (!base) return null;
   const fromMonitor = await monitorDive(ticker);
   const same = !!fromMonitor?.facts && fromMonitor.facts.period === base.period && Math.abs(fromMonitor.facts.revenue.current - base.revenue.current) <= 0.5;
-  const facts = same ? mergeFacts(base, fromMonitor!.facts!) : mergeFacts(base, stored), draft = STORED_DRAFTS[ticker];
+  const facts = same ? mergeFacts(base, fromMonitor!.facts!) : mergeFacts(base, stored), draft = STORED_AUTHORED[ticker];
   // the owner-approved words of the quarter first (Micron: the sample); a model's words only for the owner
   const approved = draft && draft.period === facts.period ? parseDeepCopy(draft.copy) : null;
   return { facts, copy: approved ?? (owner && same ? fromMonitor!.copy : null) };
@@ -101,8 +101,8 @@ export async function loadDeepDive({ ticker, name, member, dive, card, labels, n
     facts = fromMonitor.facts; copy = fromMonitor.copy;  // Micron: a newer quarter the monitor has written
   }
   // Owner, Dec 18: members read only words the owner approved. The approved words of this quarter (Micron FQ1 FY27: the owner's sample,
-  // lib/research/deep-dive/drafts/MU.json) come first for everyone; a model's words, not yet approved, reach the owner accounts only.
-  const draft = STORED_DRAFTS[ticker];
+  // lib/research/deep-dive/authored/MU.json) come first for everyone; a model's words, not yet approved, reach the owner accounts only.
+  const draft = STORED_AUTHORED[ticker];
   const approved = draft && draft.period === facts.period ? parseDeepCopy(draft.copy) : null;
   copy = approved ?? (owner ? copy : null);
   const releasedOn = facts.releasedOn ?? dive?.releasedOn ?? "";

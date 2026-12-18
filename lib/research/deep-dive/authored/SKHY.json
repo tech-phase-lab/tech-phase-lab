@@ -1,0 +1,426 @@
+{
+ "ticker": "SKHY",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for SK hynix Q3 2026 (draft of Dec 18, independently number-checked). Figures are the company's preliminary K-IFRS results. Every figure is in a cited quote of the stored documents or a checked calculation.",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://news.skhynix.com/en/q3-2026-business-results/",
+   "title": "SK hynix 3Q26 financial results (company newsroom)",
+   "fixture": "tests/fixtures/deep-dive-sources/SKHY/q3-2026-business-results.txt.gz"
+  }
+ ],
+ "quotes": {
+  "head": {
+   "source": "R",
+   "text": "announced today that it has recorded 104.6155 trillion won in revenues, 83.3338 trillion won in operating profit (with an operating margin of 80%), and 39.7756 trillion won in net profit (with a net margin of 38%) in the third quarter."
+  },
+  "prev": {
+   "source": "R",
+   "text": "Revenue and operating profit increased by 32% and 38%, from the previous quarter, respectively. * Q2 2026: Revenue of 79.3187 trillion won, Operating Profit of 60.5426 trillion won"
+  },
+  "first": {
+   "source": "R",
+   "text": "revenue exceeded 100 trillion won for the first time in the company's history."
+  },
+  "product": {
+   "source": "R",
+   "text": "DRAM results were driven by a significant increase in sales of server DDR5 while HBM4 shipments began in earnest. In NAND, sales of 321-layer TLC eSSD expanded"
+  },
+  "lta": {
+   "source": "R",
+   "text": "The company has currently signed LTAs with 14 major customers, including leading global cloud service providers (CSPs), and is also proactively discussing with a number of customers the possibility of extending the contract terms, which are typically five years. The LTA volume secured to date corresponds to more than 50% of total production capacity for 2027 and 2028. In particular, by introducing a mechanism that reflects market conditions within a price range agreed upon with customers"
+  },
+  "m15x": {
+   "source": "R",
+   "text": "the company will ramp up M15X to maximum capacity by the end of the year to increase HBM4 production. Accordingly, the company expects HBM4 to surpass HBM3E in both shipment volume and revenue in the fourth quarter"
+  },
+  "yongin": {
+   "source": "R",
+   "text": "Next year, with the Yongin Phase 1 entering full-scale operation and domestic and overseas infrastructure investment gaining momentum, investment is expected to increase significantly."
+  },
+  "shortage": {
+   "source": "R",
+   "text": "Memory supply shortage to persist through 2030"
+  },
+  "cash": {
+   "source": "R",
+   "text": "cash and cash equivalents stood at 114.5 trillion won, up 26.5 trillion won from the end of the previous quarter, while borrowings decreased by 2.8 trillion won to 15.8 trillion won. As a result, net cash increased to 98.7 trillion won."
+  },
+  "returns": {
+   "source": "R",
+   "text": "plans about 100 trillion won in shareholder returns, including gains from its Kioxia investment."
+  },
+  "kioxia": {
+   "source": "R",
+   "text": "we have decided to return the gains realized from our investment in Kioxia this year to shareholders through a special dividend"
+  },
+  "drop": {
+   "calc": "(83.3338-60.5426)/(104.6155-79.3187)*100",
+   "of": [
+    "head",
+    "prev"
+   ],
+   "text": "90% of the added revenue became operating profit"
+  },
+  "op_up": {
+   "calc": "83.3338-60.5426",
+   "of": [
+    "head",
+    "prev"
+   ],
+   "text": "22.8 trillion won"
+  },
+  "rev_up": {
+   "calc": "104.6155-79.3187",
+   "of": [
+    "head",
+    "prev"
+   ],
+   "text": "25.3 trillion won"
+  },
+  "op_r": {
+   "calc": "83.3338",
+   "of": [
+    "head"
+   ],
+   "text": "83.3 trillion won"
+  },
+  "net_r": {
+   "calc": "39.7756",
+   "of": [
+    "head"
+   ],
+   "text": "39.8 trillion won"
+  },
+  "rev_qoq": {
+   "calc": "104.6155/79.3187*100-100",
+   "of": [
+    "head",
+    "prev"
+   ],
+   "text": "+31.9%"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上は初の百兆ウォン超え 伸びは鈍化",
+   "en": "Revenue topped a record; growth slowed"
+  },
+  "bullets": [
+   {
+    "ja": "サーバー向けとHBM4が伸び増えた売上の約90%が営業利益になった",
+    "en": "Server memory and HBM4 grew, and about 90% of the added revenue became operating profit",
+    "cite": [
+     "drop",
+     "product"
+    ]
+   },
+   {
+    "ja": "2027年と2028年の生産能力の50%超を長期契約で押さえ価格は合意した範囲の中で市況を反映する形にした",
+    "en": "Long-term agreements cover more than 50% of 2027–2028 capacity, with prices moving with the market inside an agreed range",
+    "cite": [
+     "lta"
+    ]
+   },
+   {
+    "ja": "純利益は39.8兆ウォンで営業利益の83.3兆ウォンを大きく下回ったが資料に理由の説明はない",
+    "en": "Net profit of 39.8 trillion won was far below operating profit of 83.3 trillion won, with no explanation given",
+    "cite": [
+     "op_r",
+     "net_r"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "長期契約で先の生産の半分超を確保",
+     "en": "Over half of future output under long-term deals"
+    },
+    "subtitle": {
+     "ja": "価格は合意した範囲の中で市況を反映",
+     "en": "Prices follow the market within an agreed range"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "長期契約の相手",
+       "en": "Long-term agreement customers"
+      },
+      "value": {
+       "ja": "14社",
+       "en": "14"
+      },
+      "note": {
+       "ja": "大手クラウド企業を含む",
+       "en": "including major cloud providers"
+      }
+     },
+     {
+      "label": {
+       "ja": "2027年と2028年の生産能力に占める契約量",
+       "en": "Share of 2027–2028 capacity"
+      },
+      "value": {
+       "ja": "50%超",
+       "en": "over 50%"
+      },
+      "note": {
+       "ja": "契約期間は通常5年",
+       "en": "contracts typically five years"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "範囲つきの価格は値上がりの局面では上振れを一部あきらめ値下がりの局面では下落を一部食い止める仕組みと読める",
+      "en": "A price range gives up some upside in a rising market and cushions some of the fall in a declining one"
+     },
+     {
+      "ja": "契約の相手が14社から増えないか比率が50%台から上がらないなら顧客が量を押さえる必要を感じなくなった合図",
+      "en": "If customers stay at 14 or the share stops rising above 50%, customers no longer feel the need to lock in supply"
+     }
+    ],
+    "cite": [
+     "lta"
+    ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "供給を増やす予定と需給の見方",
+     "en": "Supply plans and the demand view"
+    },
+    "subtitle": {
+     "ja": "会社は供給不足が2030年まで続くと見る",
+     "en": "The company sees shortages lasting through 2030"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "今年末",
+       "en": "End of this year"
+      },
+      "label": {
+       "ja": "M15Xを最大の生産能力に",
+       "en": "M15X to maximum capacity"
+      }
+     },
+     {
+      "when": {
+       "ja": "第4四半期",
+       "en": "Fourth quarter"
+      },
+      "label": {
+       "ja": "HBM4が出荷量と売上でHBM3Eを上回る見込み",
+       "en": "HBM4 expected to pass HBM3E"
+      }
+     },
+     {
+      "when": {
+       "ja": "来年",
+       "en": "Next year"
+      },
+      "label": {
+       "ja": "龍仁の第1期が本格稼働し投資が大きく増える",
+       "en": "Yongin Phase 1 in full operation; investment up sharply"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "新しい供給は来年の龍仁第1期から本格的に効き始めそれまでは既存工場の引き上げと製品の切り替えで増やすしかないと読める",
+      "en": "New supply arrives in earnest with Yongin next year; until then output can only grow from existing fabs and product shifts"
+     },
+     {
+      "ja": "会社の説明が投資の柔軟な調整から積極的な拡大に変われば需給が緩む側への変化と読む",
+      "en": "If the company moves from flexible to aggressive investment, read it as a shift toward looser supply"
+     }
+    ],
+    "cite": [
+     "m15x",
+     "yongin",
+     "shortage"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "営業利益と純利益の大きな差",
+     "en": "A wide gap between operating and net profit"
+    },
+    "subtitle": {
+     "ja": "営業外の損益の理由は開示されていない",
+     "en": "The non-operating item is not explained"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "営業利益",
+       "en": "Operating profit"
+      },
+      "value": {
+       "ja": "83.3兆ウォン",
+       "en": "83.3 trillion won"
+      },
+      "note": {
+       "ja": "営業利益率 80%",
+       "en": "operating margin 80%"
+      }
+     },
+     {
+      "label": {
+       "ja": "純利益",
+       "en": "Net profit"
+      },
+      "value": {
+       "ja": "39.8兆ウォン",
+       "en": "39.8 trillion won"
+      },
+      "note": {
+       "ja": "純利益率 38%",
+       "en": "net margin 38%"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "本業の強さを見るには純利益ではなく営業利益を使うのが安全と読める",
+      "en": "Operating profit, not net profit, is the safer gauge of the core business"
+     },
+     {
+      "ja": "会社はキオクシアへの投資で得た利益を特別配当で株主に返すとしている",
+      "en": "The company will return its gains on the Kioxia investment through a special dividend"
+     }
+    ],
+    "cite": [
+     "head",
+     "kioxia",
+     "op_r",
+     "net_r"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "来年のシクリカル",
+    "en": "Next year’s cycle"
+   },
+   "subtitle": {
+    "ja": "伸びの鈍化と利益率と手元資金を見る",
+    "en": "Watch slowing growth, margin and net cash"
+   },
+   "readings": [
+    {
+     "ja": "売上の前期比は+31.9%に鈍ったが営業利益率は80%に上がり値上がりの局面はまだ続いていると読める",
+     "en": "Growth slowed to +31.9% but margin rose to 80%: the price-rise phase is still running"
+    },
+    {
+     "ja": "営業利益率が80%から下がり始めたら値上がりの勢いが止まり始めた合図と読める",
+     "en": "If operating margin starts falling from 80%, price momentum has begun to stall"
+    }
+   ],
+   "cite": [
+    "rev_qoq",
+    "head"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "今年の株主還元は約100兆ウォン",
+    "en": "About 100 trillion won returned this year"
+   },
+   "notes": [],
+   "readings": [
+    {
+     "ja": "現金は114.5兆ウォンで借入は15.8兆ウォンまで減りネットキャッシュは98.7兆ウォンになった",
+     "en": "Cash stood at 114.5 trillion won and borrowings fell to 15.8 trillion won, leaving net cash of 98.7 trillion won"
+    },
+    {
+     "ja": "来年の投資は大きく増える見込みでネットキャッシュの増え方が止まっても需給の悪化とは限らないと読める",
+     "en": "Investment is set to rise sharply next year, so a pause in net cash growth would not by itself mean weaker demand"
+    }
+   ],
+   "cite": [
+    "cash",
+    "returns",
+    "yongin"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次の四半期の売上が前期比でプラスを保つ",
+      "en": "Next quarter’s revenue still grows"
+     },
+     {
+      "ja": "営業利益率が80%前後を保つ",
+      "en": "Operating margin holds around 80%"
+     }
+    ],
+    "reading": {
+     "ja": "値上がりの勢いは緩やかに落ち着くが需要が供給を上回る構造は続いていると読める",
+     "en": "Price momentum eases while demand still exceeds supply"
+    },
+    "cite": [
+     "head"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上の前期比が今期の+31.9%並みを保つ",
+      "en": "Growth holds near this quarter’s +31.9%"
+     },
+     {
+      "ja": "長期契約の相手が14社から増える",
+      "en": "Long-term customers rise above 14"
+     }
+    ],
+    "reading": {
+     "ja": "顧客が供給の確保を急いでおり会社の需給の見方が裏づけられたと読める",
+     "en": "Customers are rushing to secure supply, backing the company’s view"
+    },
+    "cite": [
+     "rev_qoq",
+     "lta"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "営業利益率が80%を下回る",
+      "en": "Operating margin falls below 80%"
+     },
+     {
+      "ja": "会社が投資の計画を縮小の方向に言い換える",
+      "en": "The company reframes investment toward cuts"
+     }
+    ],
+    "reading": {
+     "ja": "値上がりの局面が終わりに近いという見方に切り替える",
+     "en": "Switch to the reading that the price-rise phase is nearing its end"
+    },
+    "cite": [
+     "head"
+    ]
+   }
+  ]
+ }
+}

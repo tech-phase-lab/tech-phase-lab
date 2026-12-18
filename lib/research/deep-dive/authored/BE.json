@@ -1,0 +1,472 @@
+{
+ "ticker": "BE",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Bloom Energy Q3 2026 (draft of Dec 18, independently number-checked). Bloom gives no quarterly revenue outlook; next quarter is derived from the full-year range. Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066890/ex991_q326financialresults.htm",
+   "title": "Bloom Energy Q3 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/BE/ex991_q326financialresults.txt.gz"
+  },
+  {
+   "key": "Q",
+   "url": "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/be-20260930.htm",
+   "title": "Bloom Energy Q3 2026 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/BE/be-20260930.txt.gz"
+  }
+ ],
+ "quotes": {
+  "is": {
+   "source": "R",
+   "text": "Revenue: Product $ 1,073,610 $ 935,413 $ 384,314 Installation 84,855 50,978 65,773 Service 67,557 69,023 58,607 Electricity 9,815 9,951 10,354 Total revenue 1,235,837 1,065,365 519,048 Cost of revenue: Product 666,978 593,957 249,794 Installation 88,954 52,829 59,921"
+  },
+  "ng": {
+   "source": "R",
+   "text": "Gross Profit 426,216 365,363 157,637 Gross Margin 34.5 % 34.3 % 30.4 %"
+  },
+  "guide": {
+   "source": "R",
+   "text": "Raises full year 2026 revenue guidance to $4.4 billion - $4.6 billion"
+  },
+  "third": {
+   "source": "R",
+   "text": "raise our 2026 outlook for the third time this year."
+  },
+  "cf": {
+   "source": "R",
+   "text": "Net cash (used in) provided by operating activities (27,147) 226,432 19,669 Cash flows from investing activities: Purchase of property, plant and equipment (153,487) (51,641) (12,301)"
+  },
+  "bs": {
+   "source": "R",
+   "text": "Contract assets 792,833 178,928 Inventories 1 927,670 643,306"
+  },
+  "dep": {
+   "source": "R",
+   "text": "Deferred revenue and customer deposits 278,985 100,975"
+  },
+  "wc": {
+   "source": "Q",
+   "text": "Net cash provided by operating activities for the nine months ended September 30, 2026, was primarily due to business‑driven changes in working capital totaling $598.9 million."
+  },
+  "prod_share": {
+   "calc": "(1073610-935413)/(1235837-1065365)*100",
+   "of": [
+    "is"
+   ],
+   "text": "81% of the revenue increase"
+  },
+  "hi": {
+   "calc": "4.6",
+   "of": [
+    "guide"
+   ],
+   "text": "$4.6 billion"
+  },
+  "prod_gm": {
+   "calc": "(1073610-666978)/1073610*100",
+   "of": [
+    "is"
+   ],
+   "text": "37.9%"
+  },
+  "prod_gm_prev": {
+   "calc": "(935413-593957)/935413*100",
+   "of": [
+    "is"
+   ],
+   "text": "36.5%"
+  },
+  "inst_gm": {
+   "calc": "(84855-88954)/84855*100",
+   "of": [
+    "is"
+   ],
+   "text": "-4.8%"
+  },
+  "inst_qoq": {
+   "calc": "84855/50978*100-100",
+   "of": [
+    "is"
+   ],
+   "text": "+66.5%"
+  },
+  "prod_qoq": {
+   "calc": "1073610/935413*100-100",
+   "of": [
+    "is"
+   ],
+   "text": "+14.8%"
+  },
+  "prod_b": {
+   "calc": "1073610/1000/100",
+   "of": [
+    "is"
+   ],
+   "text": "10.74億ドル"
+  },
+  "inst_b": {
+   "calc": "84855/1000/100",
+   "of": [
+    "is"
+   ],
+   "text": "0.85億ドル"
+  },
+  "ocf_b": {
+   "calc": "27147/1000/100",
+   "of": [
+    "cf"
+   ],
+   "text": "0.27億ドル"
+  },
+  "ocf_prev_b": {
+   "calc": "226432/1000/100",
+   "of": [
+    "cf"
+   ],
+   "text": "2.26億ドル"
+  },
+  "capex_b": {
+   "calc": "153487/1000/100",
+   "of": [
+    "cf"
+   ],
+   "text": "1.53億ドル"
+  },
+  "capex_prev_b": {
+   "calc": "51641/1000/100",
+   "of": [
+    "cf"
+   ],
+   "text": "0.52億ドル"
+  },
+  "ca_b": {
+   "calc": "792833/1000/100",
+   "of": [
+    "bs"
+   ],
+   "text": "7.93億ドル"
+  },
+  "ca_ye_b": {
+   "calc": "178928/1000/100",
+   "of": [
+    "bs"
+   ],
+   "text": "1.79億ドル"
+  },
+  "inv_b": {
+   "calc": "927670/1000/100",
+   "of": [
+    "bs"
+   ],
+   "text": "9.28億ドル"
+  },
+  "inv_ye_b": {
+   "calc": "643306/1000/100",
+   "of": [
+    "bs"
+   ],
+   "text": "6.43億ドル"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "利益は伸びたが 現金は工場と売掛金へ",
+   "en": "Profit grew; cash went to plants and receivables"
+  },
+  "bullets": [
+   {
+    "ja": "売上の増加分の約81%は燃料電池の本体で本体の粗利益率も上がったが赤字の設置工事が急に増えた",
+    "en": "About 81% of the revenue increase came from fuel cell products, whose margin rose, but loss-making installation jumped",
+    "cite": [
+     "prod_share",
+     "inst_qoq"
+    ]
+   },
+   {
+    "ja": "営業キャッシュフローは前期の2.26億ドルから0.27億ドルのマイナスに転じ設備投資は1.53億ドルに増えた",
+    "en": "Operating cash flow swung from $226M to minus $27M, and capital spending rose to $153M",
+    "cite": [
+     "ocf_b",
+     "ocf_prev_b",
+     "capex_b"
+    ]
+   },
+   {
+    "ja": "会社は通期の売上見通しを44億ドル〜46億ドルに引き上げ今年三度目の引き上げになった",
+    "en": "The company raised full-year revenue guidance to $4.4B–$4.6B, its third raise this year",
+    "cite": [
+     "guide",
+     "third",
+     "hi"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "製品と設置工事",
+     "en": "Products and installation"
+    },
+    "subtitle": {
+     "ja": "同じ売上でも利益の出方が逆",
+     "en": "Same revenue, opposite profit"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "製品",
+       "en": "Products"
+      },
+      "value": {
+       "ja": "10.74億ドル",
+       "en": "$1.074B"
+      },
+      "note": {
+       "ja": "前期比 +14.8%",
+       "en": "+14.8% from last quarter"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "粗利益率",
+         "en": "Gross margin"
+        },
+        "value": {
+         "ja": "37.9%",
+         "en": "37.9%"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "前期",
+         "en": "Last quarter"
+        },
+        "value": {
+         "ja": "36.5%",
+         "en": "36.5%"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "量と効率で利益率が上がる",
+       "en": "Volume and efficiency lift margin"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "設置工事",
+       "en": "Installation"
+      },
+      "value": {
+       "ja": "0.85億ドル",
+       "en": "$85M"
+      },
+      "note": {
+       "ja": "前期比 +66.5%",
+       "en": "+66.5% from last quarter"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "粗利益率",
+         "en": "Gross margin"
+        },
+        "value": {
+         "ja": "-4.8%",
+         "en": "-4.8%"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "量が増えるほど赤字が増える",
+       "en": "More volume, bigger loss"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "製品の利益率が上がっても全体の調整後粗利益率は34.3%から34.5%にとどまり赤字の工事の比重が差を食ったと読める",
+      "en": "Product margin rose, but overall adjusted margin went only from 34.3% to 34.5%: loss-making installation ate the gain"
+     },
+     {
+      "ja": "設置工事の比率がさらに上がり全体の粗利益率が下がり始めたら工事の負担が重くなった合図と読める",
+      "en": "If installation’s share rises and overall margin falls, the installation burden is growing"
+     }
+    ],
+    "cite": [
+     "prod_b",
+     "inst_b",
+     "prod_qoq",
+     "inst_qoq",
+     "prod_gm",
+     "prod_gm_prev",
+     "inst_gm",
+     "ng"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "まだ請求していない売上",
+     "en": "Revenue not yet billed"
+    },
+    "subtitle": {
+     "ja": "売上の回収が後ろにずれた",
+     "en": "Collection has slipped later"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "契約資産",
+       "en": "Contract assets"
+      },
+      "value": {
+       "ja": "7.93億ドル",
+       "en": "$793M"
+      },
+      "note": {
+       "ja": "前年度末は1.79億ドル",
+       "en": "$179M at last year-end"
+      }
+     },
+     {
+      "label": {
+       "ja": "在庫",
+       "en": "Inventory"
+      },
+      "value": {
+       "ja": "9.28億ドル",
+       "en": "$928M"
+      },
+      "note": {
+       "ja": "前年度末は6.43億ドル",
+       "en": "$643M at last year-end"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "利益は出ているのに現金が減ったのは検収済みで売上に計上したがまだ請求できない分が増えたためと読める",
+      "en": "Cash fell despite profits because revenue booked on acceptance cannot yet be billed"
+     },
+     {
+      "ja": "次期に契約資産が減り営業キャッシュフローがプラスに戻れば今期のマイナスは時期のずれだったと読める",
+      "en": "If contract assets fall and cash flow turns positive next quarter, this quarter was a timing gap"
+     }
+    ],
+    "cite": [
+     "ca_b",
+     "ca_ye_b",
+     "inv_b",
+     "inv_ye_b",
+     "wc",
+     "dep"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "来年に向けたシクリカル",
+    "en": "The cycle into next year"
+   },
+   "subtitle": {
+    "ja": "伸びと投資と費用を見る",
+    "en": "Watch growth, investment and costs"
+   },
+   "readings": [
+    {
+     "ja": "設備投資は前期の0.52億ドルから1.53億ドルに増え検収の山に先回りして生産能力を積み増している局面と読める",
+     "en": "Capital spending rose from $52M to $153M, building capacity ahead of the acceptance peak"
+    },
+    {
+     "ja": "売上の伸びが止まっても設備投資が高いままなら能力が需要に先行し始めた合図と読める",
+     "en": "If growth stalls while capital spending stays high, capacity is running ahead of demand"
+    }
+   ],
+   "cite": [
+    "capex_b",
+    "capex_prev_b"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "通期の売上が44億ドル〜46億ドルに入る",
+      "en": "Full-year revenue lands within $4.4B–$4.6B"
+     },
+     {
+      "ja": "調整後粗利益率が34.5%前後を保つ",
+      "en": "Adjusted gross margin holds around 34.5%"
+     }
+    ],
+    "reading": {
+     "ja": "検収の山が続き利益率も保たれる会社の説明どおりと読める",
+     "en": "Acceptances keep coming and margin holds, as the company describes"
+    },
+    "cite": [
+     "guide",
+     "ng",
+     "hi"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "通期の売上が46億ドルを超える",
+      "en": "Full-year revenue tops $4.6B"
+     },
+     {
+      "ja": "営業キャッシュフローがプラスに戻る",
+      "en": "Operating cash flow turns positive"
+     }
+    ],
+    "reading": {
+     "ja": "売上が現金に変わる速さも戻り伸びの質が高まったと読める",
+     "en": "Revenue is turning into cash again, improving the quality of growth"
+    },
+    "cite": [
+     "guide",
+     "hi"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "通期の売上が44億ドルを下回る",
+      "en": "Full-year revenue falls below $4.4B"
+     },
+     {
+      "ja": "契約資産が7.93億ドルからさらに増える",
+      "en": "Contract assets rise above $793M"
+     }
+    ],
+    "reading": {
+     "ja": "売上の計上が現金の回収より先に進みすぎているという見方に切り替える",
+     "en": "Switch to the reading that booked revenue is running too far ahead of cash"
+    },
+    "cite": [
+     "guide",
+     "ca_b"
+    ]
+   }
+  ]
+ }
+}
