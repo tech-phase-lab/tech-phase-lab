@@ -14,6 +14,8 @@ from urllib.parse import urlsplit
 import earnings_dive
 
 VERSION = 'mu-watch-v4'
+# Bump to read every stored version once more with the current reader (reread), keeping its revision (Dec 18: FQ1 FY27 dive).
+READ_VERSION = 2
 NUMBER = r'([−-]?\d+(?:,\d{3})*(?:\.\d+)?)'
 
 
@@ -76,12 +78,28 @@ def number(text, multiplier=1):
     return float(decimal(text)*multiplier)
 
 
+ORDINAL_WORDS = {1: 'first', 2: 'second', 3: 'third', 4: 'fourth'}
 SEGMENTS = {
     'cloud': ('Cloud Memory Business Unit', 'クラウド'),
     'core': ('Core Data Center Business Unit', 'コア・データセンター'),
     'client': ('Mobile and Client Business Unit', 'モバイル・クライアント'),
     'auto': ('Automotive and Embedded Business Unit', '車載・組み込み'),
 }
+
+
+def cash_facts(text, metrics, evidence):
+    """The quarter's column of the adjusted free cash flow table (OCF - net capex = FCF, checked) and the quarter-end cash line."""
+    table=list(re.finditer(r'GAAP net cash provided by operating activities \$ '+NUMBER+r' .*?Investments in capital expenditures, net \('+NUMBER
+                           +r'\) .*?Adjusted free cash flow \$ '+NUMBER,text,re.I))
+    if len(table)==1:
+        ocf,capex,fcf=(decimal(table[0][i]) for i in (1,2,3))
+        if capex>=0 and ocf-capex==fcf:
+            metrics.update(cashFlowOperatingMillionUSD=float(ocf),netCapexMillionUSD=float(capex),adjustedFreeCashFlowMillionUSD=float(fcf))
+            evidence.append(table[0][0])
+    held=list(re.finditer(r'ended the quarter with cash, marketable investments(?: in debt securities)?,? and restricted cash of \$'+NUMBER+r' (billion|million)',text,re.I))
+    if len(held)==1:
+        metrics['cashAndInvestmentsMillionUSD']=number(held[0][1],1000 if held[0][2].lower()=='billion' else 1)
+        evidence.append(held[0][0])
 
 
 def table_facts(text, quarter, year, metrics, evidence):
@@ -109,7 +127,9 @@ def table_facts(text, quarter, year, metrics, evidence):
         # Loss margins may be negative (and can fall below -100%).
         if percent and any(x>100 for x in nums): return None
         return nums
-    financial=section('Quarterly Financial Results','Annual Financial Results')
+    # A fourth-quarter release has an annual table after the quarterly one; a first-quarter release goes straight on to its
+    # capital-expenditure sentence ("For the first quarter of 2027, investments in ...": Dec 17, FQ1 FY27).
+    financial=section('Quarterly Financial Results','Annual Financial Results') or section('Quarterly Financial Results','For the '+ORDINAL_WORDS[quarter]+' quarter')
     if financial and 'in millions' in financial.lower() and periods(financial,2) and re.search(r'GAAP.*Non-GAAP',financial,re.I):
         revenue=values(financial,'Revenue','Gross margin',6)
         margin=values(financial,'Percent of revenue','Operating expenses',6,True)
@@ -129,7 +149,8 @@ def table_facts(text, quarter, year, metrics, evidence):
         for key,(name,_) in SEGMENTS.items():
             found=list(re.finditer(re.escape(name)+r' (.*?)(?='+names+r'|$)',business,re.I))
             if len(found)!=1: continue
-            body=found[0][1]
+            # The SEC text ends the last unit with the next page's number ("... 79 % 75 % 20 % 2"): drop that page number.
+            body=re.sub(r'%\s+\d{1,2}\s*$','%',found[0][1].strip())
             revenue=values(body,'Revenue','Gross margin',3)
             gross=values(body,'Gross margin','Operating margin',3,True)
             operating=values(body+' END','Operating margin','END',3,True)
@@ -179,6 +200,7 @@ def parse(row):
     evidence = [rev[0], *([eps[0]] if eps else []), *([cash[0]] if cash else [])]
     metrics['_revenueTolerance']=float(Decimal('0.5')*Decimal(10)**decimal(rev[1]).as_tuple().exponent*unit)
     table_facts(text,int(section[1]),int(section[2]),metrics,evidence)
+    cash_facts(text,metrics,evidence)
     outlook = re.search(r'Business Outlook (.*?)Further information',text,re.I)
     if outlook:
         period = re.search(r'FQ([1-4])[- ](\d{2}|20\d{2})\b',outlook[1])
@@ -192,12 +214,24 @@ def parse(row):
                 raise ValueError('invalid-guidance-period-or-range')
             metrics.update(guidanceLowMillionUSD=float(mid-spread), guidanceHighMillionUSD=float(mid+spread))
             evidence.append(guidance[0])
+            # Diluted EPS outlook, GAAP then non-GAAP ("Diluted earnings per share $43.15 ± $1.00 $43.50 ± $1.00").
+            eps_out=unique(r'Diluted earnings per share \$'+NUMBER+r' ± \$'+NUMBER+r' \$'+NUMBER+r' ± \$'+NUMBER,outlook[1])
+            if eps_out and decimal(eps_out[4])>=0:
+                metrics.update(guidanceAdjustedEPS=number(eps_out[3]),guidanceAdjustedEPSRange=number(eps_out[4]))
+                evidence.append(eps_out[0])
             margins=list(re.finditer(r'Gross margin Approximately '+NUMBER+r'% Approximately '+NUMBER+r'%',outlook[1],re.I))
             if len(margins)==1 and re.search(r'GAAP.*Non-GAAP',outlook[1],re.I):
                 value=number(margins[0][2])
                 if value<=100:
                     metrics['guidanceAdjustedGrossMarginPercent']=value
                     evidence.append(margins[0][0])
+            else:
+                # FQ1 FY27 prints one gross-margin outlook for both bases ("Gross margin Approximately 87% Operating expenses ...").
+                single=list(re.finditer(r'Gross margin Approximately '+NUMBER+r'%(?! Approximately)',outlook[1],re.I))
+                if len(single)==1 and re.search(r'GAAP.*Non-GAAP',outlook[1],re.I) and number(single[0][1])<=100:
+                    metrics['guidanceAdjustedGrossMarginPercent']=number(single[0][1])
+                    metrics['guidanceGrossMarginBothBases']=True
+                    evidence.append(single[0][0])
     return {'ticker':'MU','period':f'FQ{section[1]} {section[2]}','periodOrder':int(section[2])*4+int(section[1]),
             'metrics':metrics,'evidence':evidence}
 
@@ -229,7 +263,11 @@ def run_once(path):
         for row in candidates:
             key,body_sha=revision(row)
             if not row['body'] or row['status'] in {'held','rejected'}: continue
-            if db.execute('SELECT 1 FROM watch_earnings_versions WHERE revision=?',(key,)).fetchone(): continue
+            saved=db.execute('SELECT state,payload FROM watch_earnings_versions WHERE revision=?',(key,)).fetchone()
+            if saved:
+                if saved['state']=='ready' and saved['payload']:
+                    changed+=reread(db,key,row,json.loads(saved['payload']))
+                continue
             published_at=publication_at(db,row)
             started=stamp(); clock=time.perf_counter(); reason=None; payload=None
             try:
@@ -240,6 +278,7 @@ def run_once(path):
                 payload.update(presentation(payload))
                 # 決算の深掘り: the numbers go out with the snapshot; the wording is added right after (complete_dives).
                 payload['dive'] = {'numbers': earnings_dive.numbers(payload['metrics']), 'summary': None, 'summaryAt': None, 'summaryReason': None}
+                payload['readVersion'] = READ_VERSION
                 public=stamp()
                 payload.update(revision=key,sourceUrl=row['url'],releasedOn=row['published_on'],
                     detectedAt=row['detected_at'],bodyReadyAt=row['body_at'],preparedAt=started,publicAt=public,
@@ -252,6 +291,25 @@ def run_once(path):
                  json.dumps(payload,ensure_ascii=False) if payload else None,stamp()))
             changed+=1
         return 'updated' if changed else 'idle'
+
+
+def reread(db, key, row, payload):
+    """Once per READ_VERSION: read a stored version's release again with the current reader and replace its figures and dive (its
+    identity, clocks and source stay). Dec 18: the FQ1 FY27 version was stored before the reader saw its tables and outlook, and
+    complete_dives never rewrites a dive that has a summary. A read that now fails keeps the stored version. No alert is sent."""
+    if payload.get('readVersion') == READ_VERSION:
+        return 0
+    try:
+        fresh = parse(row)
+        fresh.update(presentation(fresh))
+    except ValueError:
+        fresh = None
+    if fresh and fresh['period'] == payload.get('period'):
+        payload.update(metrics=fresh['metrics'], evidence=fresh['evidence'], tiles=fresh['tiles'], cards=fresh['cards'],
+                       dive={'numbers': earnings_dive.numbers(fresh['metrics']), 'summary': None, 'summaryAt': None, 'summaryReason': None})
+    payload['readVersion'] = READ_VERSION
+    db.execute('UPDATE watch_earnings_versions SET payload=? WHERE revision=?', (json.dumps(payload, ensure_ascii=False), key))
+    return 1
 
 
 def complete_dives(path):
@@ -307,6 +365,10 @@ def presentation(payload):
     cash=money(m['operatingCashFlowMillionUSD']) if 'operatingCashFlowMillionUSD' in m else unknown
     guide=(c(money(m['guidanceLowMillionUSD'])['ja']+'〜'+money(m['guidanceHighMillionUSD'])['ja'],money(m['guidanceLowMillionUSD'])['en']+'–'+money(m['guidanceHighMillionUSD'])['en']) if 'guidanceLowMillionUSD' in m else unknown)
     tiles=[metric(c('売上高','Revenue'),revenue,compare),metric(c('営業キャッシュフロー','Operating cash flow'),cash,c('四半期実績','Quarterly actual')),metric(c('次四半期の売上見通し','Next-quarter revenue guidance'),guide,c('会社予想','Company forecast'))]
+    if 'adjustedFreeCashFlowMillionUSD' in m:
+        # Owner, Dec 18: the dive's tiles already give the outlook; this section shows the cash the quarter left instead.
+        tiles[2]=metric(c('調整後フリーキャッシュフロー','Adjusted free cash flow'),money(m['adjustedFreeCashFlowMillionUSD']),
+                        c('営業CF − 設備投資（純額） '+money(m['netCapexMillionUSD'])['ja'],'OCF less net capex '+money(m['netCapexMillionUSD'])['en']))
     baseline=m['previousRevenueMillionUSD']
     change=(Decimal(str(m['revenueMillionUSD']))/Decimal(str(baseline))-1)*100 if baseline>0 else None
     growth=c('前四半期比 '+f'{change:+.1f}'+'%','Quarter-on-quarter '+f'{change:+.1f}'+'%') if change is not None else c('比較元がゼロのため増減率は算出しません','Percentage change is unavailable with a zero baseline')

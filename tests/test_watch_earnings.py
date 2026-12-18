@@ -14,6 +14,7 @@ TITLE='Micron Reports Fiscal Fourth Quarter and Full Year 2026 Results'
 TABLES=(Path(__file__).parent/'fixtures/mu-watch-quarterly-tables.txt').read_text()
 TABLE_BODY=BODY.replace('Business Outlook',TABLES+'Business Outlook')
 # Micron's FQ1 FY27 EX-99.1 as the monitor stores it for the 8-K (SEC text: no space after "Highlights", "THEFIRST").
+FQ1_TEXT=(Path(__file__).parent/'fixtures/mu-fq1-fy27-ex991.txt').read_text()
 SEC_URL='https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/mu-20261217.htm'
 SEC_TITLE='8-K · Item 2.02 Results of Operations and Financial Condition'
 SEC_BODY=('EX-99.1\n2\na2027q1ex991-pressrelease.htm\nEX-99.1 EARNINGS RELEASE\nMICRON TECHNOLOGY, INC. REPORTS RECORD RESULTS FOR '
@@ -107,6 +108,39 @@ class WatchTests(unittest.TestCase):
         self.insert_sec(SEC_BODY.replace('63.61','99.61'),url=SEC_URL.replace('/723125/','/1045810/'))
         watch.run_once(self.path);feed=watch.feed(self.path)
         self.assertEqual((feed['status'],feed['snapshot']['period']),('ready','FQ4 2026'))
+    def test_fq1_ex991_reads_units_margins_cash_and_outlook(self):
+        # Dec 18: the FQ1 FY27 EX-99.1 has no annual table, prints one margin outlook, and the FQ4 SEC text ends its unit
+        # table with a page number. The dive gets units, margins, the cash table and the EPS outlook.
+        p=watch.parse({'title':SEC_TITLE,'body':FQ1_TEXT,'url':SEC_URL});m=p['metrics']
+        self.assertEqual((m['adjustedGrossMarginPercent'],m['previousAdjustedGrossMarginPercent']),(87.0,87.0))
+        self.assertEqual(m['revenueMillionUSD'],63613)
+        self.assertEqual(sorted(m['segments']),['auto','client','cloud','core'])
+        self.assertEqual((m['segments']['cloud']['revenueMillionUSD'],m['segments']['cloud']['operatingMarginPercent']),(20909,78))
+        self.assertEqual((m['guidanceAdjustedGrossMarginPercent'],m['guidanceGrossMarginBothBases']),(87,True))
+        self.assertEqual((m['cashFlowOperatingMillionUSD'],m['netCapexMillionUSD'],m['adjustedFreeCashFlowMillionUSD'],m['cashAndInvestmentsMillionUSD']),(48248,11733,36515,119150))
+        self.assertEqual((m['guidanceAdjustedEPS'],m['guidanceAdjustedEPSRange']),(43.5,1.0))
+        paged=FQ1_TEXT.replace('36\n%\nBusiness Outlook','36\n%\n2\nBusiness Outlook')
+        self.assertNotEqual(paged,FQ1_TEXT)
+        self.assertIn('segments',watch.parse({'title':SEC_TITLE,'body':paged,'url':SEC_URL})['metrics'])
+        p.update(watch.presentation(p))
+        self.assertEqual([t['label']['ja'] for t in p['tiles']],['売上高','営業キャッシュフロー','調整後フリーキャッシュフロー'])
+        self.assertEqual(p['tiles'][2]['value']['ja'],'365.15億ドル')
+        broken=FQ1_TEXT.replace('36,515','36,516')
+        self.assertNotIn('adjustedFreeCashFlowMillionUSD',watch.parse({'title':SEC_TITLE,'body':broken,'url':SEC_URL})['metrics'])
+    def test_stored_version_is_read_again_once_and_keeps_its_revision(self):
+        self.insert_sec(FQ1_TEXT);watch.run_once(self.path)
+        with monitor.connect(self.path) as db:
+            key,raw=db.execute("SELECT revision,payload FROM watch_earnings_versions WHERE url=?",(SEC_URL,)).fetchone()
+            old=json.loads(raw);old.pop('readVersion');old['metrics'].pop('segments');old['dive']['numbers']['segments']=None
+            old['dive']['summary']={'conclusion':[{'ja':'旧','en':'old'}],'cards':{}};old['publicAt']='2026-10-07T21:08:53.901+00:00'
+            db.execute('UPDATE watch_earnings_versions SET payload=? WHERE revision=?',(json.dumps(old,ensure_ascii=False),key))
+        self.assertEqual(watch.run_once(self.path),'updated')
+        watch.complete_dives(self.path)
+        snap=watch.feed(self.path)['snapshot']
+        self.assertEqual((snap['revision'],snap['publicAt'],snap['readVersion']),(key,'2026-10-07T21:08:53.901+00:00',watch.READ_VERSION))
+        self.assertEqual(len(snap['dive']['numbers']['segments']),4)
+        self.assertEqual(set(snap['dive']['summary']['cards']),{'growth','change','caution','next'})
+        self.assertEqual(watch.run_once(self.path),'idle')
     def test_date_only_never_produces_fake_latency(self):
         self.assertIsNone(watch.latency('2026-09-30','2026-10-01T00:00:00Z'))
         self.assertEqual(watch.latency('2026-09-30T12:00:00Z','2026-09-30T12:00:01Z'),1000)
@@ -222,6 +256,27 @@ class DiveTests(unittest.TestCase):
         self.assertIsNone(dive['summary'])
         self.assertEqual(dive['summaryReason'], 'dive-revenue-baseline-zero')
         self.assertEqual(watch.complete_dives(self.path), 0)  # it waits for a person; it is not retried every five seconds
+
+
+class FlatOutlookDiveTests(unittest.TestCase):
+    """MU FQ1 FY27 (Dec 18): the same four cards and two conclusion paragraphs as FQ4 2026, when the margin outlook is level."""
+    def test_fq1_dive_has_every_fq4_section(self):
+        import earnings_dive
+        m=watch.parse({'title':SEC_TITLE,'body':FQ1_TEXT,'url':SEC_URL})['metrics']
+        s=earnings_dive.summary(earnings_dive.numbers(m))
+        self.assertEqual(len(s['conclusion']),2)
+        self.assertEqual(list(s['cards']),['growth','change','caution','next'])
+        keys={k:[x['key'] for x in v['sections']] for k,v in s['cards'].items()}
+        self.assertEqual(keys,{'growth':['happened','good','watch'],'change':['happened','good','watch'],'caution':['happened','means','view'],'next':['happened','view','watch']})
+        text=json.dumps(s,ensure_ascii=False)
+        for phrase in ('クラウドメモリー部門が伸びを引っ張りました','クラウドメモリーとコア・データセンターの2部門','GAAP・調整後とも',
+                       '調整後フリーキャッシュフローは365.15億ドル','手元の現金等は1,191.5億ドル','調整後EPS見通し 43.50ドル（±1.00）','今回の39.93ドルから約8.9%の増加'):
+            self.assertIn(phrase,text)
+        self.assertNotIn('87%から87%',text)
+        self.assertNotIn('伸びが1つの部門に偏っています',text)
+        sentences=[x for card in s['cards'].values() for sec in card['sections'] for x in sec['text']['ja'].split('。') if x]
+        sentences+=[x for p in s['conclusion'] for x in p['ja'].split('。') if x]
+        self.assertEqual(len(sentences),len(set(sentences)))
 
 
 class DiveWordingTests(unittest.TestCase):
