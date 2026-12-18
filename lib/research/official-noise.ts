@@ -40,7 +40,9 @@ export const OFFICIAL_NOISE_EN = new RegExp([
 ].join(''), 'i');
 export const OFFICIAL_NOISE_JA = /ファインチューニング|チュートリアル|入門|(?:する|の)方法|Google\.org|慈善|寄付|助成|非営利|排出|脱炭素|気候|交通信号|山火事|洪水予測|アプリ(?:が|を)?(?:iOS|iPhone|Android)|(?:iOS|iPhone|Android)(?:版|向け)?(?:の)?アプリ|政治宣伝|プロパガンダ|影響工作|偽情報|誤情報|サイバー攻撃|脅威|選挙/i;
 
-const STRONG = (title: string) => { const verdict = classifyAnnouncement(title); return !!verdict && verdict !== 'exclude'; };
+// A stated partnership or agreement ("NVIDIA announces partnership with …") counts as a business announcement too.
+const DEAL = /\bpartners? with\b|\bannounc(?:es|ed|ing)? (?:a |an |its |new )?(?:strategic )?(?:partnership|collaboration|agreement|alliance)\b/i;
+const STRONG = (title: string) => { const verdict = classifyAnnouncement(title); return (!!verdict && verdict !== 'exclude') || DEAL.test(title); };
 const location = (url: string | undefined) => { try { const { hostname, pathname } = new URL(url ?? ''); return { hostname, pathname }; } catch { return null; } };
 
 /** Whether an official post is not investor news (see above). `companyBlog` says whether its publisher is a company blog or X account,

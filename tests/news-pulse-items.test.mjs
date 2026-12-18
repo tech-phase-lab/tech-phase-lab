@@ -89,13 +89,14 @@ test('home rotation keeps latest five across feeds and preserves unknown publica
 
 
 test('compact home headline is separate from the complete published headline', () => {
-  const title='NVIDIA DOCAエージェントスキルでNVIDIA BlueField上のアプリケーション開発を加速';
+  // Dec 18: NVIDIA developer-blog posts are no longer listed (lib/research/official-noise.ts), so a Nebius post carries the check.
+  const title='Nebius、推論スタートアップのInferizeAIを買収し、AIクラウドの推論機能を強化へ';
   const item=newsPulseItems({ok:true,enabled:false,items:[],officialUpdates:[{
-    id:'10',tickers:['NVDA'],publisher:'NVIDIA',title:'Build applications on NVIDIA BlueField faster with NVIDIA DOCA Agent Skills',translationJa:title,
-    url:'https://developer.nvidia.com/blog/build-applications-on-nvidia-bluefield-faster-with-nvidia-doca-agent-skills/',observedAt:'2026-10-02T00:00:00Z'
+    id:'10',tickers:['NBIS'],publisher:'X · Nebius official',title:'Nebius acquires InferizeAI to strengthen inference on its AI cloud',translationJa:title,
+    url:'https://x.com/nebiusai/status/2105659333052916008',observedAt:'2026-10-02T00:00:00Z'
   }]},'ja')[0];
   assert.equal(item.title,title);
-  assert.equal(item.shortTitle,'DOCAスキルでBlueField開発を加速');
+  assert.equal(item.shortTitle,'InferizeAIを迎え、推論機能を強化へ');
   assert.ok(item.shortTitle.length<item.title.length);
 });
 
