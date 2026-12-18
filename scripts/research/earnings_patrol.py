@@ -43,6 +43,7 @@ RECHECK_EVERY = timedelta(minutes=5)   # after a release run, keep judging until
 RECHECK_FOR = timedelta(hours=2)
 LOOKBACK = timedelta(days=130)
 SAME_RELEASE = timedelta(days=2)       # one release, filed under a day apart in two time zones
+THIN_NOTIFY = timedelta(hours=2)        # dive-thin reaches the owner's phone when it lasts this long after the release
 NEWER = timedelta(days=7)              # lib/research/dive-staleness.ts uses the same week
 JST = timezone(timedelta(hours=9))
 INCIDENT_PREFIX = 'earnings-patrol:'
@@ -259,6 +260,12 @@ def judge(ticker, release, section, now):
     checks = section.get('checks') or {}
     if checks.get('diveCurrent') is False:
         codes.append('dive-stale')
+    # dive-thin (owner, Dec 18, pc-card-dive-patrol item 4): the deep dive is thinner than its shape or its previous quarter (the site's
+    # SectionReport.checks.diveDepth, lib/research/company-earnings-live.ts). A warning; the owner's phone hears of it after two hours.
+    if checks.get('diveDepth') is False:
+        codes.append('dive-thin')
+        if now - release['accepted'] >= THIN_NOTIFY:
+            codes.append('dive-thin-2h')  # still thin two hours after the release: the one code the owner's phone is told of
     if any(checks.get(k) is False for k in ('diveRevenue', 'flashRevenue', 'flashEps', 'flashGuidance')):
         codes.append('dive-mismatch')
     if section.get('hold'):
@@ -278,8 +285,10 @@ def production_sections(site=None, fetch_json=None):
     fetch_json = fetch_json or get_json
     site = (site or os.environ.get('EARNINGS_SITE_URL') or SITE).rstrip('/')
     sections = {}
+    mu_depth = None
     try:
         answer = fetch_json(site + '/api/research/company-earnings')
+        mu_depth = answer.get('muDepth')
         for company in answer.get('companies', []):
             if company.get('section'):
                 sections[company['ticker']] = {**company['section'], 'checks': company.get('checks'), 'hold': company.get('hold')}
@@ -288,7 +297,8 @@ def production_sections(site=None, fetch_json=None):
     try:
         mu = (fetch_json(site + '/api/research/watch-earnings') or {}).get('snapshot')
         if mu:
-            sections['MU'] = {'from': 'live', 'period': mu['period'], 'releasedOn': mu['releasedOn'], 'checks': None, 'hold': None,
+            sections['MU'] = {'from': 'live', 'period': mu['period'], 'releasedOn': mu['releasedOn'],
+                              'checks': {'diveDepth': mu_depth} if isinstance(mu_depth, bool) else None, 'hold': None,
                               'tiles': [{'label': t['label']['en'], 'value': t['value']['en']} for t in mu.get('tiles', [])]}
     except Exception:  # noqa: BLE001
         pass

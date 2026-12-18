@@ -1,0 +1,108 @@
+{
+ "version": 1,
+ "ticker": "ALAB",
+ "period": "Q3 2026",
+ "periodEnd": "2026-09-30",
+ "currency": "USD",
+ "revenue": {
+  "current": 584.899,
+  "previous": 392.4,
+  "yearAgo": 230.575
+ },
+ "eps": {
+  "value": 1.32,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 72.4,
+  "previous": 73.7
+ },
+ "guidance": {
+  "low": 730,
+  "high": 750
+ },
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-09-30",
+   "revenue": 230.575
+  },
+  {
+   "label": "Q4",
+   "end": "2025-12-31",
+   "revenue": 270.583
+  },
+  {
+   "label": "Q1",
+   "end": "2026-03-31",
+   "revenue": 308.361
+  },
+  {
+   "label": "Q2",
+   "end": "2026-06-30",
+   "revenue": 392.4
+  },
+  {
+   "label": "Q3 2026",
+   "end": "2026-09-30",
+   "revenue": 584.899
+  }
+ ],
+ "segments": null,
+ "priorGuidance": {
+  "revenueLow": 540.0,
+  "revenueHigh": 560.0
+ },
+ "cash": null,
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000044/q326exhibit991.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000033/q226exhibit991.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000044/q326exhibit991.htm",
+   "quote": "une 30, 2026 September 30, 2025 September 30, 2026 September 30, 2025 Revenue $ 584,899 $ 392,400 $ 230,575 $ 1,285,660 $ 581,942 Cost of revenue 162,147 104,833 54,76"
+  },
+  {
+   "field": "revenue.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000044/q326exhibit991.htm",
+   "quote": "26 September 30, 2025 September 30, 2026 September 30, 2025 Revenue $ 584,899 $ 392,400 $ 230,575 $ 1,285,660 $ 581,942 Cost of revenue 162,147 104,833 54,763 340,200"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000044/q326exhibit991.htm",
+   "quote": "Non-GAAP net income of $243.4 million•Non-GAAP diluted net income per share of $1.32____________(1) See “Reconciliation of GAAP to Non-GAAP Financial Measures” tabl"
+  },
+  {
+   "field": "grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000044/q326exhibit991.htm",
+   "quote": "ome per share of $0.99 Non-GAAP Financial Results (1):•Non-GAAP gross margin of 72.4% •Non-GAAP operating income of $261.6 million•Non-GAAP operating margin of 44.7"
+  },
+  {
+   "field": "guidance.low",
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000044/q326exhibit991.htm",
+   "quote": "abs estimates the following: GAAP Financial Outlook:•Revenue within a range of $730 million to $750 million•GAAP gross margin of approximately 72% •GAAP operating"
+  },
+  {
+   "field": "guidance.high",
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000044/q326exhibit991.htm",
+   "quote": "e following: GAAP Financial Outlook:•Revenue within a range of $730 million to $750 million•GAAP gross margin of approximately 72% •GAAP operating expenses within"
+  },
+  {
+   "field": "priorGuidance.revenue",
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000033/q226exhibit991.htm",
+   "quote": ", Astera Labs estimates the following: GAAP Financial Outlook:•Revenue within a range of $540 million to $560 million•GAAP gross margin of approximately 72% •GAAP operating expenses w"
+  }
+ ],
+ "releasedOn": "2026-11-03"
+}

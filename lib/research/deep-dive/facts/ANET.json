@@ -1,0 +1,105 @@
+{
+ "version": 1,
+ "ticker": "ANET",
+ "period": "Q3 2026",
+ "periodEnd": "2026-09-30",
+ "currency": "USD",
+ "revenue": {
+  "current": 3657.6,
+  "previous": 3035.7,
+  "yearAgo": 2308.3
+ },
+ "eps": {
+  "value": 1.2,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 64.0,
+  "previous": 63.4
+ },
+ "guidance": {
+  "low": 3900,
+  "high": 4000
+ },
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-09-30",
+   "revenue": 2308.3
+  },
+  {
+   "label": "Q4",
+   "end": "2025-12-31",
+   "revenue": 2487.8
+  },
+  {
+   "label": "Q1",
+   "end": "2026-03-31",
+   "revenue": 2709.0
+  },
+  {
+   "label": "Q2",
+   "end": "2026-06-30",
+   "revenue": 3035.7
+  },
+  {
+   "label": "Q3 2026",
+   "end": "2026-09-30",
+   "revenue": 3657.6
+  }
+ ],
+ "segments": null,
+ "priorGuidance": {
+  "revenueLow": 3300.0,
+  "revenueHigh": 3300.0,
+  "epsLow": 1.06,
+  "epsHigh": 1.08
+ },
+ "cash": null,
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000252/ex991q326-earningsrelease.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000174/ex991q226-earningsrelease.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000252/ex991q326-earningsrelease.htm",
+   "quote": "$ 1,911.7 $ 8,106.5 $ 5,481.2 Service 467.6 396.6 1,295.8 1,036.7 Total revenue 3,657.6 2,308.3 9,402.3 6,517.9 Cost of revenue: Product 1,255.1 745.5 3,264.5 2,125.5"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000252/ex991q326-earningsrelease.htm",
+   "quote": "e per share(1) (0.02) 0.10 0.11 0.16 Non-GAAP diluted net income per share(1) $ 1.20 $ 0.77 $ 3.09 $ 2.16 Weighted-average shares used in computing diluted net inco"
+  },
+  {
+   "field": "grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000252/ex991q326-earningsrelease.htm",
+   "quote": "GAAP gross profit $ 2,341.1 $ 1,505.2 $ 5,956.6 $ 4,237.0 Non-GAAP gross margin 64.0 % 65.2 % 63.4 % 65.0 % GAAP income from operations $ 1,642.4 $ 978.2 $ 4,178.2"
+  },
+  {
+   "field": "guidance.high",
+   "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000252/ex991q326-earningsrelease.htm",
+   "quote": "Financial Outlook For the fourth quarter of 2026, we expect:•Revenue of $3.9 - $4.0 billion;•Non-GAAP operating margin of 48 - 49%; and•Non-GAAP diluted net income per sha"
+  },
+  {
+   "field": "priorGuidance.revenue",
+   "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000174/ex991q226-earningsrelease.htm",
+   "quote": "nce.Financial Outlook For the third quarter of 2026, we expect:•Revenue of approximately $3.3 billion;•Non-GAAP operating margin of 48 - 49%; and•Non-GAAP diluted net income per share"
+  },
+  {
+   "field": "priorGuidance.eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000174/ex991q226-earningsrelease.htm",
+   "quote": "Non-GAAP operating margin of 48 - 49%; and•Non-GAAP diluted net income per share between $1.06 and $1.08. Guidance for non-GAAP financial measures excludes certain items, including sto"
+  }
+ ],
+ "releasedOn": "2026-11-03"
+}

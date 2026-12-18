@@ -1,0 +1,137 @@
+{
+ "version": 1,
+ "ticker": "VRT",
+ "period": "Q3 2026",
+ "periodEnd": "2026-09-30",
+ "currency": "USD",
+ "revenue": {
+  "current": 4312.8,
+  "previous": 3274.3,
+  "yearAgo": 2675.8
+ },
+ "eps": {
+  "value": 2.21,
+  "adjusted": true
+ },
+ "grossMargin": null,
+ "guidance": {
+  "low": 4313,
+  "high": 4513
+ },
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-09-30",
+   "revenue": 2675.8
+  },
+  {
+   "label": "Q4",
+   "end": "2025-12-31",
+   "revenue": 2880.0
+  },
+  {
+   "label": "Q1",
+   "end": "2026-03-31",
+   "revenue": 2649.5
+  },
+  {
+   "label": "Q2",
+   "end": "2026-06-30",
+   "revenue": 3274.3
+  },
+  {
+   "label": "Q3 2026",
+   "end": "2026-09-30",
+   "revenue": 4312.8
+  }
+ ],
+ "segments": [
+  {
+   "key": "amer",
+   "nameJa": "米州",
+   "nameEn": "Americas",
+   "current": 2988.8,
+   "previous": 2070.8
+  },
+  {
+   "key": "apac",
+   "nameJa": "アジア太平洋",
+   "nameEn": "Asia Pacific",
+   "current": 779.3,
+   "previous": 719.9
+  },
+  {
+   "key": "emea",
+   "nameJa": "欧州・中東・アフリカ",
+   "nameEn": "EMEA",
+   "current": 544.7,
+   "previous": 483.6
+  }
+ ],
+ "priorGuidance": null,
+ "cash": {
+  "capex": 139.1,
+  "capexPrevious": 173.3
+ },
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026067707/q32026exhibit991vrt10282026.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026050323/q22026exhibit991vrt07292026.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026067707/q32026exhibit991vrt10282026.htm",
+   "quote": "d capture an expanding opportunity set. Fourth Quarter 2026 Guidance Net sales $4,313M - $4,513M Organic net sales growth(2) 49% - 51% Adjusted operating profit(1) $"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026067707/q32026exhibit991vrt10282026.htm",
+   "quote": "er 2025.•Diluted EPS grew 91% to $1.95 and adjusted diluted EPS(1) grew 78% to $2.21 compared to third quarter 2025.•Operating cash flow of $794 million and adjuste"
+  },
+  {
+   "field": "guidance.low",
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026067707/q32026exhibit991vrt10282026.htm",
+   "quote": "d capture an expanding opportunity set. Fourth Quarter 2026 Guidance Net sales $4,313M - $4,513M Organic net sales growth(2) 49% - 51% Adjusted operating profit(1) $"
+  },
+  {
+   "field": "guidance.high",
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026067707/q32026exhibit991vrt10282026.htm",
+   "quote": "an expanding opportunity set. Fourth Quarter 2026 Guidance Net sales $4,313M - $4,513M Organic net sales growth(2) 49% - 51% Adjusted operating profit(1) $1,118M - $"
+  },
+  {
+   "field": "segments.amer.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026067707/q32026exhibit991vrt10282026.htm",
+   "quote": "2,525.8 $ 1,426.6 $ 1,099.2 77.1 % Services & spares 463.0 285.8 177.2 62.0 % $ 2,988.8 $ 1,712.4 $ 1,276.4 74.5 % Asia Pacific: Products $ 626.7 $ 392.7 $ 234.0 59.6"
+  },
+  {
+   "field": "segments.apac.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026067707/q32026exhibit991vrt10282026.htm",
+   "quote": "ucts $ 626.7 $ 392.7 $ 234.0 59.6 % Services & spares 152.6 127.1 25.5 20.1 % $ 779.3 $ 519.8 $ 259.5 49.9 % Europe, Middle East & Africa: Products $ 441.3 $ 348.3 $"
+  },
+  {
+   "field": "segments.emea.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026067707/q32026exhibit991vrt10282026.htm",
+   "quote": "% APAC 779.3 519.8 259.5 49.9 % 48.3 % 2,012.9 1,527.2 485.7 31.8 % 29.4 % EMEA 544.7 443.6 101.1 22.8 % 19.3 % 1,349.7 1,322.7 27.0 2.0 % (3.3) % Total $ 4,312.8 $"
+  },
+  {
+   "field": "cash.capex",
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026067707/q32026exhibit991vrt10282026.htm",
+   "quote": "482.7 2,660.6 1,108.9 Cash flows from investing activities: Capital expenditures (139.1) (45.2) (425.0) (126.7) Investments in capitalized software"
+  },
+  {
+   "field": "cash.capexPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026050323/q22026exhibit991vrt07292026.htm",
+   "quote": "8 322.9 1,866.6 626.2 Cash flows from investing activities: Capital expenditures (173.3) (45.0) (285.9) (81.5) Investments in capitalized software ("
+  }
+ ],
+ "releasedOn": "2026-10-28"
+}

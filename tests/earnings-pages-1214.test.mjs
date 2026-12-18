@@ -40,6 +40,7 @@ const analysis = (kind, subject, headline) => ({
 async function panel(props, item) {
   const Panel = load("app/research/deep-analysis-panel.tsx", {
     "./identity-provider": { useIdentitySignedIn: () => true },
+    "./member-display-provider": { useOwnerAccount: () => false },
     "./pro-overlay": { default: () => null },
     "./market-reaction-view": { default: () => null },
     "@/lib/research/display-time": displayTime,
@@ -59,7 +60,7 @@ test("A1 stock page: price card, then the news monitor, then the one deep-dive s
   const activity = read("app/research/companies/company-activity.tsx");
   assert.doesNotMatch(activity, /DeepAnalysisPanel|deep-analysis-panel/);
   const page = read("app/research/companies/company-watch.tsx");
-  const quote = page.indexOf("<QuoteCard"), monitor = page.indexOf("<CompanyActivity"), dive = page.indexOf("{dive?<DiveEarnings");
+  const quote = page.indexOf("<QuoteCard"), monitor = page.indexOf("<CompanyActivity"), dive = page.indexOf("dive?<DiveEarnings");
   assert.ok(quote > 0 && quote < monitor && monitor < dive, "price card → news monitor → deep dive");
   assert.equal(page.match(/<DeepAnalysisPanel /g).length, 2, "one per page shape (reviewed dive or legacy cards), never both");
   for (const use of page.match(/<DeepAnalysisPanel [^>]*>/g)) assert.match(use, / embedded\/>$/);
@@ -69,7 +70,7 @@ test("A1 stock page: price card, then the news monitor, then the one deep-dive s
   assert.match(earningsDive, /<p className=\{styles\.checking\} role="status">\{ja \? "準備中" : "Coming soon"\}<\/p>\{analysis\}<\/section>;/);
   const mu = read("app/research/companies/mu-watch.tsx");
   assert.ok(mu.indexOf("<CompanyActivity") < mu.indexOf("<EarningsDive"));
-  assert.match(mu, /<EarningsDive [^\n]*analysis=\{<DeepAnalysisPanel lang=\{lang\} ticker="MU" kind="earnings" embedded\/>\}\/>/);
+  assert.match(mu, /<EarningsDive [^\n]*analysis=\{<DeepAnalysisPanel lang=\{lang\} ticker="MU" kind="earnings" embedded(?: ownerDraft)?\/>\}\/>/);
   // The PRO tour's sample draws no analysis.
   assert.doesNotMatch(read("app/research/pro-experience/samples/watch-22.tsx"), /DeepAnalysisPanel|analysis=/);
 });
@@ -180,4 +181,35 @@ test("Dec 15: the tile notes stand under the tiles, each on its own line, whole 
   assert.match(dive, /\{shown\.map\(tile => <span key=\{tile\.label\} className=\{toned && tile\.tone \? styles\[`t_\$\{tile\.tone\}`\] : undefined\}>\{tile\.label\} \{tile\.note\}<\/span>\)\}<\/p>/);
   assert.doesNotMatch(dive, /<em/);
   assert.match(read("app/research/companies/earnings-dive.module.css"), /\.tileNotes span\{display:block;white-space:nowrap\}/);
+});
+
+test("Dec 18: the MU draft with the prepared remarks shows below the published analysis to the owner only; a member never asks for it", async () => {
+  for (const owner of [false, true]) {
+    const Panel = load("app/research/deep-analysis-panel.tsx", {
+      "./identity-provider": { useIdentitySignedIn: () => true },
+      "./member-display-provider": { useOwnerAccount: () => owner },
+      "./pro-overlay": { default: () => null },
+      "./market-reaction-view": { default: () => null },
+      "@/lib/research/display-time": displayTime,
+    }).default;
+    const realFetch = globalThis.fetch, asked = [];
+    globalThis.fetch = async url => {
+      asked.push(String(url));
+      const item = String(url).includes("deep-analysis-draft")
+        ? { ...analysis("earnings", "MU", copy("下書きの問い", "Draft question")), id: "fedcba9876543210", draft: true, remarksUrl: null }
+        : analysis("earnings", "MU", copy("公開の問い", "Published question"));
+      return new Response(JSON.stringify({ items: [item] }), { status: 200 });
+    };
+    try {
+      const view = await mount(h(Panel, { lang: "ja", ticker: "MU", kind: "earnings", embedded: true, ownerDraft: true }));
+      await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+      try {
+        const text = view.container.textContent;
+        assert.match(text, /公開の問い/);
+        assert.equal(asked.some(url => url.includes("deep-analysis-draft")), owner);
+        assert.equal(/下書き（説明原稿あり）[\s\S]*下書きの問い/.test(text), owner);
+        if (owner) assert.ok(text.indexOf("公開の問い") < text.indexOf("下書き（説明原稿あり）"), "below the published analysis");
+      } finally { await view.done(); }
+    } finally { globalThis.fetch = realFetch; }
+  }
 });

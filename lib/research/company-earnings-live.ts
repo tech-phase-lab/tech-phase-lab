@@ -171,8 +171,45 @@ export type SectionReport = {
     diveRevenue: boolean | null;
     /** The dive's figures against the monitor's own reading of the same release (null: no reading of that release is stored). */
     flashRevenue: boolean | null; flashEps: boolean | null; flashGuidance: boolean | null;
+    /** The deep dive is not thinner than it should be (diveDepth below); null when it could not be judged. */
+    diveDepth: boolean | null;
   };
 };
+
+/** What the depth check reads of one deep dive: the old four cards, or the new design's words and numbers, and the items a quarter can
+ * carry (owner, Dec 18, pc-card-dive-patrol item 4: MU's FQ1 FY27 dive went out thin and was rebuilt 13 hours later). */
+export type DepthShape = {
+  old: { conclusion: number; cards: Partial<Record<"growth" | "change" | "caution" | "next", { chips: number; sections: number }>> } | null;
+  fresh: { headline: boolean; bullets: number; numbers: number; themes: number; branches: number } | null;
+  items: { segments: number; guidance: boolean; grossMargin: boolean; cash: boolean; adjustedEPS: boolean };
+};
+const CARD_NAMES = ["growth", "change", "caution", "next"] as const;
+/** Thick enough, or not (dive-thin). Old format: 1-3 conclusion paragraphs, all four cards, each with 1-3 chips and 3-4 sections. New design
+ * (shown to members once lib/research/deep-dive/release.json is on): a conclusion headline and 2-3 points, the six numbers (at least as
+ * many as the previous quarter showed, and at least three), 2-4 theme cards and at least two of the three branches. Both: no item the
+ * previous quarter had (segment count, outlook, gross margin, cash / free cash flow, adjusted EPS) is missing. No previous version: the
+ * shape rules alone. */
+export function diveDepth(current: DepthShape, previous: DepthShape | null): boolean {
+  let shape: boolean;
+  if (current.fresh) {
+    const f = current.fresh;
+    shape = f.headline && f.bullets >= 2 && f.bullets <= 3 && f.numbers >= Math.max(3, previous?.fresh?.numbers ?? 0) && f.themes >= 2 && f.themes <= 4 && f.branches >= 2;
+  } else if (current.old) {
+    const o = current.old;
+    shape = o.conclusion >= 1 && o.conclusion <= 3 && CARD_NAMES.every(k => { const c = o.cards[k]; return !!c && c.chips >= 1 && c.chips <= 3 && c.sections >= 3 && c.sections <= 4; });
+  } else shape = false;
+  if (!shape || !previous) return shape;
+  const a = current.items, b = previous.items;
+  return a.segments >= b.segments && (a.guidance || !b.guidance) && (a.grossMargin || !b.grossMargin) && (a.cash || !b.cash) && (a.adjustedEPS || !b.adjustedEPS);
+}
+/** The depth shape of a dive in the old format (a lib/research/dives file, the monitor's draft or MU's live dive). */
+export function oldShape(dive: { numbers: { segments: unknown[] | null; guidance: unknown | null; grossMargin: unknown | null; adjustedEPS: number | null; cash?: unknown };
+  summary: { conclusion: unknown[]; cards: Partial<Record<string, { chips: unknown[]; sections: unknown[] }>> } | null }): DepthShape {
+  const s = dive.summary;
+  return { old: s ? { conclusion: s.conclusion.length, cards: Object.fromEntries(CARD_NAMES.flatMap(k => s.cards[k] ? [[k, { chips: s.cards[k]!.chips.length, sections: s.cards[k]!.sections.length }]] : [])) } : null,
+    fresh: null, items: { segments: dive.numbers.segments?.length ?? 0, guidance: !!dive.numbers.guidance, grossMargin: !!dive.numbers.grossMargin,
+      cash: !!dive.numbers.cash, adjustedEPS: dive.numbers.adjustedEPS !== null } };
+}
 type DiveFacts = { ticker: string; period: string; releasedOn: string; reviewedOn: string; currency: DiveCurrency; sources: { url: string }[];
   tiles: WatchTile[]; labels: { eps: { en: string } };
   numbers: { revenue: { current: number }; adjustedEPS: number | null; guidance: { low: number; high: number } | null } };
@@ -185,7 +222,7 @@ function flashOf(briefs: unknown, dive: DiveFacts): FlashBrief | null {
     && DETERMINISTIC.has(b.method) && typeof b.publishedAt === "string" && Array.isArray(b.facts)
     && Math.abs(Date.parse(`${releaseDay(b.publishedAt) ?? ""}T00:00:00Z`) - at) <= 2 * DAY) ?? null;
 }
-export function sectionReport(dive: DiveFacts, decision: LiveDecision, briefs: unknown): SectionReport {
+export function sectionReport(dive: DiveFacts, decision: LiveDecision, briefs: unknown, depth: boolean | null = null): SectionReport {
   const live = decision.release;
   const tiles = (live ? live.tiles : dive.tiles).map(t => ({ label: t.label.en, value: t.value.en }));
   const shownRevenue = tileAmount(tiles[0]?.value ?? "");
@@ -214,6 +251,6 @@ export function sectionReport(dive: DiveFacts, decision: LiveDecision, briefs: u
       sourceUrl: live?.sourceUrl ?? dive.sources[0]?.url ?? null, tiles },
     dive: { period: dive.period, releasedOn: dive.releasedOn, reviewedOn: dive.reviewedOn },
     hold: decision.hold,
-    checks: { diveCurrent: !live, diveRevenue, flashRevenue, flashEps, flashGuidance },
+    checks: { diveCurrent: !live, diveRevenue, flashRevenue, flashEps, flashGuidance, diveDepth: depth },
   };
 }
