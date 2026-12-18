@@ -417,15 +417,7 @@
     "ja": "営業キャッシュフローは増えたが設備投資がはるかに大きい",
     "en": "Operating cash flow rose, but capital spending is far larger"
    },
-   "notes": [
-    {
-     "key": "operating",
-     "note": {
-      "ja": "前期比 +190.9%",
-      "en": "+190.9% from last quarter"
-     }
-    }
-   ],
+   "notes": [],
    "readings": [
     {
      "ja": "設備投資を借入と前払いで賄う形が続き利息の負担が利益を上回る状態はしばらく続くと読める",

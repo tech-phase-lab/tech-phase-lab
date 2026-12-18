@@ -377,16 +377,12 @@
     "ja": "調整後フリーキャッシュフローの約88%を自社株買いに",
     "en": "About 88% of adjusted free cash flow went to buybacks"
    },
-   "notes": [
-    {
-     "key": "freeCashFlow",
-     "note": {
-      "ja": "売上の51.6% 前払いは除く",
-      "en": "51.6% of revenue, prepayments excluded"
-     }
-    }
-   ],
+   "notes": [],
    "readings": [
+    {
+     "ja": "調整後フリーキャッシュフローは売上の51.6%で顧客の前払いは除いている",
+     "en": "Adjusted free cash flow was 51.6% of revenue, excluding customer prepayments"
+    },
     {
      "ja": "今期は約320万株を50億ドルで買い戻しこの半年で発行済み株数の約4%を減らした",
      "en": "About 3.2 million shares were bought back for $5.0B, about 4% of shares over the past half year"

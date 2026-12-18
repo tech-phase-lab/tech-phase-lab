@@ -1,5 +1,5 @@
 import "server-only";
-import { deepDiveAllowed, ownerViewer } from "./deep-dive-access";
+import { autoDiveMemberAllowed, deepDiveAllowed, ownerViewer } from "./deep-dive-access";
 import { deepDiveView, factsFromDive, mergeFacts, parseDeepCopy, parseDeepFacts, type DeepBand, type DeepCopyBlock, type DeepDiveInput, type DeepFacts } from "./deep-dive";
 import { STORED_AUTHORED, STORED_FACTS } from "./deep-dive-stored";
 import { recentBriefs } from "./company-earnings-live.server";
@@ -14,29 +14,40 @@ const MAX_BYTES = 600_000;
 /** The newest analysis of this company in the new format (its `dive`: facts and checked words), from the monitor's members' endpoint.
  * Read on the server for an allowed viewer only; the members' route (app/api/research/deep-analysis) drops `dive` in its parser, so it
  * never reaches a browser through that route. */
-async function monitorDive(ticker: string): Promise<{ facts: DeepFacts | null; copy: DeepCopyBlock | null } | null> {
+type MonitorDive = { facts: DeepFacts | null; copy: DeepCopyBlock | null; auto: boolean; memberVisible: boolean };
+async function monitorDive(ticker: string): Promise<MonitorDive | null> {
   const base = process.env.RESEARCH_MONITOR_URL, token = process.env.RESEARCH_MONITOR_TOKEN;
   if (!base || !token) return null;
-  // The published analysis first; else the owner-only draft (#1551's /deep-analysis-drafts, written with the prepared remarks) or the
-  // one-time batch for the 21 companies (deep_analysis.dive_batch_once), which the monitor serves with the published item.
-  for (const [route, query] of [["deep-analyses", { kind: "earnings", subject: ticker, limit: "3" }], ["deep-analysis-drafts", { subject: ticker }]] as const) {
-    try {
-      const url = new URL(base);
-      if (url.username || url.password || (url.protocol !== "https:" && !(process.env.NODE_ENV !== "production" && ["localhost", "127.0.0.1"].includes(url.hostname)))) return null;
-      url.pathname = `${url.pathname.replace(/\/$/, "")}/${route}`;
-      url.search = new URLSearchParams(query).toString();
-      const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(8_000) });
-      if (!response.ok) continue;
-      const text = await response.text();
-      if (new TextEncoder().encode(text).length > MAX_BYTES) continue;
-      const items = (JSON.parse(text) as { items?: unknown[] }).items;
-      for (const item of Array.isArray(items) ? items : []) {
-        const dive = (item as { dive?: { facts?: unknown } } | null)?.dive;
-        if (!dive || typeof dive !== "object") continue;
-        const facts = parseDeepFacts(dive.facts), copy = parseDeepCopy(dive);
-        if (facts || copy) return { facts, copy };
-      }
-    } catch { /* the stored facts serve */ }
+  // Dec 18: the automatic draft of the release (scripts/research/auto_dive.py, served first on /deep-analysis-drafts) comes first; then
+  // the published analysis; else the owner-only draft (#1551, written with the prepared remarks) or the one-time batch for the 21
+  // companies (deep_analysis.dive_batch_once), which the monitor serves with the published item.
+  const read = new Map<string, Promise<unknown[]>>();
+  const items = (route: string, query: Record<string, string>) => {
+    if (!read.has(route)) read.set(route, (async () => {
+      try {
+        const url = new URL(base);
+        if (url.username || url.password || (url.protocol !== "https:" && !(process.env.NODE_ENV !== "production" && ["localhost", "127.0.0.1"].includes(url.hostname)))) return [];
+        url.pathname = `${url.pathname.replace(/\/$/, "")}/${route}`;
+        url.search = new URLSearchParams(query).toString();
+        const response = await fetch(url, { headers: { Authorization: `Bearer ${token}` }, cache: "no-store", signal: AbortSignal.timeout(8_000) });
+        if (!response.ok) return [];
+        const text = await response.text();
+        if (new TextEncoder().encode(text).length > MAX_BYTES) return [];
+        const found = (JSON.parse(text) as { items?: unknown[] }).items;
+        return Array.isArray(found) ? found : [];
+      } catch { return []; /* the stored facts serve */ }
+    })());
+    return read.get(route)!;
+  };
+  for (const [route, query, autoOnly] of [["deep-analysis-drafts", { subject: ticker }, true], ["deep-analyses", { kind: "earnings", subject: ticker, limit: "3" }, false],
+    ["deep-analysis-drafts", { subject: ticker }, false]] as const) {
+    for (const item of await items(route, query)) {
+      const it = item as { dive?: { facts?: unknown }; autoDive?: unknown; memberVisible?: unknown } | null;
+      const dive = it?.dive, auto = it?.autoDive === true;
+      if (!dive || typeof dive !== "object" || (autoOnly && !auto)) continue;
+      const facts = parseDeepFacts(dive.facts), copy = parseDeepCopy(dive);
+      if (facts || copy) return { facts, copy, auto, memberVisible: auto && it?.memberVisible === true };
+    }
   }
   return null;
 }
@@ -98,16 +109,20 @@ export async function loadDeepDive({ ticker, name, member, dive, card, labels, n
   ticker: string; name: string; member: PageMember; dive: CompanyDive | null; card: FirstCard | null;
   labels: DeepDiveInput["labels"]; now?: number;
 }): Promise<DeepDiveInput | null> {
-  if (!deepDiveAllowed(member, ticker, now)) return null;
+  const listed = deepDiveAllowed(member, ticker, now);
+  // Dec 18: an automatic draft the monitor has published (RESEARCH_DIVE_AUTO_PUBLISH_HOURS passed, not held) also opens the section to
+  // PRO members; nothing else does (the companies listed in release.json aside).
+  if (!listed && !autoDiveMemberAllowed(member, now)) return null;
   const owner = ownerViewer(member);
   const stored = parseDeepFacts(STORED_FACTS[ticker]);
   const base = dive ? factsFromDive(dive) : stored;
   if (!base) return null;
   const fromMonitor = await monitorDive(ticker);
-  let facts = mergeFacts(base, stored), copy: DeepCopyBlock | null = null;
+  let facts = mergeFacts(base, stored), copy: DeepCopyBlock | null = null, published = false;
   if (fromMonitor?.facts && fromMonitor.facts.period === base.period && Math.abs(fromMonitor.facts.revenue.current - base.revenue.current) <= 0.5) {
     facts = mergeFacts(base, fromMonitor.facts);
     copy = fromMonitor.copy;
+    published = fromMonitor.memberVisible;
   } else if (fromMonitor?.facts && !dive && fromMonitor.facts.period !== base.period && (fromMonitor.facts.releasedOn ?? "") > (base.releasedOn ?? "")) {
     facts = fromMonitor.facts; copy = fromMonitor.copy;  // Micron: a newer quarter the monitor has written
   }
@@ -115,7 +130,8 @@ export async function loadDeepDive({ ticker, name, member, dive, card, labels, n
   // lib/research/deep-dive/authored/MU.json) come first for everyone; a model's words, not yet approved, reach the owner accounts only.
   const draft = STORED_AUTHORED[ticker];
   const approved = draft && draft.period === facts.period ? parseDeepCopy(draft.copy) : null;
-  copy = approved ?? (owner ? copy : null);
+  if (!listed && !(published && copy)) return null;
+  copy = approved ?? (owner || published ? copy : null);
   const releasedOn = facts.releasedOn ?? dive?.releasedOn ?? "";
   const [cons] = await Promise.all([releasedOn ? consensus(ticker, releasedOn, now).catch(() => null) : null]);
   const price = releasedOn ? afterHours(card, ticker, releasedOn) : null;

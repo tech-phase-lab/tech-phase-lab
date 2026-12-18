@@ -452,16 +452,12 @@
     "ja": "営業キャッシュフローの約58%を株主還元に",
     "en": "About 58% of operating cash flow went back to shareholders"
    },
-   "notes": [
-    {
-     "key": "freeCashFlow",
-     "note": {
-      "ja": "株主還元は過去最高の281億ドル",
-      "en": "record $28.1B returned to shareholders"
-     }
-    }
-   ],
+   "notes": [],
    "readings": [
+    {
+     "ja": "株主還元は自社株買いと配当で過去最高の281億ドルだった",
+     "en": "A record $28.1B went back to shareholders through buybacks and dividends"
+    },
     {
      "ja": "自社株買いの残り枠2,273億ドルを2028年度中に使う計画でフリーキャッシュフローが今期並みでは足りない計算と読める",
      "en": "The $227.3B left in the buyback is planned for use through fiscal 2028; at this quarter’s free cash flow, that would not be enough"

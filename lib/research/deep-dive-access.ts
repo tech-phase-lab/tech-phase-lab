@@ -21,3 +21,9 @@ export function deepDiveAllowed(member: PageMember, ticker: string, now = Date.n
 export function ownerViewer(member: PageMember): boolean {
   return member.status === "signed-in" && isOwnerAccount(member.userId) && member.testing !== true;
 }
+
+/** Dec 18: a PRO member (never the owner's FREE preview, never FREE) may read an automatic draft the monitor has published to members
+ * (scripts/research/auto_dive.py: RESEARCH_DIVE_AUTO_PUBLISH_HOURS after it was ready, unless the owner held it). */
+export function autoDiveMemberAllowed(member: PageMember, now = Date.now()) {
+  return member.status === "signed-in" && member.testing !== true && proPageAllowed(member, now);
+}

@@ -566,16 +566,13 @@
       "ja": "前期比+11%の0.72ドル",
       "en": "$0.72, up 11%"
      }
-    },
-    {
-     "key": "freeCashFlow",
-     "note": {
-      "ja": "売上の38%",
-      "en": "38% of revenue"
-     }
     }
    ],
    "readings": [
+    {
+     "ja": "フリーキャッシュフローは売上の38%だった",
+     "en": "Free cash flow was 38% of revenue"
+    },
     {
      "ja": "新しい自社株買いの枠200億ドルは2027年12月31日までで消化が進むかは営業キャッシュフローの戻り次第と読める",
      "en": "The new $20B buyback runs to December 31, 2027; how fast it is used reads as depending on operating cash flow recovering"

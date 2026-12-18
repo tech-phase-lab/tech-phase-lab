@@ -476,6 +476,8 @@ OWNER_PUSH = (
     ("earnings-patrol", r"section-stale", CRITICAL, "決算の欄が新しい発表に変わらない", 0),
     # Dec 18 (pc-card-dive-patrol item 4): a deep dive thinner than its previous quarter, still so two hours after the patrol first saw it
     ("earnings-patrol", r"dive-thin-2h", ANY_SEVERITY, "決算の深掘りが発表から2時間たっても薄い", 0),
+    # Dec 18 (owner: the deep dive within 30 minutes of a release): the automatic draft is ready for the owner to read (auto_dive.py)
+    ("auto-dive", r"dive-draft-ready", ANY_SEVERITY, "決算の深掘りの原稿ができました（オーナーのみ表示中）", 0),
     ("cron-check", r"daily:earnings-gaps", CRITICAL, "決算を出した会社の速報がサイトにない", 0),
     ("cron-check", r"daily:watch-(?:homeBand|news)", CRITICAL, "ホームの速報帯・ハイテク速報が読めない", 0),
     ("cron-check", r"daily:watch-earningsResults", CRITICAL, "決算カレンダーの結果が読めない", 0),
@@ -493,7 +495,7 @@ _OWNER_PUSH = tuple((category, re.compile(pattern), severities, label, seconds)
 # The daily cron's two older job names (cron_report.LEGACY_DAILY_JOBS) name their checks without the daily-checks prefix.
 _LEGACY_DAILY_PREFIX = {"earnings-selfcheck": "earnings", "production-watch": "watch"}
 # Alerts that are a look-now notice with nothing to restore: their resolution (the next date) is never pushed.
-SILENT_RESOLUTION_CATEGORIES = frozenset({"leveraged-etf", billing_alert.CATEGORY})
+SILENT_RESOLUTION_CATEGORIES = frozenset({"leveraged-etf", billing_alert.CATEGORY, "auto-dive"})
 
 
 def push_parts(category, subject, code):
