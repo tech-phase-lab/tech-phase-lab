@@ -1,0 +1,448 @@
+{
+ "ticker": "GEV",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for GE Vernova Q3 2026 (draft of Dec 18, independently number-checked). GE Vernova gives no quarterly revenue outlook. Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000162/gevpressrelease3q26.htm",
+   "title": "GE Vernova Q3 2026 results release (SEC 8-K Exhibit 99)",
+   "fixture": "tests/fixtures/deep-dive-sources/GEV/gevpressrelease3q26.txt.gz"
+  },
+  {
+   "key": "T",
+   "url": "https://www.gevernova.com/sites/default/files/gev_webcast_transcript_10282026.pdf",
+   "title": "GE Vernova Q3 2026 earnings call transcript (company site)",
+   "fixture": "tests/fixtures/deep-dive-sources/GEV/gev_webcast_transcript_10282026.txt.gz"
+  }
+ ],
+ "quotes": {
+  "orders": {
+   "source": "R",
+   "text": "In the quarter, orders of $29.3 billion increased + 96% organically, with robust equipment growth in Power and continued services strength. Revenue of $12.6 billion was up + 27% , + 18% organically*"
+  },
+  "backlog": {
+   "source": "R",
+   "text": "Backlog 1 growth of $ 20 B sequentially from equipment and services, reaching $ 197 B in total • Gas Power equipment backlog and slot reservation agreements grew from 116 to 122 GW; now anticipate reaching at least 130 GW by year-end 2026"
+  },
+  "margin": {
+   "source": "R",
+   "text": "Adjusted EBITDA* of $1.9 B ; adjusted EBITDA margin* of 15.4% , up + 690 basis points organically* • Cash from operating activities o f $6.1 B; free cash flow* of $ 5.4 B"
+  },
+  "power": {
+   "source": "T",
+   "text": "Power reached 21% EBITDA margins in what is historically our weakest margin quarter, as 3Q is typically our lowest quarter for services activity. These margins reflect the first quarter of our 5GW of gas power equipment shipments at better prices."
+  },
+  "price": {
+   "source": "T",
+   "text": "3Q orders were priced more than 20% above 4Q 2025 equipment orders"
+  },
+  "gw": {
+   "source": "T",
+   "text": "In 3Q, we shipped 5GWs while signing 11GWs of orders in slot reservation agreements to grow our total gigawatts under contract from 116GWs to 122GWs sequentially."
+  },
+  "start": {
+   "source": "T",
+   "text": "at least 130GW under contract by the end of 2026, compared to 83GWs when we started the year."
+  },
+  "mix": {
+   "source": "T",
+   "text": "approximately 100 customers in 25 different countries, of which approximately 80% are traditional customers and 20% are for data centers."
+  },
+  "wc": {
+   "source": "T",
+   "text": "This strong adjusted EBITDA and working capital management drove $5.4 billion of free cash flow in the third quarter. Working capital was a $5.3 billion cash benefit, driven primarily by down payments on increased orders and slot reservations at P"
+  },
+  "wind": {
+   "source": "R",
+   "text": "Wind • Orders of $2.1 billion increased 16% organically due to Onshore Wind, primarily in North America . Revenues of $2.7 billion increased 4% , 3% organically*"
+  },
+  "btb": {
+   "calc": "29.3/12.6",
+   "of": [
+    "orders"
+   ],
+   "text": "2.3 times revenue"
+  },
+  "years": {
+   "calc": "122/(5*4)",
+   "of": [
+    "gw"
+   ],
+   "given": {
+    "4": "quarters in a year"
+   },
+   "text": "6 years at 5 GW a quarter"
+  },
+  "wc_share": {
+   "calc": "5.3/5.4*100",
+   "of": [
+    "wc"
+   ],
+   "text": "98% of free cash flow"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "受注は売上の倍以上 利益率は値上げが効く",
+   "en": "Orders over twice revenue; margin up"
+  },
+  "bullets": [
+   {
+    "ja": "受注は293億ドルで売上の約2.3倍になり受注残は1,970億ドルに増えた",
+    "en": "Orders of $29.3B were about 2.3 times revenue, and backlog grew to $197B",
+    "cite": [
+     "orders",
+     "btb",
+     "backlog"
+    ]
+   },
+   {
+    "ja": "パワー部門は値上げ後に受注した設備の出荷が始まり季節的に弱い四半期でも利益率21%に達した",
+    "en": "Power began shipping equipment ordered at higher prices and reached a 21% margin in its seasonally weakest quarter",
+    "cite": [
+     "power"
+    ]
+   },
+   {
+    "ja": "フリーキャッシュフロー54億ドルのうち53億ドルは顧客の頭金による運転資本の改善だった",
+    "en": "Of $5.4B in free cash flow, $5.3B came from working capital, mainly customer down payments",
+    "cite": [
+     "wc"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "ガス発電の値上げ",
+     "en": "Gas power pricing"
+    },
+    "subtitle": {
+     "ja": "いま出荷している分といま受注している分で価格が違う",
+     "en": "What ships now and what is ordered now carry different prices"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "いま出荷している分",
+       "en": "Shipping now"
+      },
+      "value": {
+       "ja": "5ギガワット",
+       "en": "5 GW"
+      },
+      "note": {
+       "ja": "今期の出荷",
+       "en": "shipped this quarter"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "パワー部門の利益率",
+         "en": "Power margin"
+        },
+        "value": {
+         "ja": "21%",
+         "en": "21%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "値上げ後の受注の出荷が始まった",
+       "en": "Higher-priced orders begin to ship"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "いま受注している分",
+       "en": "Ordering now"
+      },
+      "value": {
+       "ja": "11ギガワット",
+       "en": "11 GW"
+      },
+      "note": {
+       "ja": "受注と生産枠予約",
+       "en": "orders and slot reservations"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "価格",
+         "en": "Price"
+        },
+        "value": {
+         "ja": "昨年末の受注より20%超高い",
+         "en": "over 20% above late-2025 orders"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "さらに高い価格",
+       "en": "Even higher prices"
+      },
+      "tone": "up"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "利益率を押し上げているのはまだ安い時期の受注と高い時期の受注が入れ替わり始めた段階と読める",
+      "en": "Margin is lifting only as lower-priced orders start giving way to higher-priced ones"
+     },
+     {
+      "ja": "パワー部門の利益率が下がり始めたらインフレが値上げの効果を食い始めた合図と読める",
+      "en": "If the Power margin starts falling, inflation is eating into the price gains"
+     }
+    ],
+    "cite": [
+     "power",
+     "price",
+     "gw"
+    ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "ガス発電の契約済みの量",
+     "en": "Gas power under contract"
+    },
+    "subtitle": {
+     "ja": "契約は作れる量より速く積み上がる",
+     "en": "Contracts build faster than output"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "今年の初め",
+       "en": "Start of this year"
+      },
+      "label": {
+       "ja": "83ギガワット",
+       "en": "83 GW"
+      }
+     },
+     {
+      "when": {
+       "ja": "今期末",
+       "en": "End of this quarter"
+      },
+      "label": {
+       "ja": "122ギガワット",
+       "en": "122 GW"
+      }
+     },
+     {
+      "when": {
+       "ja": "今年末の見込み",
+       "en": "Expected at year-end"
+      },
+      "label": {
+       "ja": "130ギガワット以上",
+       "en": "at least 130 GW"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "122ギガワットを四半期5ギガワットのペースで出荷すると約6年分で需要が多少鈍っても出荷の量はしばらく揺らぎにくいと読める",
+      "en": "At 5 GW a quarter, 122 GW is about six years of shipments, so output is unlikely to waver soon"
+     },
+     {
+      "ja": "年末の契約済みの量が130ギガワットに届かなければデータセンター向けなどの需要が鈍り始めた合図と読める",
+      "en": "If the year-end total falls short of 130 GW, demand such as from data centers is starting to cool"
+     }
+    ],
+    "cite": [
+     "start",
+     "gw",
+     "backlog",
+     "years"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "現金のほとんどは顧客の前払い",
+     "en": "Most of the cash is customer prepayments"
+    },
+    "subtitle": {
+     "ja": "フリーキャッシュフローの中身は運転資本",
+     "en": "Free cash flow came from working capital"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "フリーキャッシュフロー",
+       "en": "Free cash flow"
+      },
+      "value": {
+       "ja": "54億ドル",
+       "en": "$5.4B"
+      },
+      "note": {
+       "ja": "今期",
+       "en": "this quarter"
+      }
+     },
+     {
+      "label": {
+       "ja": "運転資本による現金の増加",
+       "en": "Cash from working capital"
+      },
+      "value": {
+       "ja": "53億ドル",
+       "en": "$5.3B"
+      },
+      "note": {
+       "ja": "主に受注と予約の頭金",
+       "en": "mainly down payments"
+      }
+     },
+     {
+      "label": {
+       "ja": "調整後EBITDA",
+       "en": "Adjusted EBITDA"
+      },
+      "value": {
+       "ja": "19億ドル",
+       "en": "$1.9B"
+      },
+      "note": {
+       "ja": "利益率15.4%",
+       "en": "margin 15.4%"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "今期の現金の約98%は利益ではなく顧客が先に払った頭金から来たと読める",
+      "en": "About 98% of this quarter’s cash came from customer down payments, not profit"
+     },
+     {
+      "ja": "頭金の流れが細れば受注の勢いか価格の交渉力が落ちた合図と読める",
+      "en": "If down payments slow, order momentum or pricing power has weakened"
+     }
+    ],
+    "cite": [
+     "wc",
+     "wc_share",
+     "margin"
+    ]
+   }
+  ],
+  "mix": {
+   "readings": [
+    {
+     "ja": "風力部門は受注が21億ドルで売上27億ドルを下回り会社は風力の売上が減ると見ていると読める",
+     "en": "Wind orders of $2.1B were below revenue of $2.7B; the company expects wind revenue to shrink"
+    }
+   ],
+   "cite": [
+    "wind"
+   ]
+  },
+  "cycle": {
+   "title": {
+    "ja": "来年のシクリカル",
+    "en": "Next year’s cycle"
+   },
+   "subtitle": {
+    "ja": "受注と出荷と利益率を見る",
+    "en": "Watch orders, shipments and margin"
+   },
+   "readings": [
+    {
+     "ja": "ガス発電の顧客の約20%はデータセンター向けで約80%は従来の顧客と会社は説明している",
+     "en": "The company says about 20% of gas customers are data centers and about 80% traditional"
+    },
+    {
+     "ja": "受注が売上と同じ程度まで下がるか受注残が減る四半期が出たら売上の加速は先細りに向かうと読める",
+     "en": "If orders fall toward revenue or backlog shrinks, revenue acceleration is set to fade"
+    }
+   ],
+   "cite": [
+    "mix"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "年末の契約済みの量が130ギガワット以上",
+      "en": "At least 130 GW under contract at year-end"
+     },
+     {
+      "ja": "調整後EBITDA利益率が15.4%前後を保つ",
+      "en": "Adjusted EBITDA margin holds around 15.4%"
+     }
+    ],
+    "reading": {
+     "ja": "値上げ後の受注の出荷が進み利益率が上がる会社の説明どおりと読める",
+     "en": "Higher-priced orders keep shipping and margin rises, as the company describes"
+    },
+    "cite": [
+     "start",
+     "margin"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "受注が売上の2.3倍前後を保つ",
+      "en": "Orders stay around 2.3 times revenue"
+     },
+     {
+      "ja": "パワー部門の利益率が21%を上回る",
+      "en": "The Power margin tops 21%"
+     }
+    ],
+    "reading": {
+     "ja": "値上げの効果が想定より速く利益に出ていると読める",
+     "en": "Price gains are reaching profit faster than planned"
+    },
+    "cite": [
+     "btb",
+     "power"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "年末の契約済みの量が130ギガワットに届かない",
+      "en": "Contracts fall short of 130 GW at year-end"
+     },
+     {
+      "ja": "受注残が1,970億ドルから減る",
+      "en": "Backlog falls from $197B"
+     }
+    ],
+    "reading": {
+     "ja": "受注の勢いが山を越え始めたという見方に切り替える",
+     "en": "Switch to the reading that order momentum has peaked"
+    },
+    "cite": [
+     "start",
+     "backlog"
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,552 @@
+{
+ "ticker": "MU",
+ "period": "FQ1 2027",
+ "approvedBy": "owner (sample, Dec 18: 「良い感じにまとめてくれたね」)",
+ "note": "Hand-written 決算の深掘り words for Micron FQ1 FY27 (the owner-approved sample, reference/MU-sample-by-code-side.md). Every figure is in a cited quote of the stored documents, or in the service's computed figures (cite \"calc\"); scripts/research/check_deep_dive_authored.py checks it.",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm",
+   "title": "Micron FQ1 FY27 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/micron-ex991-q1fy27-full.txt"
+  },
+  {
+   "key": "P",
+   "url": "https://s25.q4cdn.com/621799436/files/doc_financials/2027/q1/Q1FY27-Prepared-Remarks.pdf",
+   "title": "Micron FQ1 FY27 prepared remarks",
+   "fixture": "tests/fixtures/micron-prepared-remarks-q1fy27.pdf"
+  }
+ ],
+ "quotes": {
+  "dram": {
+   "source": "P",
+   "text": "Fiscal Q1 DRAM revenue was a record $46.5 billion, up 330% year-over-year, and represented 73% of total revenue. Sequentially, DRAM revenue increased 17%. Bit shipments increased in the mid-single-digit percentage range, and prices rose by approximately 10%"
+  },
+  "nand": {
+   "source": "P",
+   "text": "Fiscal Q1 NAND revenue was a record $16.6 billion, up 505% year-over-year, and represented 26% of total revenue. Sequentially, NAND revenue increased 18%. Bit shipments decreased in the low-single-digit percentage range, reflecting constrained supply, while prices increased in the low-20s percentage range"
+  },
+  "ssd": {
+   "source": "P",
+   "text": "data center SSD revenue in fiscal Q1 reached a record of nearly $13 billion, up approximately 30% sequentially, and was more than three-quarters of total company NAND revenue"
+  },
+  "hbm": {
+   "source": "P",
+   "text": "We are sold out of HBM for calendar 2027, with pricing and volumes finalized"
+  },
+  "demand": {
+   "source": "P",
+   "text": "our projected customer demand is above our available supply in calendar 2027 and 2028"
+  },
+  "trade": {
+   "source": "P",
+   "text": "more wafers than standard DRAM to produce the same bit output, a measure known as trade ratio. We expect this trade ratio to grow from approximately three-to-one for HBM3E to near four-to-one for HBM4E"
+  },
+  "fabs": {
+   "source": "P",
+   "text": "initial wafer output from ID1 in mid-calendar 2027. We expect ID2 to reach cleanroom readiness in late calendar 2028, and our first New York fab remains on track for initial wafer output in calendar 2030"
+  },
+  "tight": {
+   "source": "P",
+   "text": "supply-demand conditions remaining tight in calendar 2027 and 2028"
+  },
+  "sca": {
+   "source": "P",
+   "text": "we had 29 signed SCAs, up from 19 reported last quarter-end"
+  },
+  "rpo": {
+   "source": "P",
+   "text": "RPO, total approximately $172 billion at the end of fiscal Q1. RPO reflects committed volumes at minimum pricing"
+  },
+  "deposits": {
+   "source": "P",
+   "text": "Customer cash deposits associated with SCAs and other agreements, which are reported within financing activities and not included in free cash flow, were $13.7 billion in fiscal Q1"
+  },
+  "cash": {
+   "source": "P",
+   "text": "net cash position of $114.4 billion"
+  },
+  "buyback": {
+   "source": "P",
+   "text": "approximately $52 billion in remaining share repurchase authorization"
+  },
+  "sharecount": {
+   "source": "P",
+   "text": "share count of approximately 1.13 billion shares"
+  },
+  "mcbu": {
+   "source": "P",
+   "text": "MCBU revenue was up 3% sequentially, driven by higher pricing and favorable mix"
+  },
+  "cmbu": {
+   "source": "P",
+   "text": "CMBU revenue was up 28% sequentially, driven by higher bit shipments"
+  },
+  "inventory": {
+   "source": "P",
+   "text": "days of inventory at 115, a decrease of 14 days sequentially"
+  },
+  "gm": {
+   "source": "R",
+   "text": "Percent of revenue 86.7 % 86.8 % 56.0 % 87.0 %"
+  },
+  "outlook": {
+   "source": "R",
+   "text": "Revenue $68.0 billion ± $1.5 billion"
+  },
+  "shares": {
+   "source": "R",
+   "text": "Non-GAAP weighted-average common shares outstanding - Diluted 1,150"
+  },
+  "millions": {
+   "source": "R",
+   "text": "(in millions, except per share amounts)"
+  },
+  "mcbu_gm": {
+   "source": "P",
+   "text": "MCBU gross margins were 90%, also flat sequentially"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上とEPSは予想超え 伸びは加速",
+   "en": "Revenue and EPS beat the outlook; growth sped up",
+   "cite": []
+  },
+  "bullets": [
+   {
+    "ja": "前期比 +17.3%は鈍化に見えるが前期は14週で今期は13週だった",
+    "en": "The +17.3% rise from last quarter looks slower, but last quarter had 14 weeks and this one 13",
+    "cite": [
+     "calc"
+    ]
+   },
+   {
+    "ja": "次期の売上は前期比 +6.9%の見通しで焦点は値上げの勢いがどこで落ち着くか",
+    "en": "Next quarter's revenue outlook is +6.9% from this quarter; the question is where the price rises settle",
+    "cite": [
+     "calc"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "DRAMとNAND",
+     "en": "DRAM and NAND"
+    },
+    "subtitle": {
+     "ja": "同じ値上げでも 中身が違う",
+     "en": "The same price rises, different substance"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "DRAM",
+       "en": "DRAM"
+      },
+      "value": {
+       "ja": "465億ドル",
+       "en": "$46.5B"
+      },
+      "note": {
+       "ja": "売上の73%",
+       "en": "73% of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "価格",
+         "en": "Price"
+        },
+        "value": {
+         "ja": "約+10%",
+         "en": "about +10%"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "出荷量",
+         "en": "Bits shipped"
+        },
+        "value": {
+         "ja": "1桁半ばの増加",
+         "en": "up mid-single digits"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "量も価格も伸びる",
+       "en": "Both volume and price grow"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "NAND",
+       "en": "NAND"
+      },
+      "value": {
+       "ja": "166億ドル",
+       "en": "$16.6B"
+      },
+      "note": {
+       "ja": "前期比 +18%",
+       "en": "+18% from last quarter"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "価格",
+         "en": "Price"
+        },
+        "value": {
+         "ja": "20%台前半の上昇",
+         "en": "up low twenties %"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "出荷量",
+         "en": "Bits shipped"
+        },
+        "value": {
+         "ja": "1桁前半の減少",
+         "en": "down low-single digits"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "量は減り 価格頼み",
+       "en": "Volume down, price-driven"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "データセンター向けSSDは約130億ドルで前期比 約+30% NAND売上の4分の3超",
+      "en": "Data center SSD revenue was nearly $13B, up about 30% from last quarter, more than three quarters of NAND revenue"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "NAND価格の前期比が1桁に落ちるか下落に転じたら見方を変える合図",
+      "en": "If NAND prices rise only by single digits or fall next quarter, that is the signal to change the reading"
+     }
+    ],
+    "cite": [
+     "dram",
+     "nand",
+     "ssd"
+    ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "メモリー需給 2027〜2028年",
+     "en": "Memory supply and demand, 2027–2028"
+    },
+    "subtitle": {
+     "ja": "需要は上方修正 供給は三重の制約",
+     "en": "Demand raised; supply held back three ways"
+    },
+    "columns": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "HBMは2027年分が完売 価格と数量も確定済み",
+      "en": "HBM for 2027 is sold out, with price and volume agreed"
+     },
+     {
+      "ja": "顧客の需要は2027年も2028年も供給可能量を上回る",
+      "en": "Customer demand exceeds what Micron can supply in both 2027 and 2028"
+     },
+     {
+      "ja": "HBMは通常のDRAMよりウエハーを使いその倍率は約3倍から次世代で4倍近く",
+      "en": "HBM uses more wafers than standard DRAM: about 3 times now, nearly 4 times in the next generation"
+     }
+    ],
+    "points": [
+     {
+      "when": {
+       "ja": "2027年半ば",
+       "en": "Mid-2027"
+      },
+      "label": {
+       "ja": "アイダホ1棟目 初出荷",
+       "en": "Idaho fab 1, first output"
+      }
+     },
+     {
+      "when": {
+       "ja": "2028年後半",
+       "en": "Late 2028"
+      },
+      "label": {
+       "ja": "アイダホ2棟目 クリーンルーム",
+       "en": "Idaho fab 2, cleanroom"
+      }
+     },
+     {
+      "when": {
+       "ja": "2030年",
+       "en": "2030"
+      },
+      "label": {
+       "ja": "ニューヨーク1棟目",
+       "en": "New York fab 1"
+      }
+     }
+    ],
+    "readings": [
+     {
+      "ja": "新工場が効いてくるのは2028年以降供給が絞られた状態は続くと読める",
+      "en": "New fabs add supply only from 2028, so it reads as supply staying tight until then"
+     },
+     {
+      "ja": "崩れるとしたら入り口はDRAMではなくNANDと消費者向け",
+      "en": "If the balance breaks, it would start with NAND and consumer devices, not DRAM"
+     }
+    ],
+    "cite": [
+     "hbm",
+     "demand",
+     "trade",
+     "fabs",
+     "tight"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "顧客が前払いで供給を押さえている",
+     "en": "Customers are paying ahead to secure supply"
+    },
+    "subtitle": {
+     "ja": "引き取り保証つきの複数年契約",
+     "en": "Multi-year agreements with committed purchases"
+    },
+    "columns": [],
+    "points": [],
+    "bullets": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "戦略的顧客契約",
+       "en": "Strategic customer agreements"
+      },
+      "value": {
+       "ja": "29件",
+       "en": "29"
+      },
+      "note": {
+       "ja": "前期末は19件",
+       "en": "19 a quarter ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "残りの受注残",
+       "en": "Remaining performance obligations"
+      },
+      "value": {
+       "ja": "約1,720億ドル",
+       "en": "about $172B"
+      },
+      "note": {
+       "ja": "最低価格で計算した額",
+       "en": "at minimum prices"
+      }
+     },
+     {
+      "label": {
+       "ja": "今期の預かり金",
+       "en": "Customer deposits this quarter"
+      },
+      "value": {
+       "ja": "137億ドル",
+       "en": "$13.7B"
+      },
+      "note": {
+       "ja": "フリーキャッシュフローには含まない",
+       "en": "not in free cash flow"
+      }
+     }
+    ],
+    "readings": [
+     {
+      "ja": "現金を先に払って供給枠を確保している不況時の売上の急減を和らげる仕組みと読める",
+      "en": "Cash paid in advance to secure supply reads as a cushion against the sharp revenue drops of a downturn"
+     }
+    ],
+    "cite": [
+     "sca",
+     "rpo",
+     "deposits"
+    ]
+   }
+  ],
+  "mix": {
+   "readings": [
+    {
+     "ja": "出荷量そのもので伸びたのはクラウドメモリーだけでデータセンター向けに生産を振り向けていると読める",
+     "en": "Only Cloud Memory grew by volume; it reads as output being steered to data centers"
+    },
+    {
+     "ja": "モバイル・PCは前期比 +3%にとどまりスマホとPCの台数減を値上げで補っている形",
+     "en": "Mobile and PC rose only 3%: price rises are making up for fewer phones and PCs"
+    }
+   ],
+   "cite": [
+    "cmbu",
+    "mcbu",
+    "calc"
+   ]
+  },
+  "cycle": {
+   "title": {
+    "ja": "2027年のシクリカル",
+    "en": "The 2027 cycle"
+   },
+   "subtitle": {
+    "ja": "伸びの鈍化・設備投資・在庫の3つを見る",
+    "en": "Watch three things: slowing growth, capital spending, inventory"
+   },
+   "readings": [
+    {
+     "ja": "設備投資の売上比が上がり始めたら供給が増える側へ傾くと読める",
+     "en": "If capital spending starts rising as a share of revenue, it reads as supply tilting toward growth"
+    },
+    {
+     "ja": "粗利益率が87%を下回り始めたら需給が緩み始めた合図と読める",
+     "en": "If gross margin starts falling below 87%, it reads as the first sign of supply and demand loosening"
+    }
+   ],
+   "cite": [
+    "gm",
+    "calc"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "フリーキャッシュフローをほぼそのまま自社株買いの枠に",
+    "en": "Free cash flow goes almost whole into the buyback authorization"
+   },
+   "notes": [
+    {
+     "key": "held",
+     "note": {
+      "ja": "実質無借金 1,144億ドル",
+      "en": "net cash $114.4B"
+     }
+    },
+    {
+     "key": "buybackAdded",
+     "note": {
+      "ja": "残りの枠は約520億ドル",
+      "en": "about $52B remaining"
+     }
+    },
+    {
+     "key": "dividendPerShare",
+     "note": {
+      "ja": "1株あたり 据え置き",
+      "en": "per share, unchanged"
+     }
+    }
+   ],
+   "readings": [
+    {
+     "ja": "株数が約11.5億株から約11.3億株へ減る今後はEPSの伸びに株数の減り方も効く",
+     "en": "If the share count falls from about 1.15B to about 1.13B, the shrinking share count becomes part of EPS growth"
+    }
+   ],
+   "cite": [
+    "cash",
+    "buyback",
+    "shares",
+    "millions",
+    "sharecount"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期売上が見通しの範囲内",
+      "en": "Next quarter's revenue lands within the outlook range"
+     },
+     {
+      "ja": "粗利益率が87%前後を保つ",
+      "en": "Gross margin holds around 87%"
+     }
+    ],
+    "reading": {
+     "ja": "値上げの勢いは緩やかに落ち着くがDRAMの逼迫は続く",
+     "en": "Price rises ease gradually while DRAM stays tight"
+    },
+    "cite": [
+     "gm",
+     "outlook"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が予想の上限695億ドルを再び超える",
+      "en": "Revenue again tops the $69.5B top of the outlook"
+     },
+     {
+      "ja": "DRAM価格が今期並みを保つ",
+      "en": "DRAM prices rise as much as this quarter"
+     }
+    ],
+    "reading": {
+     "ja": "今回の予想は慎重に出されたものと読める",
+     "en": "This outlook would read as a cautious one"
+    },
+    "cite": [
+     "outlook",
+     "dram",
+     "calc"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "NAND価格の上昇が1桁に縮む",
+      "en": "NAND price rises shrink to single digits"
+     },
+     {
+      "ja": "在庫日数が115日を上回る",
+      "en": "Days of inventory exceed 115"
+     },
+     {
+      "ja": "モバイル・PCの粗利益率が90%から下がる",
+      "en": "Mobile and PC gross margin falls from 90%"
+     }
+    ],
+    "reading": {
+     "ja": "価格のピークが近いという見方に切り替える",
+     "en": "Switch to the reading that prices are near their peak"
+    },
+    "cite": [
+     "nand",
+     "inventory",
+     "mcbu_gm"
+    ]
+   }
+  ]
+ }
+}

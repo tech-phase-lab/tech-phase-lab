@@ -1,0 +1,383 @@
+{
+ "ticker": "NBIS",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Nebius Q3 2026 (draft of Dec 18, independently number-checked). Nebius gives no quarterly revenue outlook or adjusted EPS. Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "L",
+   "url": "https://assets.nebius.com/assets/24c6bfb3-c90e-4076-9fe9-c2ab736b51ec/Nebius-SHL-2026-Q3.pdf",
+   "title": "Nebius Q3 2026 letter to shareholders (investor site)",
+   "fixture": "tests/fixtures/deep-dive-sources/NBIS/Nebius-SHL-2026-Q3.txt.gz"
+  },
+  {
+   "key": "R2",
+   "url": "https://www.sec.gov/Archives/edgar/data/1513845/000110465926094568/tm2622968d1_ex99-1.htm",
+   "title": "Nebius Q2 2026 results release (SEC 6-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/NBIS/tm2622968d1_ex99-1.txt.gz"
+  }
+ ],
+ "quotes": {
+  "rev": {
+   "source": "L",
+   "text": "Group revenue in Q3 of $980.8 million was up 571% year-over- year, and up 68% compared to Q2."
+  },
+  "nr": {
+   "source": "L",
+   "text": "In Q3, we recognized approximately $325 million of non-recurring revenue as part of our asset-light model."
+  },
+  "rev_prev": {
+   "source": "R2",
+   "text": "Revenues 105.1 582.3 454 %"
+  },
+  "guide": {
+   "source": "L",
+   "text": "With a portion of this year's revenue moving into the first part of next year, we now expect 2026 revenue at the low end of our $3.0-3.4 billion range, with an adjusted EBITDA margin of ca. 40%."
+  },
+  "delay": {
+   "source": "L",
+   "text": "Where we rely on third parties, there have been delays. This includes in New Jersey, where we are transitioning the power source to B loom Energy's sustainable fuel cells."
+  },
+  "own": {
+   "source": "L",
+   "text": "These sites are on time or ahead of schedule, and we expect they will make up most of the gigawatts we bring to market in the future."
+  },
+  "terms": {
+   "source": "L",
+   "text": "Share of capex covered by prepayments excluding deals less than 1 year >100% 50–60% ACV per MW >$25M (2)(3) $20-25M Q2 Deals Q3 Deals"
+  },
+  "payback": {
+   "source": "L",
+   "text": "Expected payback on a revenue basis for 1–3-year comparable deals Q3 1 year 7 months Q2 1 year 10 months"
+  },
+  "price": {
+   "source": "L",
+   "text": "Prices in Q3 rose on average more than 20% per GPU-hour versus Q2."
+  },
+  "tcv": {
+   "source": "L",
+   "text": "$12B TCV Signed since the beginning of Q3"
+  },
+  "breakeven": {
+   "source": "L",
+   "text": "We expect to reach pre-tax breakeven by the end of 2027 ."
+  },
+  "q1": {
+   "source": "R2",
+   "text": "Revenues 105.1 582.3 156.0 981.3"
+  },
+  "ex_nr": {
+   "calc": "(980.8-325)/582.3*100-100",
+   "of": [
+    "rev",
+    "nr",
+    "rev_prev"
+   ],
+   "text": "+12.6% from last quarter without the non-recurring revenue"
+  },
+  "nr_share": {
+   "calc": "325/980.8*100",
+   "of": [
+    "rev",
+    "nr"
+   ],
+   "text": "33% of revenue"
+  },
+  "q4": {
+   "calc": "(3.0*1000-981.3-980.8)/100",
+   "of": [
+    "guide",
+    "q1",
+    "rev"
+   ],
+   "text": "10.38億ドル"
+  },
+  "rev_r": {
+   "calc": "980.8",
+   "of": [
+    "rev"
+   ],
+   "text": "$981 million"
+  },
+  "lo": {
+   "calc": "3.0",
+   "of": [
+    "guide"
+   ],
+   "text": "$3.0 billion"
+  },
+  "lo2": {
+   "calc": "50",
+   "of": [
+    "terms"
+   ],
+   "text": "50%"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上の一部は一度きり 本業は鈍化",
+   "en": "Part one-off; the core slowed"
+  },
+  "bullets": [
+   {
+    "ja": "売上9.81億ドルのうち約3.25億ドルは一度きりの売上でこれを除くと前期比は+12.6%にとどまる",
+    "en": "About $325M of the $981M was non-recurring; without it, growth was only +12.6%",
+    "cite": [
+     "rev",
+     "nr",
+     "ex_nr",
+     "rev_r"
+    ]
+   },
+   {
+    "ja": "外部のデータセンターで電力の切り替えが遅れ今年の売上は見通しの範囲の下限30億ドルとした",
+    "en": "Power transition delays at third-party sites put this year’s revenue at the $3.0B low end of guidance",
+    "cite": [
+     "guide",
+     "delay",
+     "lo"
+    ]
+   },
+   {
+    "ja": "新しい契約は前払いが設備投資の100%超を賄い価格も前期より20%超上がった",
+    "en": "New deals bring prepayments covering over 100% of capex, and prices rose over 20%",
+    "cite": [
+     "terms",
+     "price"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "新しい契約の条件",
+     "en": "Terms on new contracts"
+    },
+    "subtitle": {
+     "ja": "前払いが設備投資を上回った",
+     "en": "Prepayments now exceed capex"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "前期の契約",
+       "en": "Last quarter’s deals"
+      },
+      "value": {
+       "ja": "50%〜60%",
+       "en": "50%–60%"
+      },
+      "note": {
+       "ja": "前払いで賄える設備投資の割合",
+       "en": "share of capex covered by prepayments"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "回収期間",
+         "en": "Payback"
+        },
+        "value": {
+         "ja": "1年10か月",
+         "en": "1 year 10 months"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "半分強を前払いで",
+       "en": "Over half prepaid"
+      },
+      "tone": "neutral"
+     },
+     {
+      "title": {
+       "ja": "今期の契約",
+       "en": "This quarter’s deals"
+      },
+      "value": {
+       "ja": "100%超",
+       "en": "over 100%"
+      },
+      "note": {
+       "ja": "前払いで賄える設備投資の割合",
+       "en": "share of capex covered by prepayments"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "回収期間",
+         "en": "Payback"
+        },
+        "value": {
+         "ja": "1年7か月",
+         "en": "1 year 7 months"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "顧客の資金で作れる",
+       "en": "Built with customer money"
+      },
+      "tone": "up"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "価格と期間と前払いが同時に良くなったのは使える計算資源の不足が続き会社が条件を選べる立場にあるためと読める",
+      "en": "Price, term and prepayment all improved at once: compute is scarce and the company can choose its terms"
+     },
+     {
+      "ja": "前払いの割合や価格の上昇が止まったと会社が説明したら条件を選べる立場が弱まった合図と読める",
+      "en": "If the company says prepayment shares or prices have stopped rising, its bargaining position has weakened"
+     }
+    ],
+    "cite": [
+     "terms",
+     "payback",
+     "price",
+     "lo2"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "電力と建物",
+     "en": "Power and buildings"
+    },
+    "subtitle": {
+     "ja": "遅れたのは外部のデータセンター",
+     "en": "The delays are at third-party sites"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "ニュージャージーでは電源を燃料電池に切り替える途中で外部の拠点に遅れが出た",
+      "en": "In New Jersey, a third-party site was delayed while switching its power source to fuel cells"
+     },
+     {
+      "ja": "自社の拠点は予定通りか前倒しで今後の能力の大半を担う見込み",
+      "en": "Its own sites are on time or ahead and will provide most future capacity"
+     },
+     {
+      "ja": "今年の売上の一部は来年の前半にずれ込む",
+      "en": "Part of this year’s revenue moves into the first part of next year"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "遅れているのは他社の建物で自社の建物は予定通りという説明で今後は自社の拠点の立ち上がりが焦点と読める",
+      "en": "The delays are in others’ buildings, not Nebius’s own; the focus moves to its own sites ramping"
+     },
+     {
+      "ja": "自社の拠点の稼働時期が後ろにずれたと会社が説明したら来年の計画の前提が崩れ始めた合図と読める",
+      "en": "If the company says its own sites are slipping, next year’s plan is at risk"
+     }
+    ],
+    "cite": [
+     "delay",
+     "own",
+     "guide"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "来年に向けたシクリカル",
+    "en": "The cycle into next year"
+   },
+   "subtitle": {
+    "ja": "稼働と契約と利益を見る",
+    "en": "Watch capacity, contracts and profit"
+   },
+   "readings": [
+    {
+     "ja": "第3四半期の初めから120億ドルの契約を結び会社は2027年末までに税引前の黒字化を見込む",
+     "en": "It has signed $12B of contracts since the start of the third quarter and expects pre-tax breakeven by the end of 2027"
+    },
+    {
+     "ja": "通期の下限から逆算した次期の売上は約10.38億ドルでこれに届かなければ稼働の遅れが続いていると読める",
+     "en": "The full-year low end implies about $1.038B next quarter; falling short would mean delays continue"
+    }
+   ],
+   "cite": [
+    "tcv",
+    "breakeven",
+    "q4"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が約10.38億ドル前後",
+      "en": "Next quarter’s revenue lands around $1.038B"
+     },
+     {
+      "ja": "通期の調整後EBITDA利益率が約40%",
+      "en": "Full-year adjusted EBITDA margin lands around 40%"
+     }
+    ],
+    "reading": {
+     "ja": "遅れた売上が来年前半にずれる会社の説明どおりと読める",
+     "en": "Delayed revenue shifts into early next year, as the company describes"
+    },
+    "cite": [
+     "q4",
+     "guide"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "次期の売上が約10.38億ドルを上回る",
+      "en": "Next quarter’s revenue tops about $1.038B"
+     },
+     {
+      "ja": "前払いが設備投資の100%超を保つ",
+      "en": "Prepayments keep covering over 100% of capex"
+     }
+    ],
+    "reading": {
+     "ja": "外部の拠点の遅れが想定より早く解消し契約の条件も保たれていると読める",
+     "en": "Third-party delays clear sooner than planned and terms hold"
+    },
+    "cite": [
+     "q4",
+     "terms"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "次期の売上が約10.38億ドルに届かない",
+      "en": "Next quarter’s revenue falls short of about $1.038B"
+     },
+     {
+      "ja": "自社の拠点の稼働時期が後ろにずれる",
+      "en": "Own sites slip"
+     }
+    ],
+    "reading": {
+     "ja": "稼働の遅れが続き来年の計画の前提が崩れ始めたという見方に切り替える",
+     "en": "Switch to the reading that delays persist and next year’s plan is at risk"
+    },
+    "cite": [
+     "q4",
+     "own"
+    ]
+   }
+  ]
+ }
+}

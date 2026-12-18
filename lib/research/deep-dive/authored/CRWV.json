@@ -1,0 +1,506 @@
+{
+ "ticker": "CRWV",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for CoreWeave Q3 2026 (draft of Dec 18, independently number-checked). The quarterly outlook given orally was not available; next quarter is derived from the full-year range. Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000461/coreweave3q26earningspress.htm",
+   "title": "CoreWeave Q3 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/CRWV/coreweave3q26earningspress.txt.gz"
+  },
+  {
+   "key": "R2",
+   "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000362/coreweave2q26earningspress.htm",
+   "title": "CoreWeave Q2 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/CRWV/coreweave2q26earningspress.txt.gz"
+  },
+  {
+   "key": "Q",
+   "url": "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000465/crwv-20260930.htm",
+   "title": "CoreWeave Q3 2026 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/CRWV/crwv-20260930.txt.gz"
+  }
+ ],
+ "quotes": {
+  "power": {
+   "source": "R",
+   "text": "Added more than 200 MWs of active power to reach over 1.7 GW, doubling our active footprint since the start of the year ◦ Grew total contracted power more than 900 MW to over 4.6 GW"
+  },
+  "is": {
+   "source": "R",
+   "text": "Revenue $ 3,661 $ 1,365 Operating expenses 3,454 1,313 Operating income $ 207 $ 52 Operating income margin 6 % 4 % Interest expense, net $ (846) $ (310) Net loss $ (709) $ (110)"
+  },
+  "ng": {
+   "source": "R",
+   "text": "Adjusted EBITDA $ 2,256 $ 838 Adjusted EBITDA margin 62 % 61 % Adjusted operating income $ 379 $ 217 Adjusted operating income margin 10 % 16 %"
+  },
+  "ng_prev": {
+   "source": "R2",
+   "text": "Adjusted operating income $ 128 $ 200 Adjusted operating income margin 5 % 16 %"
+  },
+  "int_prev": {
+   "source": "R2",
+   "text": "Interest expense, net $ (640) $ (267)"
+  },
+  "int_next": {
+   "source": "R",
+   "text": "We expect interest expense for Q4 2026 in the range of $1.05 to $1.15 billion."
+  },
+  "arr": {
+   "source": "R",
+   "text": "we are raising our annualized run-rate revenue 3 guidance to $20 billion to $21 billion to exit 2026."
+  },
+  "yearend": {
+   "source": "R",
+   "text": "We continue to expect more than 1.85 gigawatts of active power at year-end."
+  },
+  "guide": {
+   "source": "R",
+   "text": "We are raising our full year 2026 revenue guidance to a range of $13.0 billion to $13.3 billion."
+  },
+  "backlog": {
+   "source": "R",
+   "text": "Revenue backlog 1 was approximately $132.5 billion as of September 30, 2026."
+  },
+  "backlog_prev": {
+   "source": "R2",
+   "text": "Revenue backlog 1 was approximately $104 billion as of June 30, 2026."
+  },
+  "cust": {
+   "source": "Q",
+   "text": "Customer A 24 % 67 % 33 % 70 % Customer B 30 % * 26 % * Customer C * * * * Customer D * * * * * Customer did not represent 10% or more of revenue."
+  },
+  "rev_b": {
+   "calc": "3661/100",
+   "of": [
+    "is"
+   ],
+   "text": "36.61億ドル"
+  },
+  "oi_b": {
+   "calc": "379/100",
+   "of": [
+    "ng"
+   ],
+   "text": "3.79億ドル"
+  },
+  "oi_prev_b": {
+   "calc": "128/100",
+   "of": [
+    "ng_prev"
+   ],
+   "text": "1.28億ドル"
+  },
+  "int_b": {
+   "calc": "846/100",
+   "of": [
+    "is"
+   ],
+   "text": "8.46億ドル"
+  },
+  "int_prev_b": {
+   "calc": "640/100",
+   "of": [
+    "int_prev"
+   ],
+   "text": "6.40億ドル"
+  },
+  "int_lo": {
+   "calc": "1.05",
+   "of": [
+    "int_next"
+   ],
+   "text": "$1.05 billion"
+  },
+  "int_x": {
+   "calc": "846/379",
+   "of": [
+    "is",
+    "ng"
+   ],
+   "text": "2.2 times adjusted operating income"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "電力の積み上げが売上に 利息はまだ重い",
+   "en": "Power turned into revenue; interest still heavy"
+  },
+  "bullets": [
+   {
+    "ja": "売上は前期比+42.2%で前期に大きく増やした稼働電力が今期の売上に乗った形と読める",
+    "en": "Revenue rose 42.2%: the power added last quarter showed up in this quarter’s revenue",
+    "cite": [
+     "calc",
+     "power"
+    ]
+   },
+   {
+    "ja": "調整後営業利益は3.79億ドルに増えたが支払利息は8.46億ドルでその約2.2倍だった",
+    "en": "Adjusted operating income rose to $379M, but net interest of $846M was about 2.2 times that",
+    "cite": [
+     "ng",
+     "is",
+     "int_x",
+     "oi_b",
+     "int_b"
+    ]
+   },
+   {
+    "ja": "年末の年換算売上の見通しを200億ドル〜210億ドルに引き上げ年末の稼働電力の見込みは1.85ギガワット超のまま",
+    "en": "Year-end run-rate revenue guidance rose to $20B–$21B, while year-end active power stays above 1.85 GW",
+    "cite": [
+     "arr",
+     "yearend"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "電力と年換算売上",
+     "en": "Power and run-rate revenue"
+    },
+    "subtitle": {
+     "ja": "年末の見通しは電力あたりの売上の上昇が前提",
+     "en": "The year-end view assumes more revenue per unit of power"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "稼働電力",
+       "en": "Active power"
+      },
+      "value": {
+       "ja": "1.7ギガワット超",
+       "en": "over 1.7 GW"
+      },
+      "note": {
+       "ja": "今年に入って倍増",
+       "en": "doubled this year"
+      }
+     },
+     {
+      "label": {
+       "ja": "契約済みの電力",
+       "en": "Contracted power"
+      },
+      "value": {
+       "ja": "4.6ギガワット超",
+       "en": "over 4.6 GW"
+      },
+      "note": {
+       "ja": "今期に900メガワット超増加",
+       "en": "up more than 900 MW"
+      }
+     },
+     {
+      "label": {
+       "ja": "年末の年換算売上の見通し",
+       "en": "Year-end run-rate revenue guidance"
+      },
+      "value": {
+       "ja": "200億ドル〜210億ドル",
+       "en": "$20B–$21B"
+      },
+      "note": {
+       "ja": "年末の稼働電力は1.85ギガワット超",
+       "en": "with over 1.85 GW active"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "年末の稼働電力は今期末から小幅にしか増えない見込みで年換算売上の伸びには新世代の計算資源による単価の上昇が要ると読める",
+      "en": "Active power rises only slightly by year-end, so run-rate growth needs higher revenue per unit from newer hardware"
+     },
+     {
+      "ja": "年換算売上が200億ドルを下回れば単価の上昇の前提が崩れた合図と読める",
+      "en": "If run-rate revenue falls below $20B, the price assumption has broken"
+     }
+    ],
+    "cite": [
+     "power",
+     "arr",
+     "yearend"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "利益と利息",
+     "en": "Profit and interest"
+    },
+    "subtitle": {
+     "ja": "営業利益の伸びより利息の伸びが大きい",
+     "en": "Interest grows faster than operating profit"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "調整後営業利益",
+       "en": "Adjusted operating income"
+      },
+      "value": {
+       "ja": "3.79億ドル",
+       "en": "$379M"
+      },
+      "note": {
+       "ja": "前期は1.28億ドル",
+       "en": "$128M last quarter"
+      },
+      "rows": [],
+      "verdict": {
+       "ja": "利益率は10%に",
+       "en": "Margin up to 10%"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "支払利息",
+       "en": "Net interest expense"
+      },
+      "value": {
+       "ja": "8.46億ドル",
+       "en": "$846M"
+      },
+      "note": {
+       "ja": "前期は6.40億ドル",
+       "en": "$640M last quarter"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "次期の見込み",
+         "en": "Next quarter"
+        },
+        "value": {
+         "ja": "10.5億ドル〜11.5億ドル",
+         "en": "$1.05B–$1.15B"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "利息はさらに増える",
+       "en": "Interest keeps rising"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "借入で設備を増やす間は利息が利益を上回る形が続き会計基準の赤字は広がりやすいと読める",
+      "en": "While capacity is debt-funded, interest outweighs profit and reported losses tend to widen"
+     }
+    ],
+    "cite": [
+     "ng",
+     "ng_prev",
+     "is",
+     "int_prev",
+     "int_next",
+     "oi_b",
+     "oi_prev_b",
+     "int_b",
+     "int_prev_b",
+     "int_lo"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "受注残と顧客",
+     "en": "Backlog and customers"
+    },
+    "subtitle": {
+     "ja": "受注残は増え 顧客は分散し始めた",
+     "en": "Backlog grows and customers diversify"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "受注残",
+       "en": "Revenue backlog"
+      },
+      "value": {
+       "ja": "約1,325億ドル",
+       "en": "about $132.5B"
+      },
+      "note": {
+       "ja": "前期末は約1,040億ドル",
+       "en": "about $104B a quarter ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "顧客A",
+       "en": "Customer A"
+      },
+      "value": {
+       "ja": "売上の24%",
+       "en": "24% of revenue"
+      },
+      "note": {
+       "ja": "前年同期は67%",
+       "en": "67% a year ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "顧客B",
+       "en": "Customer B"
+      },
+      "value": {
+       "ja": "売上の30%",
+       "en": "30% of revenue"
+      },
+      "note": {
+       "ja": "前年同期は10%未満",
+       "en": "under 10% a year ago"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "受注残は売上の何年分もあり伸びを決めるのは受注より電力と設備の立ち上がりの速さと読める",
+      "en": "Backlog covers years of revenue; growth depends on how fast power and equipment come online, not on orders"
+     }
+    ],
+    "cite": [
+     "backlog",
+     "backlog_prev",
+     "cust"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "来年に向けたシクリカル",
+    "en": "The cycle into next year"
+   },
+   "subtitle": {
+    "ja": "電力と利益と利息を見る",
+    "en": "Watch power, profit and interest"
+   },
+   "readings": [
+    {
+     "ja": "通期の売上見通しは130億ドル〜133億ドルで次期は前期比+32.1%の計算になる",
+     "en": "Full-year guidance of $13.0B–$13.3B implies about +32.1% next quarter"
+    },
+    {
+     "ja": "年末の稼働電力が1.85ギガワットに届かなければ電力の立ち上がりの遅れが売上に出始めた合図と読める",
+     "en": "If year-end power falls short of 1.85 GW, power delays are starting to hit revenue"
+    }
+   ],
+   "cite": [
+    "guide",
+    "calc",
+    "yearend"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "営業キャッシュフローは増えたが設備投資がはるかに大きい",
+    "en": "Operating cash flow rose, but capital spending is far larger"
+   },
+   "notes": [
+    {
+     "key": "operating",
+     "note": {
+      "ja": "前期比 +190.9%",
+      "en": "+190.9% from last quarter"
+     }
+    }
+   ],
+   "readings": [
+    {
+     "ja": "設備投資を借入と前払いで賄う形が続き利息の負担が利益を上回る状態はしばらく続くと読める",
+     "en": "Capital spending is funded by debt and prepayments, so interest will outweigh profit for a while"
+    }
+   ],
+   "cite": [
+    "calc",
+    "int_next"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が46.9億ドル〜49.9億ドルの範囲",
+      "en": "Next quarter’s revenue lands within $4.69B–$4.99B"
+     },
+     {
+      "ja": "年末の稼働電力が1.85ギガワット超",
+      "en": "Active power tops 1.85 GW at year-end"
+     }
+    ],
+    "reading": {
+     "ja": "稼働電力の積み上げが計画どおり売上に変わっていると読める",
+     "en": "Power additions are turning into revenue as planned"
+    },
+    "cite": [
+     "calc",
+     "yearend"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "年末の年換算売上が210億ドルを超える",
+      "en": "Year-end run-rate revenue tops $21B"
+     },
+     {
+      "ja": "調整後営業利益率が10%から上がる",
+      "en": "Adjusted operating margin rises above 10%"
+     }
+    ],
+    "reading": {
+     "ja": "新世代の計算資源の立ち上がりが速く単価の上昇が想定を上回ったと読める",
+     "en": "Newer hardware ramps fast and pricing beats expectations"
+    },
+    "cite": [
+     "arr",
+     "ng"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "年末の年換算売上が200億ドルを下回る",
+      "en": "Year-end run-rate revenue falls below $20B"
+     },
+     {
+      "ja": "受注残が約1,325億ドルから減る",
+      "en": "Backlog falls from about $132.5B"
+     }
+    ],
+    "reading": {
+     "ja": "電力あたりの売上の上昇の前提が崩れたという見方に切り替える",
+     "en": "Switch to the reading that the revenue-per-power assumption has broken"
+    },
+    "cite": [
+     "arr",
+     "backlog"
+    ]
+   }
+  ]
+ }
+}

@@ -339,6 +339,8 @@ def evidence_lines(f, d):
     o = d.get('outlook')
     if o and o.get('qoq') is not None:
         lines.append('Next-quarter revenue outlook midpoint %s, %s from this quarter.' % (money_words(o['mid'], cur), signed(o['qoq'])))
+        if o['low'] != o['high']:
+            lines.append('Next-quarter revenue outlook range: %s to %s.' % (money_words(o['low'], cur), money_words(o['high'], cur)))
     vs = d.get('vsPrior') or {}
     if vs.get('revenue') and vs['revenue']['pct'] is not None:
         lines.append('Revenue against the midpoint of the range the company gave last quarter (%s): %s.' % (money_words(vs['revenue']['mid'], cur), signed(vs['revenue']['pct'])))

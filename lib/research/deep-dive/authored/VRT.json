@@ -1,0 +1,373 @@
+{
+ "ticker": "VRT",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Vertiv Q3 2026 (draft of Dec 18, independently number-checked). Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026067707/q32026exhibit991vrt10282026.htm",
+   "title": "Vertiv Q3 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/VRT/q32026exhibit991vrt10282026.txt.gz"
+  },
+  {
+   "key": "R1",
+   "url": "https://www.sec.gov/Archives/edgar/data/1674101/000162828026050323/q22026exhibit991vrt07292026.htm",
+   "title": "Vertiv Q2 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/VRT/q22026exhibit991vrt07292026.txt.gz"
+  },
+  {
+   "key": "P",
+   "url": "https://s205.q4cdn.com/554782763/files/content_files/Vertiv-Third-Quarter-2026-Results-Presentation.pdf",
+   "title": "Vertiv Q3 2026 results presentation (investor site)",
+   "fixture": "tests/fixtures/deep-dive-sources/VRT/Vertiv-Third-Quarter-2026-Results-Presentation.txt.gz"
+  }
+ ],
+ "quotes": {
+  "head": {
+   "source": "R",
+   "text": "Vertiv Reports Strong Third Quarter 2026 with Net Sales Growth of 61%, Organic Orders Growth over 100%"
+  },
+  "ceo": {
+   "source": "R",
+   "text": "We are in the middle of the largest infrastructure buildout and it's accelerating"
+  },
+  "q2why": {
+   "source": "R1",
+   "text": "Second quarter revenue reflected minor timing shifts, primarily due to temporary supply chain congestion and multi-phased project execution as deployments scale in size and complexity."
+  },
+  "dr": {
+   "source": "R",
+   "text": "Deferred revenue 4,120.5 1,814.7"
+  },
+  "dr_prev": {
+   "source": "R1",
+   "text": "Deferred revenue 3,633.7 1,814.7"
+  },
+  "inv": {
+   "source": "R",
+   "text": "Inventories 3,288.4 1,456.5"
+  },
+  "inv_prev": {
+   "source": "R1",
+   "text": "Inventories 2,522.7 1,456.5"
+  },
+  "pipe": {
+   "source": "P",
+   "text": "pipeline continues growth across all regions, increasing visibility to 2027 and beyond"
+  },
+  "capex": {
+   "source": "P",
+   "text": "Capital expenditures expected at ~4% of 2026 sales with continued capacity expansions to support near and long-term customer demand across the portfolio"
+  },
+  "om": {
+   "source": "R",
+   "text": "Adjusted operating margin of 25.2%, up 290 basis points compared to third quarter 2025"
+  },
+  "dr_b": {
+   "calc": "4120.5/100",
+   "of": [
+    "dr"
+   ],
+   "text": "41.21億ドル"
+  },
+  "dr_prev_b": {
+   "calc": "3633.7/100",
+   "of": [
+    "dr_prev"
+   ],
+   "text": "36.34億ドル"
+  },
+  "dr_ye_b": {
+   "calc": "1814.7/100",
+   "of": [
+    "dr"
+   ],
+   "text": "18.15億ドル"
+  },
+  "inv_b": {
+   "calc": "3288.4/100",
+   "of": [
+    "inv"
+   ],
+   "text": "32.88億ドル"
+  },
+  "inv_prev_b": {
+   "calc": "2522.7/100",
+   "of": [
+    "inv_prev"
+   ],
+   "text": "25.23億ドル"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上は予想を大きく超過 次期は横ばい圏",
+   "en": "A big beat; next quarter near flat"
+  },
+  "bullets": [
+   {
+    "ja": "売上は予想を大きく上回ったが前期に遅れた出荷を取り戻した分を含んでいると読める",
+    "en": "Revenue beat by a wide margin, but it includes shipments delayed from last quarter",
+    "cite": [
+     "q2why"
+    ]
+   },
+   {
+    "ja": "実質の受注は前年同期比100%超伸び前受け金も41.21億ドルに積み上がった",
+    "en": "Organic orders grew over 100% and deferred revenue built up to $4.121B",
+    "cite": [
+     "head",
+     "dr_b"
+    ]
+   },
+   {
+    "ja": "次期の見通しは前期比+2.3%とほぼ今期並みで在庫は32.88億ドルに増えた",
+    "en": "The outlook is +2.3%, close to this quarter, and inventory rose to $3.288B",
+    "cite": [
+     "calc",
+     "inv_b"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "前期の遅れを今期に取り戻した",
+     "en": "Catching up last quarter’s delays"
+    },
+    "subtitle": {
+     "ja": "2四半期を合わせて見ると上振れは小さくなる",
+     "en": "Taken together, the two quarters beat by less"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "前期は一時的な供給網の混雑と段階に分けて進める案件の時期のずれで売上がずれ込んだ",
+      "en": "Last quarter, temporary supply chain congestion and multi-phased projects shifted revenue"
+     },
+     {
+      "ja": "今期の売上は前期比+31.7%伸びた",
+      "en": "This quarter’s revenue rose 31.7% from last quarter"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "次期の売上が見通しの中央値以上に着地すれば今期の水準は持ち越し分を除いても維持できる実力だったと読める",
+      "en": "If next quarter lands at or above the outlook midpoint, this quarter’s level holds even without the catch-up"
+     },
+     {
+      "ja": "見通しの下限付近にとどまれば今期の上振れの多くが持ち越し分だったと読める",
+      "en": "If it lands near the low end, much of this quarter’s beat was catch-up"
+     }
+    ],
+    "cite": [
+     "q2why",
+     "calc"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "受注は売上の先を行く",
+     "en": "Orders run ahead of revenue"
+    },
+    "subtitle": {
+     "ja": "前受け金と在庫がともに積み上がる",
+     "en": "Deferred revenue and inventory both build"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "実質の受注の伸び",
+       "en": "Organic order growth"
+      },
+      "value": {
+       "ja": "100%超",
+       "en": "over 100%"
+      },
+      "note": {
+       "ja": "前年同期比",
+       "en": "year over year"
+      }
+     },
+     {
+      "label": {
+       "ja": "前受け金",
+       "en": "Deferred revenue"
+      },
+      "value": {
+       "ja": "41.21億ドル",
+       "en": "$4.121B"
+      },
+      "note": {
+       "ja": "前期末は36.34億ドル",
+       "en": "$3.634B a quarter ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "在庫",
+       "en": "Inventory"
+      },
+      "value": {
+       "ja": "32.88億ドル",
+       "en": "$3.288B"
+      },
+      "note": {
+       "ja": "前期末は25.23億ドル",
+       "en": "$2.523B a quarter ago"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "受注が売上の伸びを大きく上回っており受注残は今期も積み上がったと読める",
+      "en": "Orders far outpace revenue growth, so the backlog grew again"
+     },
+     {
+      "ja": "前受け金が減り始めるのに在庫が増え続けるなら受注の勢いより生産が先行し始めたと読める",
+      "en": "If deferred revenue starts falling while inventory keeps rising, production is running ahead of orders"
+     }
+    ],
+    "cite": [
+     "head",
+     "dr_b",
+     "dr_prev_b",
+     "dr_ye_b",
+     "inv_b",
+     "inv_prev_b",
+     "ceo"
+    ]
+   }
+  ],
+  "mix": {
+   "readings": [
+    {
+     "ja": "売上の増加分の88.4%が米州で大規模なデータセンターの建設が集中していると読める",
+     "en": "88.4% of the increase came from the Americas, where large data center builds are concentrated"
+    }
+   ],
+   "cite": [
+    "calc"
+   ]
+  },
+  "cycle": {
+   "title": {
+    "ja": "来年のシクリカル",
+    "en": "Next year’s cycle"
+   },
+   "subtitle": {
+    "ja": "伸びの鈍化と設備投資と在庫を見る",
+    "en": "Watch slowing growth, capital spending and inventory"
+   },
+   "readings": [
+    {
+     "ja": "会社は案件の候補が全地域で伸び2027年以降の見通しが高まっているとしている",
+     "en": "The company says the pipeline is growing in every region, improving visibility into 2027 and beyond"
+    },
+    {
+     "ja": "受注の伸びが売上の伸びを下回り始めたら需要の山を越え始めた合図と読める",
+     "en": "If order growth falls below revenue growth, demand has begun to peak"
+    }
+   ],
+   "cite": [
+    "pipe"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "生産能力の拡大に投資",
+    "en": "Investing in capacity"
+   },
+   "notes": [
+    {
+     "key": "capex",
+     "note": {
+      "ja": "今年は売上の約4%の見込み",
+      "en": "about 4% of 2026 sales expected"
+     }
+    }
+   ],
+   "readings": [
+    {
+     "ja": "会社は顧客の需要に合わせて生産能力の拡大を続けるとしており設備投資の比率は上がっている",
+     "en": "The company keeps expanding capacity for customer demand, and capital spending is rising as a share of sales"
+    }
+   ],
+   "cite": [
+    "capex"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が見通しの範囲43.1億ドル〜45.1億ドルに入る",
+      "en": "Next quarter’s revenue lands within $4.31B–$4.51B"
+     },
+     {
+      "ja": "調整後営業利益率が25.2%前後",
+      "en": "Adjusted operating margin lands around 25.2%"
+     }
+    ],
+    "reading": {
+     "ja": "受注残を計画どおり売上に変えていると読める",
+     "en": "The backlog is turning into revenue as planned"
+    },
+    "cite": [
+     "calc",
+     "om"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が45.1億ドルを超える",
+      "en": "Revenue tops $4.51B"
+     },
+     {
+      "ja": "前受け金が41.21億ドルから再び大きく増える",
+      "en": "Deferred revenue rises well above $4.121B"
+     }
+    ],
+    "reading": {
+     "ja": "今期の水準は持ち越し分を除いても維持できる実力で新しい受注の前払いも続いていると読める",
+     "en": "This quarter’s level holds without catch-up, and new orders keep bringing prepayments"
+    },
+    "cite": [
+     "calc",
+     "dr_b"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "売上が見通しの下限の43.1億ドルを下回る",
+      "en": "Revenue falls below the $4.31B low end"
+     },
+     {
+      "ja": "前受け金が減るのに在庫が増え続ける",
+      "en": "Deferred revenue falls while inventory keeps rising"
+     }
+    ],
+    "reading": {
+     "ja": "今期の上振れの多くが持ち越し分で生産が受注に先行し始めたという見方に切り替える",
+     "en": "Switch to the reading that the beat was mostly catch-up and production is running ahead of orders"
+    },
+    "cite": [
+     "calc"
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,547 @@
+{
+ "ticker": "NVDA",
+ "period": "Q3 FY2027",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for NVIDIA Q3 FY2027 (draft of Dec 18, independently number-checked). Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+   "title": "NVIDIA Q3 FY2027 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/NVDA/q3fy27pr.txt.gz"
+  },
+  {
+   "key": "C",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27cfocommentary.htm",
+   "title": "NVIDIA Q3 FY2027 CFO commentary (SEC 8-K Exhibit 99.2)",
+   "fixture": "tests/fixtures/deep-dive-sources/NVDA/q3fy27cfocommentary.txt.gz"
+  },
+  {
+   "key": "S",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/supplementalfinancialinfor.htm",
+   "title": "NVIDIA Q3 FY2027 supplemental financial information (SEC 8-K Exhibit 99.3)",
+   "fixture": "tests/fixtures/deep-dive-sources/NVDA/supplementalfinancialinfor.txt.gz"
+  }
+ ],
+ "quotes": {
+  "summary": {
+   "source": "C",
+   "text": "Revenue $115.8 $96.2 $57.0 20 % 103 % Gross margin 74.9 % 75.0 % 73.5 %"
+  },
+  "platform": {
+   "source": "C",
+   "text": "Data Center $107.6 $89.0 $51.2 21 % 110 % Hyperscale 60.1 48.7 35.1 23 % 71 % AI Clouds, Industrial, & Enterprise 47.5 40.3 16.1 18 % 195 %"
+  },
+  "outlook": {
+   "source": "R",
+   "text": "NVIDIA's outlook for the fourth quarter of fiscal 2027, which includes an additional week, is as follows: • Revenue is expected to be $130.0 billion, plus or minus 3%."
+  },
+  "outlook_gm": {
+   "source": "R",
+   "text": "GAAP and non-GAAP gross margins are expected to be between 71.0% and 72.0%."
+  },
+  "rubin_gm": {
+   "source": "C",
+   "text": "GAAP and non-GAAP gross margins decreased slightly sequentially, reflecting the initial Rubin ramp."
+  },
+  "inventory": {
+   "source": "C",
+   "text": "Inventory was $39.7 billion, up from $31.6 billion sequentially, to support our Rubin product ramp."
+  },
+  "ar": {
+   "source": "C",
+   "text": "Accounts receivable was $81.0 billion with 64 days sales outstanding (DSO), up from 60 days sequentially"
+  },
+  "supply": {
+   "source": "C",
+   "text": "Our supply commitments increased from $279 billion last quarter to $390 billion, primarily related to the multi-year procurement of memory supply."
+  },
+  "guar_table": {
+   "source": "C",
+   "text": "(In billions) Land, power, and shell guarantees for neoclouds $ 3.5 SB Energy Corp. credit support guarantees 105.0 Power and systems credit support guarantees 9.5 Total $ 118.0"
+  },
+  "guar_first": {
+   "source": "C",
+   "text": "The first is expected in fiscal 2029."
+  },
+  "neocloud": {
+   "source": "C",
+   "text": "Total (In billions) Neocloud agreements (1) $ — $ 6 $ 7 $ 6 $ 5 $ 8 $ 32"
+  },
+  "lease": {
+   "source": "C",
+   "text": "Our cloud service agreements and data center lease commitments together of $102 billion, an increase from last quarter's $74 billion"
+  },
+  "balance": {
+   "source": "C",
+   "text": "many are growing faster than their balance sheets and long-term credit profiles can support"
+  },
+  "customers": {
+   "source": "S",
+   "text": "three direct customers represented 14%, 11%, and 11% of total revenue"
+  },
+  "returned": {
+   "source": "C",
+   "text": "a record $28.1 billion of capital returned to shareholders in the third quarter through share repurchases and cash dividends"
+  },
+  "ocf": {
+   "source": "C",
+   "text": "Cash flow from operating activities was $48.3 billion"
+  },
+  "auth": {
+   "source": "C",
+   "text": "we had $227.3 billion of share repurchase authorization remaining which we plan to utilize through fiscal 2028"
+  },
+  "rev_m": {
+   "source": "R",
+   "text": "Revenue $ 115,844 $ 57,006"
+  },
+  "rev_b": {
+   "calc": "115844/1000",
+   "of": [
+    "rev_m"
+   ],
+   "text": "$115.8 billion"
+  },
+  "hyper_share": {
+   "calc": "(60.1-48.7)/(115.8-96.2)*100",
+   "of": [
+    "platform",
+    "summary"
+   ],
+   "text": "58% of the revenue increase came from Hyperscale"
+  },
+  "per_week": {
+   "calc": "(130.0*1000/14)/(115844/13)*100-100",
+   "of": [
+    "outlook",
+    "rev_m"
+   ],
+   "given": {
+    "13": "weeks in Q3 FY2027 (July 27 to October 25, 2026: 91 days)",
+    "14": "weeks in Q4 FY2027 (the outlook includes an additional week)"
+   },
+   "text": "+4.2% a week (14 weeks against 13)"
+  },
+  "supply_up": {
+   "calc": "390*1000/100-279*1000/100",
+   "of": [
+    "supply"
+   ],
+   "text": "1,110億ドル"
+  },
+  "guar_total": {
+   "calc": "118.0",
+   "of": [
+    "guar_table"
+   ],
+   "text": "$118.0 billion in total guarantees, $105.0 billion of them SB Energy"
+  },
+  "guar_sb": {
+   "calc": "105.0",
+   "of": [
+    "guar_table"
+   ],
+   "text": "$105.0 billion"
+  },
+  "neo_total": {
+   "calc": "32",
+   "of": [
+    "neocloud"
+   ],
+   "text": "$32 billion of neocloud agreements"
+  },
+  "return_share": {
+   "calc": "28.1/48.3*100",
+   "of": [
+    "returned",
+    "ocf"
+   ],
+   "text": "58% of operating cash flow returned"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上は予想超え 次期は週数が多い",
+   "en": "Revenue beat; next quarter is a week longer"
+  },
+  "bullets": [
+   {
+    "ja": "売上の増加分の約58%は大手クラウド向けで新製品ルービンの立ち上がりが早かった",
+    "en": "About 58% of the revenue increase came from the largest cloud companies, as the new Rubin generation ramped quickly",
+    "cite": [
+     "hyper_share"
+    ]
+   },
+   {
+    "ja": "次期の見通しは14週分で週あたりに直すと伸びは+4.2%にとどまる",
+    "en": "Next quarter's outlook covers 14 weeks; per week, growth is only +4.2%",
+    "cite": [
+     "per_week"
+    ]
+   },
+   {
+    "ja": "主にメモリーの調達の約束が2,790億ドルから3,900億ドルに増え供給を先に押さえる動きが強まった",
+    "en": "Supply commitments, mainly memory, rose from $279B to $390B: securing supply ahead has picked up",
+    "cite": [
+     "supply"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "ルービンの立ち上がりと粗利益率",
+     "en": "The Rubin ramp and gross margin"
+    },
+    "subtitle": {
+     "ja": "新世代の立ち上げ期は利益率が下がる",
+     "en": "Margins dip while a new generation ramps"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "今期の実績",
+       "en": "This quarter"
+      },
+      "value": {
+       "ja": "74.9%",
+       "en": "74.9%"
+      },
+      "note": {
+       "ja": "調整後粗利益率 前期は75.0%",
+       "en": "Adjusted gross margin; 75.0% last quarter"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "売上",
+         "en": "Revenue"
+        },
+        "value": {
+         "ja": "1,158億ドル",
+         "en": "$115.8B"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "在庫",
+         "en": "Inventory"
+        },
+        "value": {
+         "ja": "397億ドル",
+         "en": "$39.7B"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "量は先に出た",
+       "en": "Volume came first"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "次期の見通し",
+       "en": "Next quarter's outlook"
+      },
+      "value": {
+       "ja": "71.0%〜72.0%",
+       "en": "71.0%–72.0%"
+      },
+      "note": {
+       "ja": "調整後粗利益率 14週の期間",
+       "en": "Adjusted gross margin; a 14-week quarter"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "売上",
+         "en": "Revenue"
+        },
+        "value": {
+         "ja": "1,261億ドル〜1,339億ドル",
+         "en": "$126.1B–$133.9B"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "利益率は下がる見込み",
+       "en": "Margin expected to fall"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社は今期の小幅な低下をルービンの初期の立ち上げによると説明しており次期はその比率が高まる局面と読める",
+      "en": "The company put this quarter’s slight dip down to the initial Rubin ramp; next quarter reads as the point where Rubin’s share rises"
+     },
+     {
+      "ja": "次期の粗利益率が71.0%を下回ったら部材の値上がりが利益率に残っていると読み替える合図",
+      "en": "If next quarter’s gross margin falls below 71.0%, it is the signal that component costs are staying in the margin"
+     }
+    ],
+    "cite": [
+     "summary",
+     "rev_b",
+     "outlook",
+     "outlook_gm",
+     "rubin_gm",
+     "inventory",
+     "per_week",
+     "calc"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "部材を数年分先に押さえている",
+     "en": "Components secured years ahead"
+    },
+    "subtitle": {
+     "ja": "調達の約束は四半期で1,110億ドル増加",
+     "en": "Supply commitments rose $111B in a quarter"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "供給の調達の約束",
+       "en": "Supply commitments"
+      },
+      "value": {
+       "ja": "3,900億ドル",
+       "en": "$390B"
+      },
+      "note": {
+       "ja": "前期末は2,790億ドル 主にメモリー",
+       "en": "$279B a quarter ago, mainly memory"
+      }
+     },
+     {
+      "label": {
+       "ja": "売掛金の回収日数",
+       "en": "Days sales outstanding"
+      },
+      "value": {
+       "ja": "64日",
+       "en": "64 days"
+      },
+      "note": {
+       "ja": "前期は60日",
+       "en": "60 days last quarter"
+      }
+     },
+     {
+      "label": {
+       "ja": "在庫",
+       "en": "Inventory"
+      },
+      "value": {
+       "ja": "397億ドル",
+       "en": "$39.7B"
+      },
+      "note": {
+       "ja": "前期は316億ドル",
+       "en": "$31.6B last quarter"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "約束は需要が落ちても払う義務が残るため需要の勢いが鈍った場合に在庫として表に出る種でもある",
+      "en": "Commitments must be paid even if demand slows, so they could surface as inventory if momentum fades"
+     },
+     {
+      "ja": "在庫が売上の伸びより速く増え続けたら作った分が売上に変わる速さが落ちていると読む",
+      "en": "If inventory keeps growing faster than revenue, read it as output turning into sales more slowly"
+     }
+    ],
+    "cite": [
+     "supply",
+     "supply_up",
+     "ar",
+     "inventory"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "顧客の資金面を支える仕組み",
+     "en": "Backing customers’ financing"
+    },
+    "subtitle": {
+     "ja": "保証とリースとネオクラウド契約",
+     "en": "Guarantees, leases and neocloud agreements"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "資金調達の保証は最大1,180億ドルでうちSBエナジー向けが1,050億ドル",
+      "en": "Financing guarantees total up to $118.0B, $105.0B of it for SB Energy"
+     },
+     {
+      "ja": "ネオクラウド契約は320億ドル クラウド契約とリースの約束は740億ドルから1,020億ドルへ",
+      "en": "Neocloud agreements total $32B; cloud service and lease commitments rose from $74B to $102B"
+     },
+     {
+      "ja": "大口の直接顧客がそれぞれ売上の14%と11%と11%を占めた",
+      "en": "Large direct customers accounted for 14%, 11% and 11% of revenue"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "会社は顧客の多くが財務の体力を超える速さで伸びていると書いており需要の裏側を自社の信用が支える形と読める",
+      "en": "The company writes that many customers are growing faster than their balance sheets can support; its own credit backs part of the demand"
+     },
+     {
+      "ja": "保証は2029年度から建物ごとに効く仕組みで今の損益には出ないが資金の流れが細ったときの影響は大きくなり得る",
+      "en": "The guarantees take effect building by building from fiscal 2029, so they are not in today’s results, but could matter more if funding dries up"
+     }
+    ],
+    "cite": [
+     "guar_total",
+     "guar_sb",
+     "guar_first",
+     "neo_total",
+     "lease",
+     "customers",
+     "balance"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "次期のシクリカル",
+    "en": "The cycle next quarter"
+   },
+   "subtitle": {
+    "ja": "伸びの鈍化と利益率と在庫を見る",
+    "en": "Watch slowing growth, margin and inventory"
+   },
+   "readings": [
+    {
+     "ja": "週あたりの伸びが小さく利益率が下がり在庫は増えるという動きが重なる見通しと読める",
+     "en": "Per-week growth slows, margin falls and inventory rises, all at once"
+    },
+    {
+     "ja": "粗利益率が72%を下回ったまま次の見通しでも戻らなければ作る量が売れる量に先行し始めた合図と読める",
+     "en": "If gross margin stays below 72% and the next outlook does not bring it back, output has started to run ahead of sales"
+    }
+   ],
+   "cite": [
+    "outlook_gm",
+    "per_week",
+    "inventory"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "営業キャッシュフローの約58%を株主還元に",
+    "en": "About 58% of operating cash flow went back to shareholders"
+   },
+   "notes": [
+    {
+     "key": "freeCashFlow",
+     "note": {
+      "ja": "株主還元は過去最高の281億ドル",
+      "en": "record $28.1B returned to shareholders"
+     }
+    }
+   ],
+   "readings": [
+    {
+     "ja": "自社株買いの残り枠2,273億ドルを2028年度中に使う計画でフリーキャッシュフローが今期並みでは足りない計算と読める",
+     "en": "The $227.3B left in the buyback is planned for use through fiscal 2028; at this quarter’s free cash flow, that would not be enough"
+    }
+   ],
+   "cite": [
+    "return_share",
+    "returned",
+    "auth"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期売上が見通しの範囲1,261億ドル〜1,339億ドルに入る",
+      "en": "Next quarter’s revenue lands within $126.1B–$133.9B"
+     },
+     {
+      "ja": "粗利益率が71%〜72%に収まる",
+      "en": "Gross margin lands within 71%–72%"
+     }
+    ],
+    "reading": {
+     "ja": "世代交代で利益率が一時的に下がる会社の説明どおりの局面と読める",
+     "en": "It reads as the temporary margin dip of a generation change, as the company describes"
+    },
+    "cite": [
+     "calc",
+     "outlook_gm"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が1,339億ドルを超える",
+      "en": "Revenue tops $133.9B"
+     },
+     {
+      "ja": "粗利益率が72%を上回る",
+      "en": "Gross margin is above 72%"
+     }
+    ],
+    "reading": {
+     "ja": "ルービンの立ち上げが想定より速く利益率の低下も浅いと読める",
+     "en": "The Rubin ramp is faster than planned and the margin dip shallower"
+    },
+    "cite": [
+     "calc",
+     "outlook_gm"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "売上が見通しの中央値1,300億ドルを下回る",
+      "en": "Revenue falls short of the $130B outlook midpoint"
+     },
+     {
+      "ja": "在庫が今期の397億ドルから大きく増える",
+      "en": "Inventory rises well above this quarter’s $39.7B"
+     },
+     {
+      "ja": "売掛金の回収日数が64日から延びる",
+      "en": "Days sales outstanding lengthen from 64"
+     }
+    ],
+    "reading": {
+     "ja": "出荷が売上と現金に変わる速さが落ち始めたという見方に切り替える",
+     "en": "Switch to the reading that shipments are turning into sales and cash more slowly"
+    },
+    "cite": [
+     "calc",
+     "inventory",
+     "ar"
+    ]
+   }
+  ]
+ }
+}
