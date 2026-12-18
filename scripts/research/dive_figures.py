@@ -185,21 +185,27 @@ def marvell(t):
 
 
 def broadcom(t):
-    hl, rec = 'Financial Highlights', 'Gross margin on GAAP basis'
-    seg = 'Net revenue by segment'
+    # Dec 2026 (Q4 FY2026, the fiscal-year release): Broadcom renamed "Net revenue" to "Revenue" and "Gross margin on ... basis" to "Gross
+    # profit on ... basis", printed a second (fiscal-year) highlights table under the quarter's, and stated AI revenue without a QoQ change.
+    # Both wordings are read; the quarter's highlights table is the first one.
+    rec = 'Gross margin on GAAP basis' if 'Gross margin on GAAP basis' in t else 'Gross profit on GAAP basis'
+    seg = 'Net revenue by segment' if 'Net revenue by segment' in t else 'Revenue by segment'
+    quarter = between(t, 'Financial Highlights', 'Financial Highlights')
+    ai = (sentence(t, r'AI semiconductor revenue of \$([\d.]+) billion (?:grew|increased) (\d+)% year-over-year, and (\d+)% quarter-over-quarter', (1, 2, 3),
+                   multipliers=[1000, None, None])
+          or sentence(t, r'AI semiconductor revenue of \$([\d.]+) billion (?:grew|increased) (\d+)% year-over-year', (1, 2), multipliers=[1000, None]))
     return {
-        'revenue': row(t, 'Net revenue', 3, 'CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS', 'Cost of', width=5),
-        'grossProfitNonGaap': row(t, 'Gross margin on non-GAAP basis', 3, rec, 'Research and development on GAAP', width=5),
+        'revenue': row(t, ('Net revenue', 'Revenue'), 3, 'CONDENSED CONSOLIDATED STATEMENTS OF OPERATIONS', 'Cost of', width=5),
+        'grossProfitNonGaap': row(t, ('Gross margin on non-GAAP basis', 'Gross profit on non-GAAP basis'), 3, rec, 'Research and development on GAAP', width=5),
         'opIncomeNonGaap': row(t, 'Operating income on non-GAAP basis', 3, rec, 'Interest expense on GAAP', width=5),
         # the highlights table: GAAP this quarter, a year earlier, change, then non-GAAP the same (no previous-quarter column)
-        'epsBoth': sentence(t, r'Earnings per common share - diluted \$ ([\d.]+) \$ ([\d.]+) [+-]?\d+ ?% \$ ([\d.]+) \$ ([\d.]+)', (1, 2, 3, 4), unit='per-share'),
+        'epsBoth': sentence(quarter, r'Earnings per common share - diluted \$ ([\d.]+) \$ ([\d.]+) [+-]?\d+ ?% \$ ([\d.]+) \$ ([\d.]+)', (1, 2, 3, 4), unit='per-share'),
         'fcf': row(t, 'Free cash flow', 3, 'Net cash provided by operating activities $', '(1)', width=5),
         'semis': row(t, 'Semiconductor solutions', 4, seg, 'Infrastructure software', width=5),
-        'software': row(t, 'Infrastructure software', 4, seg, 'Total net revenue', width=5),
-        'ai': sentence(t, r'AI semiconductor revenue of \$([\d.]+) billion grew (\d+)% year-over-year, and (\d+)% quarter-over-quarter', (1, 2, 3),
-                       multipliers=[1000, None, None]),
+        'software': row(t, 'Infrastructure software', 4, seg, ('Total net revenue' if 'Total net revenue' in t else 'Total revenue'), width=5),
+        'ai': ai,  # this quarter (billions), YoY %, and QoQ % when the release prints it
         'guidanceRevenue': sentence(t, r'quarter revenue guidance of approximately \$([\d.]+) billion', (1,), multipliers=[1000]),
-        'guidanceAi': sentence(t, r'expect AI semiconductor revenue to accelerate to \$([\d.]+) billion', (1,), multipliers=[1000]),
+        'guidanceAi': sentence(t, r'expect AI semiconductor revenue (?:to accelerate to|of) \$([\d.]+) billion', (1,), multipliers=[1000]),
         'guidanceOpMargin': sentence(t, r'non-GAAP operating income guidance of approximately (\d+) percent of projected revenue', (1,), unit='percent'),
         'fcfShare': sentence(t, r'\$([\d.]+) billion of free cash flow, or (\d+) percent of revenue', (1, 2), multipliers=[1000, None]),
     }

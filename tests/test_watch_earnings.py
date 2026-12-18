@@ -13,6 +13,18 @@ URL='https://investors.micron.com/news/press-release/2026/results/default.aspx'
 TITLE='Micron Reports Fiscal Fourth Quarter and Full Year 2026 Results'
 TABLES=(Path(__file__).parent/'fixtures/mu-watch-quarterly-tables.txt').read_text()
 TABLE_BODY=BODY.replace('Business Outlook',TABLES+'Business Outlook')
+# Micron's FQ1 FY27 EX-99.1 as the monitor stores it for the 8-K (SEC text: no space after "Highlights", "THEFIRST").
+FQ1_TEXT=(Path(__file__).parent/'fixtures/mu-fq1-fy27-ex991.txt').read_text()
+SEC_URL='https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/mu-20261217.htm'
+SEC_TITLE='8-K · Item 2.02 Results of Operations and Financial Condition'
+SEC_BODY=('EX-99.1\n2\na2027q1ex991-pressrelease.htm\nEX-99.1 EARNINGS RELEASE\nMICRON TECHNOLOGY, INC. REPORTS RECORD RESULTS FOR '
+          'THEFIRST QUARTER OF FISCAL 2027\nBOISE, Idaho, December 17, 2026 – Micron Technology, Inc. (Nasdaq: MU) today announced '
+          'results for its first quarter of fiscal 2027, which ended December 3, 2026.\nFiscal Q1 2027 Highlights•Revenue of $63.61 '
+          'billion versus $54.23 billion for the prior quarter and $13.64 billion for the same period last year•GAAP net income of $47.21 '
+          'billion, or $41.19 per diluted share•Non-GAAP net income of $45.90 billion, or $39.93 per diluted share•Operating cash flow '
+          'of $48.25 billion versus $43.97 billion for the prior quarter and $8.41 billion for the same period last year\n'
+          'Business Outlook\nFQ2-27\nGAAP(1)\nNon-GAAP(2)\nRevenue $68.00 billion ± $1.50 billion $68.00 billion ± $1.50 billion\n'
+          'Further information')
 
 class WatchTests(unittest.TestCase):
     def setUp(self):
@@ -73,6 +85,62 @@ class WatchTests(unittest.TestCase):
     def test_invalid_guidance_year_does_not_mislabel_forecast(self):
         self.insert(BODY.replace('FQ1-27','FQ1-28'));watch.run_once(self.path)
         self.assertIsNone(watch.feed(self.path)['snapshot'])
+    def insert_sec(self,body,url=SEC_URL,date='2026-10-07'):  # the pinned test clock (RESEARCH_TEST_NOW) is Oct 8: no future release
+        sha=hashlib.sha256(body.encode()).hexdigest()
+        with monitor.connect(self.path) as db:
+            db.execute('''INSERT OR REPLACE INTO sources(url,ticker,title,discovered_at,sha256,sec_form,sec_filing_date,evidence_kind)
+              VALUES(?,?,?,?,?,?,?,?)''',(url,'MU',SEC_TITLE,'2026-12-17T21:06:35Z',sha,'8-K',date,'sec-exhibit-99.1'))
+            db.execute('INSERT OR REPLACE INTO source_revisions(url,sha256,observed_at,extracted_text,extracted_chars) VALUES(?,?,?,?,?)',(url,sha,'2026-12-17T21:06:40Z',body,len(body)))
+    def test_sec_results_8k_replaces_the_newsroom_quarter(self):
+        # Dec 17 (FQ1 FY27): the newsroom page never arrived; the section kept FQ4 2026 while the SEC 8-K carried the new quarter.
+        watch.run_once(self.path);self.assertEqual(watch.feed(self.path)['snapshot']['period'],'FQ4 2026')
+        self.insert_sec(SEC_BODY);watch.run_once(self.path)
+        feed=watch.feed(self.path);snap=feed['snapshot']
+        self.assertEqual((feed['status'],snap['period'],snap['releasedOn']),('ready','FQ1 2027','2026-10-07'))
+        self.assertEqual(snap['metrics']['revenueMillionUSD'],63610)
+        self.assertEqual(snap['metrics']['previousRevenueMillionUSD'],54230)
+        self.assertEqual(snap['metrics']['adjustedEPS'],39.93)
+        self.assertEqual((snap['metrics']['guidanceLowMillionUSD'],snap['metrics']['guidanceHighMillionUSD']),(66500,69500))
+        self.assertEqual(snap['sourceUrl'],SEC_URL)
+    def test_sec_8k_without_quarter_highlights_or_of_another_issuer_is_ignored(self):
+        watch.run_once(self.path)
+        self.insert_sec('Micron Technology declares a quarterly dividend of $0.15 per share.',url=SEC_URL.replace('mu-20261217','mu-20261218'))
+        self.insert_sec(SEC_BODY.replace('63.61','99.61'),url=SEC_URL.replace('/723125/','/1045810/'))
+        watch.run_once(self.path);feed=watch.feed(self.path)
+        self.assertEqual((feed['status'],feed['snapshot']['period']),('ready','FQ4 2026'))
+    def test_fq1_ex991_reads_units_margins_cash_and_outlook(self):
+        # Dec 18: the FQ1 FY27 EX-99.1 has no annual table, prints one margin outlook, and the FQ4 SEC text ends its unit
+        # table with a page number. The dive gets units, margins, the cash table and the EPS outlook.
+        p=watch.parse({'title':SEC_TITLE,'body':FQ1_TEXT,'url':SEC_URL});m=p['metrics']
+        self.assertEqual((m['adjustedGrossMarginPercent'],m['previousAdjustedGrossMarginPercent']),(87.0,87.0))
+        self.assertEqual(m['revenueMillionUSD'],63613)
+        self.assertEqual(sorted(m['segments']),['auto','client','cloud','core'])
+        self.assertEqual((m['segments']['cloud']['revenueMillionUSD'],m['segments']['cloud']['operatingMarginPercent']),(20909,78))
+        self.assertEqual((m['guidanceAdjustedGrossMarginPercent'],m['guidanceGrossMarginBothBases']),(87,True))
+        self.assertEqual((m['cashFlowOperatingMillionUSD'],m['netCapexMillionUSD'],m['adjustedFreeCashFlowMillionUSD'],m['cashAndInvestmentsMillionUSD']),(48248,11733,36515,119150))
+        self.assertEqual((m['guidanceAdjustedEPS'],m['guidanceAdjustedEPSRange']),(43.5,1.0))
+        paged=FQ1_TEXT.replace('36\n%\nBusiness Outlook','36\n%\n2\nBusiness Outlook')
+        self.assertNotEqual(paged,FQ1_TEXT)
+        self.assertIn('segments',watch.parse({'title':SEC_TITLE,'body':paged,'url':SEC_URL})['metrics'])
+        p.update(watch.presentation(p))
+        self.assertEqual([t['label']['ja'] for t in p['tiles']],['売上高','営業キャッシュフロー','調整後フリーキャッシュフロー'])
+        self.assertEqual(p['tiles'][2]['value']['ja'],'365.15億ドル')
+        broken=FQ1_TEXT.replace('36,515','36,516')
+        self.assertNotIn('adjustedFreeCashFlowMillionUSD',watch.parse({'title':SEC_TITLE,'body':broken,'url':SEC_URL})['metrics'])
+    def test_stored_version_is_read_again_once_and_keeps_its_revision(self):
+        self.insert_sec(FQ1_TEXT);watch.run_once(self.path)
+        with monitor.connect(self.path) as db:
+            key,raw=db.execute("SELECT revision,payload FROM watch_earnings_versions WHERE url=?",(SEC_URL,)).fetchone()
+            old=json.loads(raw);old.pop('readVersion');old['metrics'].pop('segments');old['dive']['numbers']['segments']=None
+            old['dive']['summary']={'conclusion':[{'ja':'旧','en':'old'}],'cards':{}};old['publicAt']='2026-10-07T21:08:53.901+00:00'
+            db.execute('UPDATE watch_earnings_versions SET payload=? WHERE revision=?',(json.dumps(old,ensure_ascii=False),key))
+        self.assertEqual(watch.run_once(self.path),'updated')
+        watch.complete_dives(self.path)
+        snap=watch.feed(self.path)['snapshot']
+        self.assertEqual((snap['revision'],snap['publicAt'],snap['readVersion']),(key,'2026-10-07T21:08:53.901+00:00',watch.READ_VERSION))
+        self.assertEqual(len(snap['dive']['numbers']['segments']),4)
+        self.assertEqual(set(snap['dive']['summary']['cards']),{'growth','change','caution','next'})
+        self.assertEqual(watch.run_once(self.path),'idle')
     def test_date_only_never_produces_fake_latency(self):
         self.assertIsNone(watch.latency('2026-09-30','2026-10-01T00:00:00Z'))
         self.assertEqual(watch.latency('2026-09-30T12:00:00Z','2026-09-30T12:00:01Z'),1000)
@@ -188,6 +256,27 @@ class DiveTests(unittest.TestCase):
         self.assertIsNone(dive['summary'])
         self.assertEqual(dive['summaryReason'], 'dive-revenue-baseline-zero')
         self.assertEqual(watch.complete_dives(self.path), 0)  # it waits for a person; it is not retried every five seconds
+
+
+class FlatOutlookDiveTests(unittest.TestCase):
+    """MU FQ1 FY27 (Dec 18): the same four cards and two conclusion paragraphs as FQ4 2026, when the margin outlook is level."""
+    def test_fq1_dive_has_every_fq4_section(self):
+        import earnings_dive
+        m=watch.parse({'title':SEC_TITLE,'body':FQ1_TEXT,'url':SEC_URL})['metrics']
+        s=earnings_dive.summary(earnings_dive.numbers(m))
+        self.assertEqual(len(s['conclusion']),2)
+        self.assertEqual(list(s['cards']),['growth','change','caution','next'])
+        keys={k:[x['key'] for x in v['sections']] for k,v in s['cards'].items()}
+        self.assertEqual(keys,{'growth':['happened','good','watch'],'change':['happened','good','watch'],'caution':['happened','means','view'],'next':['happened','view','watch']})
+        text=json.dumps(s,ensure_ascii=False)
+        for phrase in ('クラウドメモリー部門が伸びを引っ張りました','クラウドメモリーとコア・データセンターの2部門','GAAP・調整後とも',
+                       '調整後フリーキャッシュフローは365.15億ドル','手元の現金等は1,191.5億ドル','調整後EPS見通し 43.50ドル（±1.00）','今回の39.93ドルから約8.9%の増加'):
+            self.assertIn(phrase,text)
+        self.assertNotIn('87%から87%',text)
+        self.assertNotIn('伸びが1つの部門に偏っています',text)
+        sentences=[x for card in s['cards'].values() for sec in card['sections'] for x in sec['text']['ja'].split('。') if x]
+        sentences+=[x for p in s['conclusion'] for x in p['ja'].split('。') if x]
+        self.assertEqual(len(sentences),len(set(sentences)))
 
 
 class DiveWordingTests(unittest.TestCase):

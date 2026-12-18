@@ -245,6 +245,16 @@ class FactualValidationTests(unittest.TestCase):
             with self.subTest(wrong=wrong), self.assertRaisesRegex(ValueError,'unsupported-number'):
                 validation.validate_numbers(wrong, source)
 
+    def test_ordinal_quarter_glued_to_the_in_an_sec_exhibit(self):
+        # Micron's EX-99.1 text, Dec 17 2026 (FQ1 FY27): the 第1四半期 headline was rejected 13 times as an unsupported "1".
+        source = 'MICRON TECHNOLOGY, INC. REPORTS RECORD RESULTS FOR THEFIRST QUARTER OF FISCAL 2027'
+        validation.validate_numbers('マイクロン、2027会計年度第1四半期に過去最高の決算', source)
+        self.assertEqual(validation.quarter_values(source), [1])
+        with self.assertRaisesRegex(ValueError, 'unsupported-number'):
+            validation.validate_numbers('マイクロン、2027会計年度第2四半期に過去最高の決算', source)
+        # Only "the" is read as glued; any other word ending in letters is not a quarter.
+        self.assertEqual(validation.quarter_values('RESULTS FOR ANOTHERFIRST QUARTER'), [])
+
     def test_bilingual_quantity_and_date_checks_accept_only_same_values(self):
         validation.validate_pair('1500億ドル', '$150 billion')
         validation.validate_pair('2026年10月1日', 'October 1, 2026')

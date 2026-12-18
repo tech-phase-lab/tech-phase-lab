@@ -18,9 +18,9 @@ def point(ja, en, evidence='0'):
     return {'ja': ja, 'en': en, 'evidenceIds': [evidence]}
 
 
-GOOD = {'headline': {'ja': 'Nebius、Inferize買収で推論基盤を強化', 'en': 'Nebius strengthens its inference stack with Inferize'},
+GOOD = {'headline': {'ja': 'ネビウス、Inferize買収で推論基盤を強化', 'en': 'Nebius strengthens its inference stack with Inferize'},
         'points': [point('Inferizeの買収は推論の最適化を自社に取り込む動き。', 'Acquiring Inferize brings inference optimization in-house.'),
-                   point('技術とチームはToken Factoryに加わった。', 'The technology and team joined Token Factory.'),
+                   point('技術とチームはトークン・ファクトリーに加わった。', 'The technology and team joined Token Factory.'),
                    point('GPUの遊休時間を減らし、稼働率の改善を狙う。', 'It aims to cut idle GPU time and lift utilization.')],
         'watch': point('今後は稼働率の改善が数字に表れるかを確認したい。', 'Watch whether utilization gains show up in reported figures.')}
 
@@ -66,6 +66,69 @@ class DeepAnalysisTests(unittest.TestCase):
         self.assertEqual(item['subject'], 'NBIS')
         self.assertEqual(len(item['points']), 3)
         self.assertEqual(self.run_deep(lambda *_: self.fail('analysed twice')), 'idle')
+
+    def test_a_published_analysis_is_regenerated_once_and_stays_until_a_new_one_passes(self):
+        # Dec 18 (MU FQ1 FY27): a listed ref gets one more call; the published analysis and its time stay unless the new one passes.
+        self.earnings()
+        self.assertEqual(self.run_deep(reply(GOOD)), 'done')
+        with deep_analysis.connect(self.path) as db:
+            ref, first, published = db.execute('SELECT source_ref,payload,published_at FROM deep_analyses').fetchone()
+        now = base.NOW.timestamp() + 60
+        def broken(payload, key):
+            return {'status': 'incomplete'}
+        self.assertTrue(deep_analysis.regenerate_once(self.path, broken, ENV, now=now, refs=(ref,)).startswith('rejected'))
+        with deep_analysis.connect(self.path) as db:
+            self.assertEqual(db.execute('SELECT state,payload,published_at FROM deep_analyses').fetchone()[:], ('done', first, published))
+        self.assertEqual(deep_analysis.regenerate_once(self.path, lambda *_: self.fail('called twice'), ENV, now=now, refs=(ref,)), 'idle')
+        better = json.loads(json.dumps(GOOD))
+        better['points'][2] = point('技術とチームはトークン・ファクトリーに加わり、GPUの遊休時間を減らす。', 'The team joined Token Factory to cut idle GPU time.')
+        other = 'source:none:none'
+        self.assertEqual(deep_analysis.regenerate_once(self.path, reply(better), ENV, now=now, refs=(ref, other)), 'not-done')
+        with deep_analysis.connect(self.path) as db:
+            db.execute('DELETE FROM deep_old_retries')
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(deep_analysis.regenerate_once(self.path, reply(better), ENV, now=now, refs=(ref,)), 'replaced')
+        [line] = [json.loads(l) for l in out.getvalue().splitlines() if 'deep-analysis-regenerated-text' in l]
+        self.assertEqual(line['ticker'], 'NBIS')
+        self.assertEqual(len(line['sections']), 3)
+        self.assertTrue(all(len(s['text']) <= 120 for s in line['sections']))
+        self.assertIn('遊休時間を減らす', line['sections'][2]['text'])
+        self.assertNotIn('sk-test', out.getvalue())
+        with deep_analysis.connect(self.path) as db:
+            state, payload, when = db.execute('SELECT state,payload,published_at FROM deep_analyses').fetchone()
+        self.assertEqual((state, when), ('done', published))
+        self.assertIn('遊休時間を減らす', payload)
+
+    def test_glued_sec_text_gets_its_spaces_back(self):
+        self.assertEqual(deep_analysis.sec_spacing('RESULTS FOR THEFIRST QUARTER OF FISCAL 2027'), 'RESULTS FOR THE FIRST QUARTER OF FISCAL 2027')
+        self.assertEqual(deep_analysis.sec_spacing('Fiscal Q1 2027 Highlights•Revenue of $63.61 billion'),
+                         'Fiscal Q1 2027 Highlights • Revenue of $63.61 billion')
+        for same in ('THEORY of the FIRST', 'Highlights • Revenue', 'THEFIRSTS', '• item'):
+            self.assertEqual(deep_analysis.sec_spacing(same), same)
+        trimmed, _ = deep_analysis.trim_release('MICRON REPORTS RESULTS FOR THEFIRST QUARTER OF FISCAL 2027')
+        self.assertIn('THE FIRST QUARTER', trimmed)
+        self.assertIn('event:8768:', deep_analysis.REGENERATE[0])
+
+    def test_the_japanese_names_regeneration_runs_once_under_its_own_marker(self):
+        # Dec 18 evening: MU event 8768 was already regenerated under the first marker; the new marker attempts it once more, once.
+        self.assertNotEqual(deep_analysis.REGENERATE_MARKER, 'regenerate-2026-12-18')
+        self.earnings()
+        self.assertEqual(self.run_deep(reply(GOOD)), 'done')
+        with deep_analysis.connect(self.path) as db:
+            ref = db.execute('SELECT source_ref FROM deep_analyses').fetchone()[0]
+            db.execute('INSERT INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)', (ref, 'regenerate-2026-12-18', 0, 'replaced'))
+        now = base.NOW.timestamp() + 60
+        calls = []
+        def counting(payload, key):
+            calls.append(json.loads(payload['input'])['japaneseGlossary'])
+            return reply(GOOD)(payload, key)
+        self.assertEqual(deep_analysis.regenerate_once(self.path, counting, ENV, now=now, refs=(ref,)), 'replaced')
+        self.assertEqual(deep_analysis.regenerate_once(self.path, counting, ENV, now=now + 60, refs=(ref,)), 'idle')
+        self.assertEqual(len(calls), 1)
+        self.assertEqual(calls[0]['Nebius'], 'ネビウス')
 
     def test_an_invented_number_is_left_out_and_too_few_points_hold_the_analysis(self):
         self.earnings()
@@ -796,6 +859,46 @@ class DeepAnalysisTests(unittest.TestCase):
         self.assertEqual(roster['DELL']['deepState'], 'done')
 
 
+class JapaneseNamesTests(unittest.TestCase):
+    """Owner, Dec 18: 「Core Data Center Business Unitの営業利益率は86%…」 — 日本人だよ？わけわからん. Names in the Japanese are Japanese."""
+
+    OWNER_QUOTE = ('Core Data Center Business Unitの営業利益率は86%、Cloud Memory Business Unitは78%だった。Mobile and Client Business Unitは89%、'
+                   'Automotive and Embedded Business Unitは83%であり、事業部横断で収益性が示された。')
+
+    def test_glossary_rewrites_micron_business_units_as_the_earnings_card_names_them(self):
+        import release_extras
+        text = deep_analysis.japanese_names_in(self.OWNER_QUOTE, 'MU')
+        self.assertEqual(text, 'コアデータセンター部門の営業利益率は86%、クラウドメモリー部門は78%だった。モバイル・クライアント部門は89%、'
+                               '車載・組み込み部門は83%であり、事業部横断で収益性が示された。')
+        for _, _, (ja, _) in release_extras.MU_UNITS:  # the same names as the MU earnings card
+            self.assertIn(ja + '部門', text)
+        self.assertFalse(deep_analysis.english_in_ja(text, 'MU'))
+        self.assertEqual(deep_analysis.japanese_names_in('Micronの売上とNVIDIA向け', 'MU'), 'マイクロンの売上とエヌビディア向け')
+        self.assertEqual(deep_analysis.japanese_names_in('Semiconductor solutionsが伸びた', 'AVGO'), '半導体ソリューションが伸びた')
+        glossary = json.loads(deep_analysis.request_payload({'kind': 'earnings', 'subject': 'MU', 'title': 'Micron', 'excerpts': {}}, 'm')['input'])
+        self.assertEqual(glossary['japaneseGlossary']['Cloud Memory Business Unit'], 'クラウドメモリー部門')
+
+    def test_english_words_in_japanese_are_rejected_and_acronyms_pass(self):
+        for text in ('AI向けのHBMとDRAM、NANDの需要', 'GPUとCPU、EPSとGAAP、FCF、CEOの発言', 'AI GPUの出荷', 'Non-GAAPの粗利益率', 'MUの決算', 'Rubinの立ち上げ'):
+            self.assertFalse(deep_analysis.english_in_ja(text, 'MU'), text)
+        for text in ('Blackwell Ultraの出荷', 'Token Factoryに加わった', 'Cloud Memory Business Unitは', 'Mobile and Clientの売上'):
+            self.assertTrue(deep_analysis.english_in_ja(text, 'NVDA'), text)
+        item = {'ja': 'Blackwell Ultraの出荷が続く。', 'en': 'Blackwell Ultra shipments continue.'}
+        with self.assertRaisesRegex(ValueError, 'english-in-ja'):
+            deep_analysis.localized(item, 'NVDA')
+        excerpts = {'0': 'The Cloud Memory Business Unit supplies HBM and DRAM to data center customers.'}
+        seen = []
+        note = deep_analysis.bind({'headline': {'ja': 'メモリーの需要は続くか', 'en': 'Will memory demand last?', 'evidenceIds': ['0']},
+                                   'sections': [{'heading': {'ja': 'クラウド向けメモリー', 'en': 'Cloud memory'},
+                                                 'ja': 'Cloud Memory Business UnitはHBMとDRAMをデータセンター顧客に供給している。',
+                                                 'en': 'The Cloud Memory Business Unit supplies HBM and DRAM to data center customers.', 'evidenceIds': ['0']},
+                                                {'heading': None, 'ja': 'Blackwell Ultra向けの供給が中心だ。',
+                                                 'en': 'Supply centres on Blackwell Ultra.', 'evidenceIds': ['0']}]},
+                                  excerpts, diagnose=lambda kind, reason, item, quote: seen.append((kind, reason)), subject='MU')
+        self.assertEqual([s['ja'] for s in note['sections']], ['クラウドメモリー部門はHBMとDRAMをデータセンター顧客に供給している。'])
+        self.assertIn(('point', 'english-in-ja'), seen)
+
+
 class IndicatorAnalysisTests(unittest.TestCase):
     setUp = base.OfficialResearchTests.setUp
 
@@ -1002,7 +1105,7 @@ class ShortHeadlineTests(unittest.TestCase):
     def test_a_long_headline_is_reasked_once_and_its_content_moves_into_the_body(self):
         self.earnings()
         note = json.loads(json.dumps(GOOD))
-        note['headline'] = {'ja': 'NebiusはInferizeを買収し、技術とチームをToken Factoryに加え、GPUの遊休時間を減らし稼働率の改善を狙う。',
+        note['headline'] = {'ja': 'NebiusはInferizeを買収し、技術とチームをトークン・ファクトリーに加え、GPUの遊休時間を減らし稼働率の改善を狙う。',
                             'en': 'Nebius acquired Inferize, adding its technology and team to Token Factory to cut idle GPU time.', 'evidenceIds': ['0']}
         sent = []
 
@@ -1021,7 +1124,7 @@ class ShortHeadlineTests(unittest.TestCase):
     def test_a_reasked_headline_that_still_fails_leaves_a_figure_free_substitute(self):
         self.earnings()
         note = json.loads(json.dumps(GOOD))
-        note['headline'] = {'ja': 'NebiusはInferizeを買収し、技術とチームをToken Factoryに加え、GPUの遊休時間を減らし稼働率の改善を狙う。',
+        note['headline'] = {'ja': 'NebiusはInferizeを買収し、技術とチームをトークン・ファクトリーに加え、GPUの遊休時間を減らし稼働率の改善を狙う。',
                             'en': 'Nebius acquired Inferize to cut idle GPU time.', 'evidenceIds': ['0']}
         calls = []
 
