@@ -55,7 +55,7 @@ period にその四半期を書く。この場合 `"calc"`（サービスの計�
 
 - 数字を含む文は必ず `cite` を持ち、日本語・英語どちらの数字も引用文か計算値の中にあること（465億ドル と $46.5 billion は同じ数として読む）。
   「1桁半ば」「20%台前半」「4分の3」「約3倍」のような言い方は、引用文に mid-single-digit / low 20s / three-quarters / three-to-one などの言葉があるときだけ通る。
-- 見出しは日本語20文字以内、数字なし。ポイント2〜3個、テーマカード2〜4枚（compare2 / timeline / stats3 / bullets）、分岐は base・upside・reassessment の3つ。
+- 見出しは日本語20文字以内、数字なし。ポイント2〜3個、テーマカード2〜8枚（compare2 / timeline / stats3 / bullets。会社ごとに違う着眼点で。比べる行は1列2行まで、時系列は3点、数字は3つまで）。シクリカルの欄は景気の波で動く銘柄（lib/research/deep-dive.ts の CYCLICAL）だけに表示される、分岐は base・upside・reassessment の3つ。
 - 使わない言葉: 今回比、見通しの上限を…上回る、▲▼、「」、改行、売買の助言や目標株価。日本語の金額は日本語の単位（$ や billion は使わない）。
   日本語の中に英単語を入れない（ティッカーと略語は可）。
 
