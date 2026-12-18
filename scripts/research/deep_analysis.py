@@ -16,6 +16,7 @@ import os
 import re
 import sqlite3
 import time
+from urllib.parse import urlsplit
 
 import brief_generator
 import direction_clauses
@@ -1068,12 +1069,21 @@ def same_release_done(db, row, reference):
 
 
 def request_payload(source, model):
+    data = {'kind': source['kind'], 'subject': source['subject'], 'title': sec_spacing(source['title'] or ''),
+            'evidenceExcerpts': source['excerpts']}
+    if source.get('evidenceNote'):  # the owner-only draft only (Dec 18): which excerpts are the prepared remarks; the published request is unchanged
+        data['evidenceNote'] = source['evidenceNote']
     return {'model': model, 'store': False, 'max_output_tokens': 6000, 'instructions': POLICY,
             'prompt_cache_key': 'tech-phase-deep-analysis-v%d' % VERSION,
             'text': {'format': {'type': 'json_schema', 'name': 'deep_analysis', 'strict': True, 'schema': response_schema()}},
-            'input': json.dumps({'kind': source['kind'], 'subject': source['subject'], 'title': sec_spacing(source['title'] or ''),
-                                 'japaneseGlossary': {en: ja for en, ja in glossary(source['subject'])},
-                                 'evidenceExcerpts': source['excerpts']}, ensure_ascii=False)}
+    data = {'kind': source['kind'], 'subject': source['subject'], 'title': sec_spacing(source['title'] or ''),
+            'japaneseGlossary': {en: ja for en, ja in glossary(source['subject'])}, 'evidenceExcerpts': source['excerpts']}
+    if source.get('evidenceNote'):  # the owner-only draft only (Dec 18): which excerpts are the prepared remarks; the published request is unchanged
+        data['evidenceNote'] = source['evidenceNote']
+    return {'model': model, 'store': False, 'max_output_tokens': 6000, 'instructions': POLICY,
+            'prompt_cache_key': 'tech-phase-deep-analysis-v%d' % VERSION,
+            'text': {'format': {'type': 'json_schema', 'name': 'deep_analysis', 'strict': True, 'schema': response_schema()}},
+            'input': json.dumps(data, ensure_ascii=False)}
 
 
 def run_once(path, transport=None, env=None, now=None, reference=None, only_ref=None, fresh=False):
@@ -1385,7 +1395,10 @@ def diagnostics(db, now=None):
             'failures': failures, 'version': VERSION, 'notDone': pending, 'published': published, 'roster': roster, 'cost': cost, **({'oldRetry': old_retry} if old_retry else {}),
             # Dec 18: the once-only regenerations and how each ended (refs shortened, no text)
             **({'regenerated': regenerated} if (regenerated := [{'ref': r[0][:16], 'outcome': r[1], 'at': r[2]} for r in db.execute(
-                'SELECT source_ref,outcome,at FROM deep_old_retries WHERE marker=?', (REGENERATE_MARKER,))]) else {})}
+                'SELECT source_ref,outcome,at FROM deep_old_retries WHERE marker=?', (REGENERATE_MARKER,))]) else {}),
+            # Dec 18: the owner-only draft with the prepared remarks (outcome only, no text)
+            **({'remarksDraft': drafted} if (drafted := [{'ref': r[0][:16], 'outcome': r[1], 'at': r[2]} for r in db.execute(
+                'SELECT source_ref,outcome,at FROM deep_old_retries WHERE marker=?', (DRAFT_MARKER,))]) else {})}
 
 
 OLD_RETRY_ENV = 'RESEARCH_DEEP_RETRY_OLD_HOLDS'
@@ -1498,6 +1511,264 @@ def regenerate_once(path, transport=None, env=None, now=None, refs=REGENERATE):
         db.execute('UPDATE deep_old_retries SET outcome=? WHERE source_ref=? AND marker=?', (outcome, ref, REGENERATE_MARKER))
     print(json.dumps({'event': 'deep-analysis-regenerate', 'ref': ref[:24], 'outcome': outcome}), flush=True)
     return outcome
+
+
+# Prepared remarks and the owner-only draft (owner, Dec 18: 「新しくしたMUはそのまま公開して、考察を作り直したバージョンもみてみたい」).
+# Micron posts the prepared remarks of its earnings call as a PDF on its IR file CDN (s25.q4cdn.com, plain HTTPS; investors.micron.com
+# answers 403 behind Cloudflare and is never worked around). The remarks are read once per quarter and kept with the release; a second
+# analysis of the same release, with the remarks as extra citable excerpts, is stored as a DRAFT in its own table. The published analysis
+# (deep_analyses) is never read for writing, replaced or altered, member_view never reads the draft table, and nothing here sends an alert.
+REMARKS_BASE = {'MU': 'https://s25.q4cdn.com/621799436/files/doc_financials/%d/q%d/'}
+REMARKS_PATH = re.compile(r'^/621799436/files/doc_financials/\d{4}/q[1-4]/[^/]+\.pdf$')
+REMARKS_NOT_PUBLISHED = (404, 410)
+REMARKS_GIVE_UP = 16  # not-published answers in a row (backoff up to 6 hours each: about three days) before a release is left without remarks
+QUARTER_WORD = {'first': 1, 'second': 2, 'third': 3, 'fourth': 4}
+RELEASE_PERIOD = re.compile(
+    r'\b(?:(first|second|third|fourth)[ -]quarter(?:\s+and\s+full[ -]year)?\s+of\s+fiscal\s+(?:year\s+)?(20\d\d)'
+    r'|fiscal\s+(first|second|third|fourth)[ -]quarter(?:\s+and\s+full[ -]year)?\s+(20\d\d)'
+    r'|fiscal\s+Q([1-4])\s+(20\d\d))\b', re.I)
+
+
+def release_period(text):
+    """(fiscal year, quarter) the release or remarks text is about: the first period statement near its top, else None."""
+    match = RELEASE_PERIOD.search(sec_spacing(text or '')[:4000])
+    if not match:
+        return None
+    word, year = (match.group(1) or match.group(3)), (match.group(2) or match.group(4) or match.group(6))
+    return int(year), QUARTER_WORD[word.lower()] if word else int(match.group(5))
+
+
+def remarks_candidates(ticker, fiscal_year, quarter):
+    """The few file names the company has used for its prepared remarks (FQ1 FY27 Q1FY27-…, FQ4 FY26 Q4-FY26-…, FQ1 FY26 Micron_Q1-2026-…,
+    FQ1 FY25 FY25-Q1-…, FQ3 FY24 FY24-Q3-…-FINAL), newest naming first. Prepared remarks only, never the slide deck."""
+    base = REMARKS_BASE.get(ticker)
+    if base is None or not (2000 <= fiscal_year <= 2099 and 1 <= quarter <= 4):
+        return []
+    yy = fiscal_year % 100
+    names = ('Q%dFY%02d-Prepared-Remarks.pdf' % (quarter, yy), 'Q%d-FY%02d-Prepared-Remarks.pdf' % (quarter, yy),
+             'Micron_Q%d-%d-Prepared-Remarks.pdf' % (quarter, fiscal_year), 'FY%02d-Q%d-Prepared-Remarks.pdf' % (yy, quarter),
+             'FY%02d-Q%d-Prepared-Remarks-FINAL.pdf' % (yy, quarter))
+    return [base % (fiscal_year, quarter) + name for name in names]
+
+
+def remarks_text(extracted):
+    """The remarks without the page header repeated on every page (company, title, copyright line): kept once, at the top."""
+    lines = (extracted or '').replace('\x00', '').split('\n')
+    counts = {}
+    for line in lines:
+        counts[line.strip()] = counts.get(line.strip(), 0) + 1
+    seen, kept = set(), []
+    for line in lines:
+        key = line.strip()
+        if key and counts[key] >= 3:
+            if key in seen:
+                continue
+            seen.add(key)
+        kept.append(line)
+    return '\n'.join(kept).strip()
+
+
+def remarks_schema(db):
+    db.execute('''CREATE TABLE IF NOT EXISTS prepared_remarks(
+      ticker TEXT NOT NULL, fiscal_year INTEGER NOT NULL, quarter INTEGER NOT NULL, release_ref TEXT NOT NULL, state TEXT NOT NULL,
+      url TEXT, sha256 TEXT, text TEXT, failures INTEGER NOT NULL DEFAULT 0, next_at REAL NOT NULL DEFAULT 0, failure TEXT, checked_at REAL,
+      PRIMARY KEY(ticker, fiscal_year, quarter))''')
+    db.execute('''CREATE TABLE IF NOT EXISTS deep_analysis_drafts(
+      source_ref TEXT PRIMARY KEY, kind TEXT NOT NULL, subject TEXT NOT NULL, state TEXT NOT NULL, model TEXT, payload TEXT, failure TEXT,
+      detail TEXT, remarks_url TEXT, source_url TEXT, source_title TEXT, released_at TEXT, created_at TEXT NOT NULL)''')
+
+
+def prepared_remarks(path, ticker, period, release_ref, now=None, fetcher=None, extract=None):
+    """The stored remarks text and URL of one quarter: {'state': 'ok', 'text', 'url'}, else {'state': 'not-published' | 'error' | 'wait' |
+    'none'}. Each candidate is asked through the monitor's own fetch (approved hosts, courtesy pace, conditional cache): a 404 or 410 means
+    not published yet and the next name is tried; only a 200 PDF (starting %PDF-) whose text names the same fiscal quarter is kept. When no
+    name answered, the quarter waits by the monitor's backoff (source_retry_seconds) before it is asked again."""
+    from urllib.error import HTTPError
+    now = time.time() if now is None else now
+    if period is None or not remarks_candidates(ticker, *period):
+        return {'state': 'none'}
+    fetcher = fetcher or monitor.fetch
+    extract = extract or monitor.extract_pdf_text
+    with connect(path) as db:
+        remarks_schema(db)
+        row = db.execute('SELECT * FROM prepared_remarks WHERE ticker=? AND fiscal_year=? AND quarter=?', (ticker, *period)).fetchone()
+    if row is not None and row['state'] == 'ok':
+        return {'state': 'ok', 'text': row['text'], 'url': row['url']}
+    if row is not None and (row['next_at'] > now or (row['state'] == 'not-published' and row['failures'] >= REMARKS_GIVE_UP)):
+        return {'state': 'wait' if row['failures'] < REMARKS_GIVE_UP else 'not-published'}
+    found, error, hint = None, None, None
+    for url in remarks_candidates(ticker, *period):
+        try:
+            if not REMARKS_PATH.match(urlsplit(monitor.safe_url(url, ticker)).path) or monitor.article_url(url, ticker) != url:
+                raise ValueError('remarks-url-not-approved')
+            content, content_type = fetcher(url, ticker)
+        except HTTPError as exc:
+            if exc.code in REMARKS_NOT_PUBLISHED:
+                continue
+            error, hint = monitor.source_error_code(exc) or 'http-%d' % exc.code, monitor.retry_after_seconds(exc)
+            break
+        except Exception as exc:  # noqa: BLE001 - a network or content failure waits for the backoff
+            error = (monitor.source_error_code(exc) if not isinstance(exc, ValueError) else None) or str(exc)[:60] or type(exc).__name__
+            break
+        if content_type != 'application/pdf' or not isinstance(content, (bytes, bytearray)) or not bytes(content).startswith(b'%PDF-'):
+            continue  # an HTML error page or anything that is not the PDF: never stored
+        try:
+            text = remarks_text(extract(bytes(content)))
+        except Exception as exc:  # noqa: BLE001
+            error = str(exc)[:60] if isinstance(exc, ValueError) else type(exc).__name__
+            break
+        if len(text) < 2000 or not re.search(r'prepared remarks', text[:600], re.I) or release_period(text) != tuple(period):
+            error = 'remarks-other-quarter'
+            continue
+        found = (url, text, hashlib.sha256(bytes(content)).hexdigest())
+        break
+    with connect(path) as db:
+        failures = (row['failures'] if row is not None else 0) + (0 if found else 1)
+        if found:
+            state, wait = 'ok', 0
+        else:
+            state = 'error' if error else 'not-published'
+            wait = monitor.source_retry_seconds(error or 'not-published', failures, hint)
+        db.execute('''INSERT INTO prepared_remarks(ticker,fiscal_year,quarter,release_ref,state,url,sha256,text,failures,next_at,failure,checked_at)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(ticker,fiscal_year,quarter) DO UPDATE SET release_ref=excluded.release_ref,state=excluded.state,
+          url=excluded.url,sha256=excluded.sha256,text=excluded.text,failures=excluded.failures,next_at=excluded.next_at,failure=excluded.failure,
+          checked_at=excluded.checked_at''',
+                   (ticker, period[0], period[1], release_ref, state, found[0] if found else None, found[2] if found else None,
+                    found[1] if found else None, failures, now + wait, error, now))
+    print(json.dumps({'event': 'prepared-remarks', 'ticker': ticker, 'period': '%d-Q%d' % tuple(period), 'state': state,
+                      **({'failure': error} if error else {})}), flush=True)
+    return {'state': state, 'text': found[1], 'url': found[0]} if found else {'state': state}
+
+
+def with_remarks(source, text):
+    """The release's excerpts followed by the remarks' excerpts (ids continue), and the note saying which ids are the remarks."""
+    import official_research
+    excerpts = dict(source['excerpts'])
+    first = len(excerpts)
+    for _, chunk in sorted(official_research.evidence_excerpts(trim_release(text)[0]).items(), key=lambda item: int(item[0])):
+        excerpts[str(len(excerpts))] = chunk
+    ids = [str(i) for i in range(first, len(excerpts))]
+    note = ('Excerpts %s to %s are the company\'s prepared remarks for its earnings call on this release (management\'s own words, published '
+            'by the company); the others are the earnings release. Cite them like any other excerpt.' % (ids[0], ids[-1])) if ids else None
+    return {**source, 'excerpts': excerpts, 'evidenceNote': note}
+
+
+MU_FQ1_FY27 = REGENERATE[0]  # event 8768: the release the first draft is for, once a new analysis prompt is ready
+# Nothing is drafted yet (owner, Dec 18: the analysis style itself is being redesigned). The redesign lists its refs here and sets
+# DRAFT_POLICY to its prompt; until then the worker's draft_once is idle and makes no request of any kind.
+DRAFTS = ()
+DRAFT_POLICY = None  # None: the published POLICY
+DRAFT_MARKER = 'remarks-draft-2026-12-18'
+
+
+def draft_once(path, transport=None, env=None, now=None, refs=None, remarks=None, policy=None):
+    """One owner-only draft for the next listed ref not yet drafted: the model and checks of the published analysis, with the prepared
+    remarks added as citable excerpts and `policy` (else DRAFT_POLICY, else the published POLICY) as the prompt. Stored in
+    deep_analysis_drafts only. Returns 'idle' (nothing listed or left, no budget, or the remarks are not there yet), 'drafted', or why no
+    draft was kept ('rejected:…', 'not-done', 'source-unavailable', 'no-remarks')."""
+    refs = DRAFTS if refs is None else refs
+    policy = policy or DRAFT_POLICY or POLICY
+    if not refs:
+        return 'idle'
+    config = configuration(env)
+    if not config:
+        return 'idle'
+    key, model, limit = config
+    now = time.time() if now is None else now
+    with connect(path) as db:
+        remarks_schema(db)
+        done = {r[0] for r in db.execute('SELECT source_ref FROM deep_old_retries WHERE marker=?', (DRAFT_MARKER,))}
+        ref = next((r for r in refs if r not in done), None)
+        if ref is None or used_today(db, now) >= limit - earnings_reserve(limit):
+            return 'idle'
+        saved = db.execute('SELECT state,created_at FROM deep_analyses WHERE source_ref=?', (ref,)).fetchone()
+        sources = [] if saved is None or saved['state'] != 'done' else (
+            [row for row in earnings_sources(db, datetime.fromtimestamp(now, timezone.utc)) if row['ref'] == ref] or stored_earnings_source(db, ref))
+    outcome = None
+    if saved is None or saved['state'] != 'done':
+        outcome = 'not-done'  # a draft is only a comparison with a published analysis
+    elif not sources:
+        outcome = 'source-unavailable'
+    if outcome is None:
+        source = sources[0]
+        period = release_period((source['title'] or '') + '\n' + '\n'.join(source['excerpts'].get(str(i), '') for i in range(2)))
+        found = (remarks or prepared_remarks)(path, source['subject'], period, ref, now=now)
+        if found['state'] in ('wait', 'error') or (found['state'] == 'not-published'
+                                                   and not _remarks_given_up(path, source['subject'], period)):
+            return 'idle'  # asked again after the backoff; the marker is not written, so the draft follows once they are published
+        if found['state'] != 'ok':
+            outcome = 'no-remarks'
+    if outcome is not None:
+        with connect(path) as db:
+            db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)', (ref, DRAFT_MARKER, now, outcome))
+        return outcome
+    draft_ref = ref + ':draft'
+    with connect(path) as db:
+        # recorded before the call, so a restart never repeats it
+        db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)', (ref, DRAFT_MARKER, now, 'started'))
+        db.execute('INSERT INTO deep_analysis_calls VALUES(?,?,?,0)', (now, draft_ref, model))
+    source = with_remarks(source, found['text'])
+    logged = {**source, 'ref': draft_ref}
+    transport = transport or (lambda payload, api_key: brief_generator.request_response(payload, api_key, timeout=REQUEST_TIMEOUT_SECONDS))
+    note, failure, detail = None, None, None
+    try:
+        payload = request_payload(source, model)
+        if policy is not POLICY:  # a new prompt has its own cache key
+            payload.update(instructions=policy, prompt_cache_key='tech-phase-deep-draft-%s' % hashlib.sha256(policy.encode()).hexdigest()[:12])
+        response = transport(payload, key)
+        with connect(path) as db:
+            llm_cost.record(db, 'deep-analysis', draft_ref, model, response, now=now)
+        if response.get('status') != 'completed':
+            raise ValueError('incomplete')
+        headline_failed = []
+        note = bind(json.loads(brief_generator.output_text(response)), source['excerpts'],
+                    diagnose=lambda kind, reason, item, quote: (log_rejected(logged, kind, reason, item, quote), save_rejected(path, logged, kind, reason, item, quote)),
+                    headline_failed=headline_failed)
+        if headline_failed:
+            better = reask_headline(path, draft_ref, source['subject'], source['kind'], note, headline_failed[0], model, key, transport, limit, now)
+            if better is not None:
+                note['headline'] = better
+        outcome = 'drafted'
+    except Exception as exc:  # noqa: BLE001 - a failed draft changes nothing members see
+        failure = (str(exc) if isinstance(exc, ValueError) else type(exc).__name__)[:80]
+        detail = json.dumps(exc.detail, ensure_ascii=False, sort_keys=True) if isinstance(exc, Unchecked) else None
+        outcome = 'rejected:' + failure[:60]
+    with connect(path) as db:
+        if note is not None:
+            db.execute('UPDATE deep_analysis_calls SET ok=1 WHERE source_ref=? AND at=?', (draft_ref, now))
+        db.execute('''INSERT OR REPLACE INTO deep_analysis_drafts(source_ref,kind,subject,state,model,payload,failure,detail,remarks_url,source_url,
+          source_title,released_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                   (ref, source['kind'], source['subject'], 'done' if note is not None else 'held', model,
+                    json.dumps(note, ensure_ascii=False) if note is not None else None, failure, detail, found['url'], source['url'],
+                    source['title'], saved['created_at'], datetime.fromtimestamp(now, timezone.utc).isoformat(timespec='seconds')))
+        db.execute('UPDATE deep_old_retries SET outcome=? WHERE source_ref=? AND marker=?', (outcome, ref, DRAFT_MARKER))
+    print(json.dumps({'event': 'deep-analysis-remarks-draft', 'ref': ref[:24], 'outcome': outcome}), flush=True)
+    return outcome
+
+
+def _remarks_given_up(path, ticker, period):
+    if period is None:
+        return True
+    with connect(path) as db:
+        remarks_schema(db)
+        row = db.execute('SELECT failures FROM prepared_remarks WHERE ticker=? AND fiscal_year=? AND quarter=?', (ticker, *period)).fetchone()
+    return row is None or row['failures'] >= REMARKS_GIVE_UP
+
+
+def draft_view(db, subject, limit=3):
+    """The owner's drafts of one company (the monitor's /deep-analysis-drafts, read only by the site's owner-only route): the member item shape
+    plus draft=True and the remarks URL. Never part of member_view."""
+    remarks_schema(db)
+    items = []
+    for row in db.execute("SELECT * FROM deep_analysis_drafts WHERE state='done' AND subject=? ORDER BY created_at DESC LIMIT ?", (subject, limit)):
+        try:
+            note = json.loads(row['payload'])
+        except (TypeError, ValueError):
+            continue
+        items.append({'id': hashlib.sha256(('draft:' + row['source_ref']).encode()).hexdigest()[:16], 'kind': row['kind'], 'subject': row['subject'],
+                      'sourceUrl': row['source_url'], 'sourceTitle': row['source_title'] or '', 'publishedAt': row['created_at'],
+                      'releasedAt': row['released_at'], 'model': row['model'], 'draft': True, 'remarksUrl': row['remarks_url'], **short_headline(note)})
+    return items
 
 
 BACKFILL_ENV = 'RESEARCH_DEEP_BACKFILL_ROSTER'

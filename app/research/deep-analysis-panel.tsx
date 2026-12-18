@@ -2,18 +2,21 @@
 import { useEffect, useState } from "react";
 import type { Language } from "@/lib/research/data";
 import type { DeepAnalysis } from "@/lib/research/deep-analysis";
+import type { DeepAnalysisDraft } from "@/lib/research/deep-analysis-draft";
 import { formatDisplay, zoneLabel } from "@/lib/research/display-time";
 import MarketReactionView from "./market-reaction-view";
 import styles from "./deep-analysis-panel.module.css";
 import { useIdentitySignedIn } from "./identity-provider";
 import ProOverlay from "./pro-overlay";
+import { useOwnerAccount } from "./member-display-provider";
 
 type State = { status: "loading" } | { status: "locked" } | { status: "unavailable" } | { status: "ready"; items: DeepAnalysis[] };
 
 /** PRO deep analysis of earnings (by ticker) or U.S. indicators. */
 /** `embedded`: the analyses only, inside the stock page's 決算の深掘り section (owner, Dec 14: one deep-dive section at the bottom of the
  * page, below the news monitor). The section's own heading and results stand in for this panel's heading and 「何が変わったか」. */
-export default function DeepAnalysisPanel({ lang, ticker, kind, embedded = false }: { lang: Language; ticker?: string; kind: "earnings" | "indicator"; embedded?: boolean }) {
+/** `ownerDraft` (the MU page, owner, Dec 18): the owner accounts also see the draft written with the prepared remarks, below the published analysis. */
+export default function DeepAnalysisPanel({ lang, ticker, kind, embedded = false, ownerDraft = false }: { lang: Language; ticker?: string; kind: "earnings" | "indicator"; embedded?: boolean; ownerDraft?: boolean }) {
   const signedIn = useIdentitySignedIn();
   const [fetched, setState] = useState<State>({ status: "loading" });
   // Signed out: nothing, without asking the server (which would only answer 401).
@@ -47,10 +50,34 @@ export default function DeepAnalysisPanel({ lang, ticker, kind, embedded = false
   const items = state.items.filter(item => item.kind === kind && (!ticker || item.subject === ticker)).slice(0, 3);
   if (!items.length) return null;
   const format = (value: string) => formatDisplay(value, lang, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  if (embedded) return <div className={styles.embedded} data-deep-analysis="">{items.map(item => <DeepAnalysisArticle key={item.id} item={{ ...item, summary: null }} lang={lang} format={format} />)}</div>;
+  if (embedded) return <><div className={styles.embedded} data-deep-analysis="">{items.map(item => <DeepAnalysisArticle key={item.id} item={{ ...item, summary: null }} lang={lang} format={format} />)}</div>
+    {ownerDraft && ticker && <OwnerDraft lang={lang} ticker={ticker} format={format} />}</>;
   return <section className={styles.panel} aria-label={title}><span className={styles.badge}>PRO</span><h3>{title}</h3>
     {items.map(item => <DeepAnalysisArticle key={item.id} item={item} lang={lang} format={format} />)}
   </section>;
+}
+
+const DRAFT_LABEL = { ja: "下書き（説明原稿あり）", en: "Draft (with prepared remarks)" } as const;
+
+/** Owner accounts only (owner, Dec 18: 「考察を作り直したバージョンもみてみたい どっちも見ないと分からないから」): the same release analysed
+ * again with the prepared remarks, below the published analysis, in the same panel style. Members never ask for it, and the route answers
+ * 404 to anyone but the owner accounts (app/api/research/deep-analysis-draft/route.ts). */
+function OwnerDraft({ lang, ticker, format }: { lang: Language; ticker: string; format: (value: string) => string }) {
+  const owner = useOwnerAccount();
+  const [items, setItems] = useState<DeepAnalysisDraft[]>([]);
+  useEffect(() => {
+    if (!owner) return;
+    const controller = new AbortController();
+    fetch(`/api/research/deep-analysis-draft?${new URLSearchParams({ subject: ticker })}`, { cache: "no-store", signal: controller.signal })
+      .then(async response => setItems(response.ok ? ((await response.json()) as { items?: DeepAnalysisDraft[] }).items ?? [] : []))
+      .catch(() => { if (!controller.signal.aborted) setItems([]); });
+    return () => controller.abort();
+  }, [owner, ticker]);
+  if (!owner || !items.length) return null;
+  return <div className={styles.embedded} data-deep-analysis-draft="">
+    <span className={styles.badge}>{DRAFT_LABEL[lang]}</span>
+    {items.map(item => <DeepAnalysisArticle key={item.id} item={{ ...item, summary: null }} lang={lang} format={format} />)}
+  </div>;
 }
 
 /** The monitor's fixed headline (used when a model's headline fails its checks) says 決算 also for an indicator (owner, Dec 14: U.S. CPI). */

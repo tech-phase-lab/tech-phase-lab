@@ -75,6 +75,7 @@ function panel(signedIn) {
   const { default: ProOverlay } = load("../app/research/pro-overlay.tsx", { "next/link": { default: ({ href, children, ...rest }) => h("a", { href, ...rest }, children) } });
   return load("../app/research/deep-analysis-panel.tsx", {
     "./identity-provider": { useIdentitySignedIn: () => signedIn },
+    "./member-display-provider": { useOwnerAccount: () => false },
     "./pro-overlay": { default: ProOverlay },
     "./market-reaction-view": { default: () => null },
     "@/lib/research/display-time": displayTime,
