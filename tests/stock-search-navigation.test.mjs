@@ -57,7 +57,7 @@ test('typing replaces stale URL query, without adding one Back step per keystrok
 });
 test('a directly opened detail restores its selection and can return without leaving the site',async t=>{
  const h=harness(t,stockSearchUrl('VS','VST:2:NYSE'));await h.runSearch();assert.match(h.requests.at(-1).url,/ticker=VST/);
- h.nodes().find(n=>n.type==='button'&&[].concat(n.props.children).includes('検索結果')).props.onClick();h.render();assert.equal(h.url(),'/research/stocks?q=VS');
+ h.nodes().find(n=>n.type==='button'&&[].concat(n.props.children).includes('検索結果')).props.onClick();h.render();assert.equal(h.url(),'/research/stocks');
 });
 
 test('opening a stock folds the search away and starts the stock page at the top (owner, Nov 25)',async t=>{
@@ -87,33 +87,31 @@ test('the slim field: typing stays on the stock, × clears the field in place',a
  assert.equal(slim().props.value,'');
  assert.equal(new URL(h.url(),'https://example.test').searchParams.get('stock'),'VST:2:NYSE');
 });
-// Owner, Dec 18: 「左上の検索結果に戻ったら、調べた銘柄名も消してほしい」 (typing MU, opening Micron, then 「‹ 検索結果」 still showed "MU" in the field).
-// 「‹ 検索結果」 now shows the search field empty; the results, the address, the scroll position and everything else stay as they were.
-test('「‹ 検索結果」 empties the search field and keeps the results, address and scroll',async t=>{
+// Owner, Dec 19: 「下に検索結果あったら全く意味なくない？…テーマが表示されてる最初まで戻って欲しい」 (Dec 18 had emptied only the field and kept the
+// results under it). 「‹ 検索結果」 now goes to the first screen of the search: the field empty, no results, the themes showing, at the top.
+const backButton=h=>h.nodes().find(n=>n.type==='button'&&[].concat(n.props.children).includes('検索結果'));
+const themes=h=>h.nodes().find(n=>typeof n.type==='function'&&n.props?.onSelect&&'focus' in n.props);
+test('「‹ 検索結果」 goes back to the first screen with the themes',async t=>{
  const h=harness(t);await h.runSearch();
  const field=()=>h.nodes().find(n=>n.type==='input'&&!n.props.ref);
  const rows=()=>h.nodes().find(n=>Array.isArray(n.props?.results)&&n.props?.onSelect);
- assert.equal(field().props.value,'VS');
+ assert.equal(field().props.value,'VS');assert.equal(themes(h),undefined,'no themes while a search shows');
  h.open();assert.match(h.url(),/stock=VST/);
- const searches=h.requests.filter(r=>/[?&]q=/.test(r.url)).length;
- h.nodes().find(n=>n.type==='button'&&[].concat(n.props.children).includes('検索結果')).props.onClick();h.render();
- assert.equal(h.url(),'/research/stocks?q=VS','the address keeps the search (Back and reload find it)');
- assert.equal(window.scrollY,620,'the results at the same scroll position');
+ window.scrollY=300;backButton(h).props.onClick();h.render();
+ assert.equal(h.url(),'/research/stocks','the address of the first screen');
  assert.equal(field().props.value,'','the field is empty');
- assert.deepEqual(rows().props.results.map(e=>e.ticker),['VS','VST'],'the results stay');
- assert.equal(h.nodes().filter(n=>n.type==='div'&&n.props.hidden===true).length,0,'the results screen is showing');
- assert.equal(h.requests.filter(r=>/[?&]q=/.test(r.url)).length,searches,'no new search');
+ assert.equal(rows(),undefined,'no results under the field');
+ assert.ok(themes(h),'the themes are showing');
+ assert.equal(h.nodes().filter(n=>n.type==='div'&&n.props.hidden===true).length,0,'the stock page is closed');
  assert.equal(h.nodes().find(n=>n.type==='button'&&n.props['aria-label']==='入力を消す'),undefined,'no × beside an empty field');
- // Typing starts a new search from the empty field, as before.
+ assert.equal(window.scrollY,0,'at the top');
+ // Typing starts a new search from there, as before.
  field().props.onChange({target:{value:'N'}});h.render();
  assert.equal(field().props.value,'N');assert.equal(new URL(h.url(),'https://example.test').searchParams.get('q'),'N');
 });
-test('the field is emptied only by 「‹ 検索結果」: the browser Back and opening a stock again show the search as before',async t=>{
+test('the browser Back still returns to the results as they were',async t=>{
  const h=harness(t);await h.runSearch();
  const field=()=>h.nodes().find(n=>n.type==='input'&&!n.props.ref);
  h.open();h.history.back();h.render();
- assert.equal(h.url(),'/research/stocks?q=VS');assert.equal(field().props.value,'VS','the browser Back keeps the text');
- h.open();h.nodes().find(n=>n.type==='button'&&[].concat(n.props.children).includes('検索結果')).props.onClick();h.render();
- assert.equal(field().props.value,'');
- h.open();h.history.back();h.render();assert.equal(field().props.value,'VS','opening a stock again resets it');
+ assert.equal(h.url(),'/research/stocks?q=VS');assert.equal(field().props.value,'VS','the browser Back keeps the search');assert.equal(window.scrollY,620);
 });

@@ -113,9 +113,6 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
   const routeQuery = searchParams.get("q") ?? "";
   const routeSelection = searchParams.get("stock");
   const [query, setQuery] = useState(searchParams.get("q") ?? "");
-  // 「‹ 検索結果」 (owner, Dec 18: 「検索結果に戻ったら、調べた銘柄名も消してほしい」): the search field is shown empty on the way back, while the
-  // search itself (its results, the address and the scroll position) stays as it was. Typing or opening a stock shows the field's own text again.
-  const [fieldCleared, setFieldCleared] = useState<string | null>(null);
   // Opened from Theme Ranking (from=themes, owner Dec 6): a way back to the ranking with the genre picked there. Kept for this visit,
   // since the search rewrites the address as the visitor moves between the results and a stock.
   const [themeBack] = useState(() => themeReturnHref(searchParams.toString()));
@@ -164,7 +161,6 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
   const openThemeResult = useEffectEvent((entry: StockDirectoryEntry) => { void selectStock(entry); });
 
   function changeQuery(value: string) {
-    setFieldCleared(null);
     setQuery(value);
     window.history.replaceState(null, "", stockSearchUrl(value));
   }
@@ -200,12 +196,14 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
 
   useEffect(() => { restoreRoute(); }, [routeQuery, routeSelection, results]);
 
-  /** 「‹ 検索結果」: the results as they were (query, list, scroll position), the same as the browser's Back. */
+  /** 「‹ 検索結果」 (owner, Dec 19: 「テーマが表示されてる最初まで戻って欲しい」; Dec 18's empty field over the old results was not enough): the
+   * first screen of the search, as when the page is opened — the field empty, the themes showing, at the top. The browser's Back still
+   * finds the results as they were. */
   function showSearchResults() {
-    setFieldCleared(query);
-    if (stockSearchReturnPosition(window.history.state, query) !== null && routeSelection) { window.history.back(); return; }
-    window.history.replaceState(null, "", stockSearchUrl(query));
+    themeSelection.current = null;
     closeDetail();
+    changeQuery("");
+    window.requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: "instant" }));
   }
 
   useEffect(() => {
@@ -264,7 +262,6 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
   async function selectStock(entry: StockDirectoryEntry, navigate: boolean | CardQuote = true, searchQuery = query) {
     // From a result row the second argument is that row's quote (search-rows.tsx); from the route or a theme it is the navigate flag.
     const rowQuote = typeof navigate === "object" ? navigate : undefined;
-    setFieldCleared(null);
     if (typeof navigate === "object") navigate = true;
     setChosenQuote(rowQuote && rowQuote.price ? { ticker: entry.ticker, quote: rowQuote, at: Date.now() } : null);
     const key = `${entry.ticker}:${entry.cik}:${entry.exchange}`;
@@ -338,7 +335,6 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
   const asOfNote = asOf ? <time dateTime={asOf}>{asOfLabel(displayClock(asOf, lang), lang)}</time> : null;
   // The first screen (owner, Nov 26): nothing typed and no stock chosen. It fits one phone screen, so the page's footer is left out there.
   const start = !query.trim() && !detail && !profile && !errorMessage;
-  const fieldValue = fieldCleared !== null && fieldCleared === query ? "" : query;
   const openTicker = (ticker: string) => { themeSelection.current = ticker; changeQuery(ticker); };
   const slimValue = slimDraft && slimDraft.for === selectedTicker ? slimDraft.value : selectedTicker;
   const slimQuery = detail && slimOpen && slimValue.trim() && slimValue.trim().toUpperCase() !== selectedTicker ? slimValue.trim() : "";
@@ -411,10 +407,10 @@ export default function StockDirectory({ sectors, focus }: { sectors?: Record<st
         <h1 className={searchStyles.title}>{t("銘柄検索", "Stock search")}</h1>
         <div className={searchStyles.bar}>
           <span className={searchStyles.glass} aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m16 16 5 5" /></svg></span>
-          <input className={searchStyles.input} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} inputMode="search" value={fieldValue} onChange={(event) => { themeSelection.current = null; changeQuery(event.target.value); }} aria-label={t("米国株を検索", "Search U.S. stocks")} />
+          <input className={searchStyles.input} autoComplete="off" autoCapitalize="characters" autoCorrect="off" spellCheck={false} inputMode="search" value={query} onChange={(event) => { themeSelection.current = null; changeQuery(event.target.value); }} aria-label={t("米国株を検索", "Search U.S. stocks")} />
           {/* The placeholder (owner, Nov 26), drawn over the empty field so a slowly blinking caret can follow it; the field's own caret takes over on focus. */}
-          {!fieldValue && <span className={searchStyles.hint} aria-hidden="true">{t("会社名・ティッカー", "Company or ticker")}<i /></span>}
-          {fieldValue && <button type="button" className={searchStyles.clear} aria-label={t("入力を消す", "Clear")} onClick={() => { themeSelection.current = null; changeQuery(""); }}><svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg></button>}
+          {!query && <span className={searchStyles.hint} aria-hidden="true">{t("会社名・ティッカー", "Company or ticker")}<i /></span>}
+          {query && <button type="button" className={searchStyles.clear} aria-label={t("入力を消す", "Clear")} onClick={() => { themeSelection.current = null; changeQuery(""); }}><svg width="14" height="14" viewBox="0 0 12 12" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M3 3l6 6M9 3l-6 6" /></svg></button>}
         </div>
       </section>
 
