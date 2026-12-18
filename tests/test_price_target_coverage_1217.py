@@ -46,7 +46,8 @@ class UniverseCoverageTests(unittest.TestCase):
         self.assertEqual(sorted(set(theme) - UNIVERSE), [])
 
     def test_every_monitored_and_price_target_route_ticker_is_covered(self):
-        providers = {p['ticker'] for p in json.loads((ROOT / 'lib/research/providers.json').read_text())}
+        # Dec 18: the companies collected for the Research Note only (scope "notes") have no price-target route.
+        providers = {p['ticker'] for p in json.loads((ROOT / 'lib/research/providers.json').read_text()) if p.get('scope') != 'notes'}
         self.assertEqual(sorted(providers - UNIVERSE), [])
         for source in signals.SOURCES:
             if source['id'] in signals.PRICE_TARGET_SOURCE_IDS:

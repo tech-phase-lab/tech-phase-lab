@@ -49,7 +49,7 @@ def feeds():
 
 
 def roster():
-    return [p['ticker'] for p in monitor.PROVIDERS.values() if p.get('scope') != 'earnings']
+    return [p['ticker'] for p in monitor.PROVIDERS.values() if not p.get('scope')]  # the research roster: no earnings / notes scope
 
 
 WATCHED = frozenset(roster())

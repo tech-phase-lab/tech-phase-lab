@@ -10,9 +10,11 @@ test("Dec 8: comparison-only names are suggested without joining the monitor ros
   const added = ["SMCI", "CIEN", "WDC", "SNPS", "CDNS", "NET", "DDOG", "APP", "TXN", "ADI"];
   for (const ticker of added) {
     assert.ok(byTicker[ticker]?.name, ticker);
-    assert.ok(!providers.some(p => p.ticker === ticker), `${ticker} stays out of providers.json`);
+    // Dec 18: SMCI, CIEN, SNPS and CDNS joined providers.json for the Research Note only (scope "notes"), not the monitor roster.
+    assert.ok(!providers.some(p => p.ticker === ticker && p.scope !== "notes"), `${ticker} stays out of the monitor roster`);
   }
-  assert.equal(comparisonCatalog.length, providers.length + added.length);
+  const roster = providers.filter(p => p.scope !== "notes");
+  assert.equal(comparisonCatalog.length, roster.length + added.length);
   assert.equal(new Set(comparisonCatalog.map(c => c.ticker)).size, comparisonCatalog.length);
 });
 

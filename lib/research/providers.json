@@ -1954,11 +1954,24 @@
         "limit": 40
       }
     ],
+    "parallelSources": [
+      {
+        "url": "https://ir.kla.com/news-events/press-releases/rss",
+        "format": "rss",
+        "label": "KLA press releases RSS",
+        "minPollSeconds": 600
+      }
+    ],
     "allowedHosts": [
       "data.sec.gov",
+      "ir.kla.com",
       "www.sec.gov"
     ],
     "articleRules": [
+      {
+        "host": "ir.kla.com",
+        "pattern": "^/news-events/press-releases/detail/\\d+/[^/]+/?$"
+      },
       {
         "host": "www.sec.gov",
         "pattern": "^/Archives/edgar/data/319201/.+"
@@ -1985,11 +1998,24 @@
         "limit": 40
       }
     ],
+    "parallelSources": [
+      {
+        "url": "https://www.intc.com/news-events/press-releases/rss",
+        "format": "rss",
+        "label": "Intel press releases RSS",
+        "minPollSeconds": 600
+      }
+    ],
     "allowedHosts": [
       "data.sec.gov",
+      "www.intc.com",
       "www.sec.gov"
     ],
     "articleRules": [
+      {
+        "host": "www.intc.com",
+        "pattern": "^/news-events/press-releases/detail/\\d+/[^/]+/?$"
+      },
       {
         "host": "www.sec.gov",
         "pattern": "^/Archives/edgar/data/50863/.+"
@@ -2233,14 +2259,566 @@
         "limit": 40
       }
     ],
+    "parallelSources": [
+      {
+        "url": "https://investors.snowflake.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "Snowflake investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
     "allowedHosts": [
       "data.sec.gov",
+      "investors.snowflake.com",
       "www.sec.gov"
     ],
     "articleRules": [
       {
+        "host": "investors.snowflake.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      {
         "host": "www.sec.gov",
         "pattern": "^/Archives/edgar/data/1640147/.+"
+      }
+    ]
+  },
+  {
+    "ticker": "SMCI",
+    "name": "Super Micro Computer",
+    "sector": "servers",
+    "scope": "notes",
+    "indexUrl": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001375365&type=8-K&owner=exclude&count=40&output=atom",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0001375365.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0001375365",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "parallelSources": [
+      {
+        "url": "https://ir.supermicro.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "Super Micro Computer investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "ir.supermicro.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "ir.supermicro.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/1375365/.+"
+      }
+    ]
+  },
+  {
+    "ticker": "CSCO",
+    "name": "Cisco",
+    "sector": "networking",
+    "scope": "notes",
+    "indexUrl": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000858877&type=8-K&owner=exclude&count=40&output=atom",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0000858877.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0000858877",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "parallelSources": [
+      {
+        "url": "https://investor.cisco.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "Cisco investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "investor.cisco.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "investor.cisco.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/858877/.+"
+      }
+    ]
+  },
+  {
+    "ticker": "CIEN",
+    "name": "Ciena",
+    "sector": "photonics",
+    "scope": "notes",
+    "indexUrl": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000936395&type=8-K&owner=exclude&count=40&output=atom",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0000936395.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0000936395",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "parallelSources": [
+      {
+        "url": "https://investor.ciena.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "Ciena investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "investor.ciena.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "investor.ciena.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/936395/.+"
+      }
+    ]
+  },
+  {
+    "ticker": "SNPS",
+    "name": "Synopsys",
+    "sector": "semiconductors",
+    "scope": "notes",
+    "indexUrl": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000883241&type=8-K&owner=exclude&count=40&output=atom",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0000883241.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0000883241",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "parallelSources": [
+      {
+        "url": "https://investor.synopsys.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "Synopsys investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "investor.synopsys.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "investor.synopsys.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/883241/.+"
+      }
+    ]
+  },
+  {
+    "ticker": "CDNS",
+    "name": "Cadence Design Systems",
+    "sector": "semiconductors",
+    "scope": "notes",
+    "indexUrl": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000813672&type=8-K&owner=exclude&count=40&output=atom",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0000813672.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0000813672",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "parallelSources": [
+      {
+        "url": "https://investor.cadence.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "Cadence Design Systems investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "investor.cadence.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "investor.cadence.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/813672/.+"
+      }
+    ]
+  },
+  {
+    "ticker": "ENTG",
+    "name": "Entegris",
+    "sector": "semiconductors",
+    "scope": "notes",
+    "indexUrl": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001101302&type=8-K&owner=exclude&count=40&output=atom",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0001101302.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0001101302",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "parallelSources": [
+      {
+        "url": "https://investor.entegris.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "Entegris investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "investor.entegris.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "investor.entegris.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/1101302/.+"
+      }
+    ]
+  },
+  {
+    "ticker": "RMBS",
+    "name": "Rambus",
+    "sector": "semiconductors",
+    "scope": "notes",
+    "indexUrl": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000917273&type=8-K&owner=exclude&count=40&output=atom",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0000917273.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0000917273",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "parallelSources": [
+      {
+        "url": "https://investor.rambus.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "Rambus investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "investor.rambus.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "investor.rambus.com",
+        "pattern": "^/press-releases/press-release-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/917273/.+"
+      }
+    ]
+  },
+  {
+    "ticker": "GLW",
+    "name": "Corning",
+    "sector": "photonics",
+    "scope": "notes",
+    "indexUrl": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0000024741&type=8-K&owner=exclude&count=40&output=atom",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0000024741.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0000024741",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "parallelSources": [
+      {
+        "url": "https://investor.corning.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "Corning investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "investor.corning.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "investor.corning.com",
+        "pattern": "^/news-and-events/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/24741/.+"
+      }
+    ]
+  },
+  {
+    "ticker": "P",
+    "name": "Everpure",
+    "sector": "storage",
+    "scope": "notes",
+    "indexUrl": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001474432&type=8-K&owner=exclude&count=40&output=atom",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0001474432.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0001474432",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "parallelSources": [
+      {
+        "url": "https://investor.everpuredata.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "Everpure investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "investor.everpuredata.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "investor.everpuredata.com",
+        "pattern": "^/news-and-events/press-releases/press-release-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/1474432/.+"
+      }
+    ]
+  },
+  {
+    "ticker": "NTAP",
+    "name": "NetApp",
+    "sector": "storage",
+    "scope": "notes",
+    "indexUrl": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001002047&type=8-K&owner=exclude&count=40&output=atom",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0001002047.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0001002047",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "parallelSources": [
+      {
+        "url": "https://investors.netapp.com/feed/PressRelease.svc/GetPressReleaseList?LanguageId=1&bodyType=1&pressReleaseDateFilter=3&pageSize=20&pageNumber=0&includeTags=true&year=-1",
+        "format": "news-json",
+        "label": "NetApp investor press releases (Q4 JSON)",
+        "itemsKey": "GetPressReleaseListResult",
+        "urlKey": "LinkToDetailPage",
+        "titleKey": "Headline",
+        "dateKey": "PressReleaseDate",
+        "bodyKey": "Body",
+        "minPollSeconds": 600
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "investors.netapp.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "investors.netapp.com",
+        "pattern": "^/news/news-details/\\d{4}/[^/]+/(?:default\\.aspx)?$"
+      },
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/1002047/.+"
+      }
+    ]
+  },
+  {
+    "ticker": "EQIX",
+    "name": "Equinix",
+    "sector": "ai-cloud",
+    "scope": "notes",
+    "indexUrl": "https://www.sec.gov/cgi-bin/browse-edgar?action=getcompany&CIK=0001101239&type=8-K&owner=exclude&count=40&output=atom",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0001101239.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0001101239",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "parallelSources": [
+      {
+        "url": "https://investor.equinix.com/news-events/press-releases/rss",
+        "format": "rss",
+        "label": "Equinix press releases RSS",
+        "minPollSeconds": 600
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "investor.equinix.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "investor.equinix.com",
+        "pattern": "^/news-events/press-releases/detail/\\d+/[^/]+/?$"
+      },
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/1101239/.+"
       }
     ]
   }

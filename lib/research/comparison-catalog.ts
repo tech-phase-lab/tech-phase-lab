@@ -21,7 +21,9 @@ const comparisonOnly: { ticker: string; name: string }[] = [
   { ticker: "DDOG", name: "Datadog" }, { ticker: "APP", name: "AppLovin" }, { ticker: "TXN", name: "Texas Instruments" },
   { ticker: "ADI", name: "Analog Devices" },
 ];
-export const comparisonCatalog: ComparisonCompany[] = [...providers, ...comparisonOnly.filter(c => !providers.some(p => p.ticker === c.ticker))].map(p => {
+// Dec 18: companies collected for the Research Note only (scope "notes") are not suggested on that account.
+const catalogProviders = providers.filter(p => (p as { scope?: string }).scope !== "notes");
+export const comparisonCatalog: ComparisonCompany[] = [...catalogProviders, ...comparisonOnly.filter(c => !catalogProviders.some(p => p.ticker === c.ticker))].map(p => {
   const peer = groups[p.ticker] || p.ticker;
   const [ja, en] = cautions[peer] || ["買収・売却、為替、一時損益、顧客集中、株式報酬の影響は原資料で追加確認が必要です。", "Review acquisitions, disposals, FX, one-offs, customer concentration and stock-based compensation in the filings."];
   return { ticker: p.ticker, name: p.name, peer, caution: { ja, en } };

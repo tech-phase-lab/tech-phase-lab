@@ -202,7 +202,7 @@ def universe(config=None, value_check=VALUE_CHECK_FILE, providers=PROVIDERS_FILE
         tech = list(json.loads(Path(value_check).read_text(encoding='utf-8'))['tech'])
     except (OSError, ValueError, KeyError, TypeError):
         pass
-    watched = [p['ticker'] for p in json.loads(Path(providers).read_text(encoding='utf-8')) if p.get('scope') != 'earnings']
+    watched = [p['ticker'] for p in json.loads(Path(providers).read_text(encoding='utf-8')) if not p.get('scope')]
     return sorted(set(tech) | set(watched) | set(config.get('extra', [])))
 
 

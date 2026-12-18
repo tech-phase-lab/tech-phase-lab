@@ -321,7 +321,7 @@ def notice_action(db, payload, action, now=None):
 @lru_cache(maxsize=1)
 def monitored_news_tickers():
     registry = json.loads((Path(__file__).resolve().parents[2] / 'lib/research/providers.json').read_text())
-    return tuple(p['ticker'] for p in registry if p.get('scope') != 'earnings')
+    return tuple(p['ticker'] for p in registry if not p.get('scope'))  # the research roster: no earnings / notes scope
 
 
 def validate_preferences(value):
