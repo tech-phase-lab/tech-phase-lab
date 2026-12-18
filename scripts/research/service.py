@@ -1349,7 +1349,7 @@ class AutomaticMonitor:
         # PRO analysis by RESEARCH_DEEP_MODEL; idle unless configured.
         while not self.stop_event.is_set():
             try:
-                if deep_analysis.run_once(self.db_path) == 'idle':
+                if deep_analysis.run_once(self.db_path) == 'idle' and deep_analysis.regenerate_once(self.db_path) == 'idle':  # Dec 18: once per listed ref
                     if deep_analysis.retry_old_holds(self.db_path) == 'idle':  # flag-gated one-off; idle otherwise
                         if deep_analysis.backfill_roster(self.db_path) == 'idle':  # flag-gated one-off (roster releases without an analysis)
                             deep_analysis.repair_headlines(self.db_path)  # flag-gated one-off (Dec 15: long stored headlines)

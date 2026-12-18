@@ -265,11 +265,18 @@ TABLE_HEADING = re.compile(r'(?:three|six|nine|twelve) months ended|\(unaudited\
 KEEP_LINE = re.compile(r'[$€£¥]\s*\d|\d\s*(?:%|percent|million|billion|trillion)|\b(?:outlook|guidance|expects?|forecast|quarter|revenue|margin)\b', re.I)
 
 
+def sec_spacing(text):
+    """The spaces an SEC exhibit's extracted text loses between inline runs, put back: "RESULTS FOR THEFIRST QUARTER" and
+    "Highlights•Revenue of" (Micron's EX-99.1, Dec 17 2026: the analysis was written from that glued text). Nothing else changes."""
+    text = re.sub(r'\b(THE|The|the)(FIRST|SECOND|THIRD|FOURTH|First|Second|Third|Fourth)(?=[ -]+(?:QUARTER|Quarter|quarter)\b)', r'\1 \2', text)
+    return re.sub(r'(?<=\S)•(?=\S)', ' • ', text)
+
+
 def trim_release(body):
     """The release without its boilerplate lines, plus what was removed: {'before', 'after', 'removedLines', 'removedChars', 'estTokensRemoved'}.
     Table cells, unit headers and every line with a figure or an outlook word are kept (a scaled figure needs its unit header); a table
     heading that only repeats the line just above it is dropped."""
-    lines = body.split('\n')
+    lines = sec_spacing(body).split('\n')
     kept, removed, previous = [], 0, None
     for line in lines:
         text = line.strip()
@@ -984,6 +991,14 @@ def same_release_done(db, row, reference):
                            (row['subject'], (seen - timedelta(days=2)).isoformat(), (seen + timedelta(days=2)).isoformat())).fetchone())
 
 
+def request_payload(source, model):
+    return {'model': model, 'store': False, 'max_output_tokens': 6000, 'instructions': POLICY,
+            'prompt_cache_key': 'tech-phase-deep-analysis-v%d' % VERSION,
+            'text': {'format': {'type': 'json_schema', 'name': 'deep_analysis', 'strict': True, 'schema': response_schema()}},
+            'input': json.dumps({'kind': source['kind'], 'subject': source['subject'], 'title': sec_spacing(source['title'] or ''),
+                                 'evidenceExcerpts': source['excerpts']}, ensure_ascii=False)}
+
+
 def run_once(path, transport=None, env=None, now=None, reference=None, only_ref=None, fresh=False):
     """Analyse at most one due source. Returns 'idle', 'done' or 'retry'. `only_ref` is the one-off retry of an old hold: that source only,
     one attempt (a failure goes straight back to held, now with its recorded reasons), and a result is dated to the release, not to today."""
@@ -1045,11 +1060,7 @@ def run_once(path, transport=None, env=None, now=None, reference=None, only_ref=
         attempts = db.execute('SELECT attempts FROM deep_analyses WHERE source_ref=?', (source['ref'],)).fetchone()[0]
     # The fixed part comes first and never changes between calls (instructions, then the cache key), so the provider's prompt cache can
     # serve it; everything that differs per release is in `input`, last.
-    payload = {'model': model, 'store': False, 'max_output_tokens': 6000, 'instructions': POLICY,
-               'prompt_cache_key': 'tech-phase-deep-analysis-v%d' % VERSION,
-               'text': {'format': {'type': 'json_schema', 'name': 'deep_analysis', 'strict': True, 'schema': response_schema()}},
-               'input': json.dumps({'kind': source['kind'], 'subject': source['subject'], 'title': source['title'],
-                                    'evidenceExcerpts': source['excerpts']}, ensure_ascii=False)}
+    payload = request_payload(source, model)
     trim = source.get('trim') or {}
     received = False
     try:
@@ -1292,7 +1303,10 @@ def diagnostics(db, now=None):
     except Exception:
         roster = []
     return {'configured': configuration() is not None, 'callsLast24h': used_today(db, now), 'states': states,
-            'failures': failures, 'version': VERSION, 'notDone': pending, 'published': published, 'roster': roster, 'cost': cost, **({'oldRetry': old_retry} if old_retry else {})}
+            'failures': failures, 'version': VERSION, 'notDone': pending, 'published': published, 'roster': roster, 'cost': cost, **({'oldRetry': old_retry} if old_retry else {}),
+            # Dec 18: the once-only regenerations and how each ended (refs shortened, no text)
+            **({'regenerated': regenerated} if (regenerated := [{'ref': r[0][:16], 'outcome': r[1], 'at': r[2]} for r in db.execute(
+                'SELECT source_ref,outcome,at FROM deep_old_retries WHERE marker=?', (REGENERATE_MARKER,))]) else {})}
 
 
 OLD_RETRY_ENV = 'RESEARCH_DEEP_RETRY_OLD_HOLDS'
@@ -1334,7 +1348,69 @@ def retry_old_holds(path, transport=None, env=None, now=None):
     return outcome
 
 
+# Once-only regenerations of a published analysis (Dec 18): MU FQ1 FY27 was written from the glued SEC text and lost its cash-flow section
+# and two scenarios to the checks. Each ref is attempted once (deep_old_retries under REGENERATE_MARKER); the published analysis stays as it is
+# until a new one passes, and keeps its publication time (no alert, no "new" analysis).
+REGENERATE = ('event:8768:bc375f0092fd125b3b2d5f2627102c69c0da9ab70fb6dba001d0fc44a4354c8e',)
+REGENERATE_MARKER = 'regenerate-2026-12-18'
+
+
+def regenerate_once(path, transport=None, env=None, now=None, refs=REGENERATE):
+    """One call for the next listed ref not yet attempted. Returns 'idle' (nothing to do or no budget), 'replaced' or the reason it kept the
+    published analysis ('rejected', 'source-unavailable', 'not-done')."""
+    config = configuration(env)
+    if not config:
+        return 'idle'
+    key, model, limit = config
+    now = time.time() if now is None else now
+    with connect(path) as db:
+        if used_today(db, now) >= limit - earnings_reserve(limit):
+            return 'idle'
+        done = {r[0] for r in db.execute('SELECT source_ref FROM deep_old_retries WHERE marker=?', (REGENERATE_MARKER,))}
+        ref = next((r for r in refs if r not in done), None)
+        if ref is None:
+            return 'idle'
+        # recorded before the call, so a restart never repeats it
+        db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)', (ref, REGENERATE_MARKER, now, 'started'))
+        saved = db.execute("SELECT state FROM deep_analyses WHERE source_ref=?", (ref,)).fetchone()
+        sources = [] if saved is None or saved['state'] != 'done' else (
+            [row for row in earnings_sources(db, datetime.fromtimestamp(now, timezone.utc)) if row['ref'] == ref] or stored_earnings_source(db, ref))
+        if sources:
+            db.execute('INSERT INTO deep_analysis_calls VALUES(?,?,?,0)', (now, ref, model))
+    outcome = 'not-done' if saved is None or saved['state'] != 'done' else 'source-unavailable'
+    if sources:
+        source = sources[0]
+        transport = transport or (lambda payload, api_key: brief_generator.request_response(payload, api_key, timeout=REQUEST_TIMEOUT_SECONDS))
+        try:
+            response = transport(request_payload(source, model), key)
+            with connect(path) as db:
+                llm_cost.record(db, 'deep-analysis', ref, model, response, now=now,
+                                chars_before=(source.get('trim') or {}).get('before'), chars_sent=(source.get('trim') or {}).get('after'))
+            if response.get('status') != 'completed':
+                raise ValueError('incomplete')
+            headline_failed = []
+            note = bind(json.loads(brief_generator.output_text(response)), source['excerpts'],
+                        diagnose=lambda kind, reason, item, quote: (log_rejected(source, kind, reason, item, quote), save_rejected(path, source, kind, reason, item, quote)),
+                        headline_failed=headline_failed)
+            if headline_failed:
+                better = reask_headline(path, ref, source['subject'], source['kind'], note, headline_failed[0], model, key, transport, limit, now)
+                if better is not None:
+                    note['headline'] = better
+            with connect(path) as db:
+                db.execute('UPDATE deep_analysis_calls SET ok=1 WHERE source_ref=? AND at=?', (ref, now))
+                db.execute("UPDATE deep_analyses SET payload=?,model=?,version=? WHERE source_ref=? AND state='done'",
+                           (json.dumps(note, ensure_ascii=False), model, VERSION, ref))
+            outcome = 'replaced'
+        except Exception as exc:  # noqa: BLE001 - any failure keeps the published analysis
+            outcome = 'rejected:' + (str(exc) if isinstance(exc, ValueError) else type(exc).__name__)[:60]
+    with connect(path) as db:
+        db.execute('UPDATE deep_old_retries SET outcome=? WHERE source_ref=? AND marker=?', (outcome, ref, REGENERATE_MARKER))
+    print(json.dumps({'event': 'deep-analysis-regenerate', 'ref': ref[:24], 'outcome': outcome}), flush=True)
+    return outcome
+
+
 BACKFILL_ENV = 'RESEARCH_DEEP_BACKFILL_ROSTER'
+
 BACKFILL_MARKER = 'roster-backfill-2026-11-15'
 BACKFILL_LOOKBACK = timedelta(days=120)
 
