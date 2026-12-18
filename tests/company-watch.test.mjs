@@ -5,7 +5,7 @@ import {companyWatches,companyWatchForMember,watchMetricValue} from '../lib/rese
 const pro={status:'signed-in',plan:'pro',accessExpiresAt:200};
 test('every non-MU monitored company has its own complete bilingual earnings page',()=>{
  // Earnings-only companies (Oct 11) have no watch page; they appear in the calendar only.
- const providers=JSON.parse(fs.readFileSync(new URL('../lib/research/providers.json',import.meta.url))).filter(x=>x.scope!=='earnings');
+ const providers=JSON.parse(fs.readFileSync(new URL('../lib/research/providers.json',import.meta.url))).filter(x=>!x.scope);
  assert.deepEqual(companyWatches.map(x=>x.ticker).sort(),providers.map(x=>x.ticker).filter(x=>x!=='MU').sort());
  assert.equal(new Set(companyWatches.map(x=>x.ticker)).size,21);
  for(const x of companyWatches){

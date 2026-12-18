@@ -11,6 +11,12 @@ NAMES = {
     'Bloom Energy': 'ブルーム・エナジー', 'Alphabet': 'アルファベット', 'Oracle': 'オラクル', 'Lumentum': 'ルメンタム',
     'Astera Labs': 'アステラ・ラボ', 'Applied Optoelectronics': 'アプライド・オプトエレクトロニクス',
     'Applied Materials': 'アプライド・マテリアルズ',
+    # Dec 18 (owner approved the Research Note's new official sources): the companies added to providers.json and the SEC-only ones whose
+    # newsrooms are now read.
+    'Super Micro Computer': 'スーパー・マイクロ・コンピューター', 'Cisco': 'シスコ', 'Ciena': 'シエナ', 'Synopsys': 'シノプシス',
+    'Cadence Design Systems': 'ケイデンス・デザイン・システムズ', 'Entegris': 'インテグリス', 'Rambus': 'ラムバス', 'Corning': 'コーニング',
+    'Everpure': 'エバーピュア', 'NetApp': 'ネットアップ', 'Equinix': 'エクイニクス', 'Intel': 'インテル', 'KLA': 'KLA',
+    'Snowflake': 'スノーフレイク',
 }
 
 

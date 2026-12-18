@@ -732,7 +732,8 @@ def collected_releases(db, reference, stats=None, undecided=None):
     from urllib.parse import urlsplit
     if not (_table(db, 'release_events') and _table(db, 'sources') and _table(db, 'source_revisions')):
         return []
-    tickers = [t for t, provider in monitor.PROVIDERS.items() if provider.get('scope') == 'earnings']
+    # Dec 18: and the companies collected for the Research Note only (scope "notes").
+    tickers = [t for t, provider in monitor.PROVIDERS.items() if provider.get('scope') in ('earnings', 'notes')]
     if not tickers:
         return []
     stats = {} if stats is None else stats

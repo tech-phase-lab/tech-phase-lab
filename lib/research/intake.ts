@@ -1,8 +1,9 @@
 import registry from "./providers.json" with { type: "json" };
 
 /** The research roster (監視22銘柄). Companies marked scope "earnings" are
- * monitored only for earnings results (owner, Oct 11) and stay off these lists. */
-export const providers = registry.filter(p => (p as { scope?: string }).scope !== "earnings");
+ * monitored only for earnings results (owner, Oct 11) and stay off these lists; scope "notes" (Dec 18) are collected for the
+ * Research Note only and appear on no list. */
+export const providers = registry.filter(p => !(p as { scope?: string }).scope);
 export const earningsOnlyProviders = registry.filter(p => (p as { scope?: string }).scope === "earnings");
 export const providerByTicker = Object.fromEntries(providers.map(p => [p.ticker, p]));
 export const sectorNames: Record<string, string> = {

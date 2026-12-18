@@ -79,7 +79,7 @@ class OwnershipDataTest(unittest.TestCase):
     def test_universe_is_value_check_tech_plus_watched(self):
         config = od.load_config()
         tickers = od.universe(config, value_check=ROOT / 'missing.json')
-        watched = [p['ticker'] for p in json.loads((ROOT / 'lib/research/providers.json').read_text()) if p.get('scope') != 'earnings']
+        watched = [p['ticker'] for p in json.loads((ROOT / 'lib/research/providers.json').read_text()) if not p.get('scope')]
         self.assertEqual(len(watched), 22)
         self.assertTrue(set(watched) <= set(tickers))
         self.assertTrue(set(config['tech']) <= set(tickers))

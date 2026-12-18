@@ -38,7 +38,10 @@ class EarningsOnlyScopeTests(unittest.TestCase):
     def test_the_research_roster_stays_at_22_and_names_are_not_matched(self):
         scoped = {ticker for ticker, provider in monitor.PROVIDERS.items() if provider.get('scope') == 'earnings'}
         self.assertEqual(scoped, ADDED)
-        self.assertEqual(len(monitor.PROVIDERS) - len(scoped), 22)
+        # Dec 18: the companies collected for the Research Note only (scope "notes") are not on the roster either.
+        notes = {ticker for ticker, provider in monitor.PROVIDERS.items() if provider.get('scope') == 'notes'}
+        self.assertEqual(len(monitor.PROVIDERS) - len(scoped) - len(notes), 22)
+        self.assertFalse(notes & set(signals.ALIASES))
         self.assertFalse(ADDED & set(signals.ALIASES))
         self.assertEqual(signals.match_companies('Apple and Amazon unveil products', list(signals.ALIASES)), {})
 

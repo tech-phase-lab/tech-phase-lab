@@ -118,7 +118,7 @@ test("a company's own plain capital-spending line, a utility's including nuclear
 test("the patrol's rotation: about 300 pickable companies, the 50 tech names included, ten comparisons a day, every company within two weeks", () => {
   const all = new Set(PRO_CHECK_ROTATION.flat());
   assert.ok(all.size >= 300, String(all.size));
-  for (const p of providers) assert.ok(all.has(p.ticker), p.ticker);
+  for (const p of providers) if (p.scope !== "notes") assert.ok(all.has(p.ticker), p.ticker);  // Dec 18: Research Note-only companies are not in it
   for (const t of ["JPM", "BRK-B", "BRK-A", "BF-B", "O", "NEE", "TM", "HSBC", "RDDT", "ASTS", "IREN"]) assert.ok(all.has(t), t);
   assert.ok(PRO_CHECK_ROTATION.every(c => c.length >= 2 && c.length <= 3 && new Set(c).size === c.length));
   assert.equal(PRO_CHECK_ROTATION_PER_DAY, 10);
