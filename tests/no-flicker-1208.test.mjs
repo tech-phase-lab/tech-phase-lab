@@ -155,7 +155,8 @@ test("membership display changes are transitions, so an answer that lands while 
   assert.match(source, /const setPlan = later\(setPlanNow\), setOwner = later\(setOwnerNow\), setOwnerMode = later\(setOwnerModeNow\), setOwnerAccount = later\(setOwnerAccountNow\);/);
   assert.match(source, /const setSettled = later\(setSettledNow\), setPaymentNotice = later\(setPaymentNoticeNow\);/);
   // Nothing sets the display directly (outside a transition).
-  assert.equal(source.match(/set(Plan|Owner|OwnerMode|OwnerAccount|Settled|PaymentNotice)Now\(/g)?.length ?? 0, 0);
+  assert.match(source, /const setVerified = later\(setVerifiedNow\);/);
+  assert.equal(source.match(/set(Plan|Owner|OwnerMode|OwnerAccount|Settled|PaymentNotice|Verified)Now\(/g)?.length ?? 0, 0);
 });
 
 test("lists: a visitor known from the first HTML is not shown an empty list before this device's lists are read", () => {

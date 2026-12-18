@@ -34,7 +34,7 @@ export { default as Desk, toggleReaction, BANNER_DELAY_MS, BANNER_SHOW_MS, TYPE_
         b.onLoad({ filter: /.*/, namespace: "stub" }, args => ({ loader: "js", contents: args.path === "next/image"
           ? "import React from 'react';export default function Image(p){return React.createElement('img',{src:p.src,alt:p.alt})}"
           : args.path === "next/link" ? "import React from 'react';export default function Link(p){return React.createElement('a',{href:p.href},p.children)}"
-          : "const none=()=>null;export default none;export const useRouter=()=>({}),usePathname=()=>'/',useResearchLanguage=()=>['ja',()=>{}],useOwnerMode=()=>false,useMemberSettled=()=>true,useIdentityRefresh=()=>async()=>{};" }));
+          : "const none=()=>null;export default none;export const useRouter=()=>({}),usePathname=()=>'/',useResearchLanguage=()=>['ja',()=>{}],useOwnerMode=()=>false,useMemberSettled=()=>true,useMemberVerified=()=>true,useIdentityRefresh=()=>async()=>{};" }));
         b.onLoad({ filter: /\.css$/ }, () => ({ contents: "export default new Proxy({}, {get: (_, key) => key})", loader: "js" }));
       } }],
     });

@@ -218,6 +218,9 @@
 /* First paint before hydration: the last verified owner/PRO state (set by an inline script) shows the gold label and reload ring at once. */
 .hintOwner, .hintPro, .hintRing { display:none; }
 :global(html[data-member-hint="owner"]) .hintOwner, :global(html[data-member-hint="pro"]) .hintPro { display:inline-flex; gap:5px; }
+/* Before hydration the owner label is drawn only from a memory the check confirmed within the hour (data-member-checked, Dec 18). */
+.hintHold { visibility:hidden; }
+:global(html[data-member-checked]) .hintHold { visibility:visible; }
 :global(html[data-member-hint]) .hintRing { display:grid; }
 :global(html[data-member-hint]) .hintHide { display:none; }
 :global(html[data-member-hint]) .sub { color:var(--gold); }

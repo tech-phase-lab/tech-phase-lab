@@ -27,7 +27,8 @@ test("the owner's post box keeps its final size while the editor loads, and befo
   assert.match(css, /@media\(max-width:359px\)\{\.editorSlot\{min-height:311px\}\.slot\{height:311px\}\}/);
   assert.match(css, /:global\(html\[data-member-hint="owner"\]\) \.hinted\{display:block\}/, 'shown before hydration only on the owner\'s device');
   assert.match(composer, /<div className=\{styles\.editorSlot\}><DeskTextEditor label="ひとりごとの本文"/);
-  assert.match(columns, /steadyOwner \? <SteadyNoteComposer onPublished=\{published\} \/> : !settled && <div className=\{`\$\{composerStyles\.slot\} \$\{composerStyles\.hinted\}`\} aria-hidden="true" \/>/);
+  // Dec 18: a remembered owner view holds the same frame until this page's check confirms it (tests/desk-open-no-flash-1218.test.mjs).
+  assert.match(columns, /steadyOwner \? ownerBox \? <SteadyNoteComposer onPublished=\{published\} \/> : <div className=\{composerStyles\.slot\} aria-hidden="true" \/> : !settled && <div className=\{`\$\{composerStyles\.slot\} \$\{composerStyles\.hinted\}`\} aria-hidden="true" \/>/);
 });
 
 test('the notes arrive with their reaction counts, on the server and in the browser', async () => {

@@ -19,7 +19,7 @@ import { preloadReactions, type ReactionCounts } from "../desk/reaction-state";
 import { nextSteadyOwner, useNewNoteId } from "../desk/use-minute";
 import NoteComposer from "../notes/composer";
 import composerStyles from "../notes/composer.module.css";
-import { useMemberDisplay, useMemberSettled, useOwnerMode } from "../member-display-provider";
+import { useMemberDisplay, useMemberSettled, useMemberVerified, useOwnerMode } from "../member-display-provider";
 import { ownerDevice, preloadDeskEditor } from "../desk/editor-preload";
 // The owner's device starts the post box's editor as soon as this page's code arrives (speed, Dec 9), not when the box first renders.
 if (ownerDevice()) preloadDeskEditor();
@@ -32,6 +32,8 @@ export default function ColumnsPage({ initialKind = "all", initial, postId }: { 
   const ownerMode = useOwnerMode();
   const settled = useMemberSettled();
   const steadyOwner = useSteadyOwnerMode(ownerMode, settled);
+  const verified = useMemberVerified();
+  const ownerBox = useConfirmedOwnerBox(steadyOwner, verified);
   const [result, setResult] = useState<Result>(initial ?? { items: [], access: "", status: "loading" });
   const latest = useRef(result);
   useEffect(() => { latest.current = result; }, [result]);
@@ -102,7 +104,9 @@ export default function ColumnsPage({ initialKind = "all", initial, postId }: { 
     {initialKind === "qa" && <nav className={questionStyles.views} aria-label={ja ? "質問メニュー" : "Question views"}><Link href="/research/qa">{ja ? "みんなの質問" : "Questions"}</Link><span aria-current="page">{ja ? "公開された回答" : "Published answers"}</span></nav>}
     {/* Before the membership display has started, the owner's post box is a frame of its final size (shown only on a device whose
         last check was the owner's, by the hint set before the first paint), so the notes do not jump down when it appears (Nov 18). */}
-    {initialKind === "notes" && (steadyOwner ? <SteadyNoteComposer onPublished={published} /> : !settled && <div className={`${composerStyles.slot} ${composerStyles.hinted}`} aria-hidden="true" />)}
+    {/* A remembered owner view holds the box as that empty frame until this page's own check confirms it: the editor and its counter
+        are drawn only then, so an out-of-date memory never shows 「0 / 6,000」 that disappears a moment later (owner, Dec 18). */}
+    {initialKind === "notes" && (steadyOwner ? ownerBox ? <SteadyNoteComposer onPublished={published} /> : <div className={composerStyles.slot} aria-hidden="true" /> : !settled && <div className={`${composerStyles.slot} ${composerStyles.hinted}`} aria-hidden="true" />)}
     {shown.status === "loading" && <div className={styles.placeholder} aria-busy="true" aria-label={ja ? "記事を読み込んでいます" : "Loading articles"} />}
     {shown.status === "error" && <div role="status"><p>{ja ? "記事を読み込めませんでした。" : "Unable to load articles."}</p><button onClick={() => setRetry(v => v + 1)}>{ja ? "再読み込み" : "Retry"}</button></div>}
     {shown.status === "ready" && !shown.items.filter(item => kind === "all" || item.kind === kind).length && <section className={styles.article}><h2>{kind === "all" ? ja ? "公開記事は準備中です" : "Articles are being prepared" : ja ? "この種類の記事はまだありません" : "No articles in this category yet"}</h2><p>{ja ? "公開された投稿がここに並びます。" : "Published posts will appear here."}</p><Link href="/research/account">{ja ? "会員情報を確認する" : "View membership"}</Link></section>}
@@ -121,6 +125,14 @@ function useSteadyOwnerMode(ownerMode: boolean, settled: boolean) {
   const next = nextSteadyOwner(steady, ownerMode, settled);
   if (next !== steady) setSteady(next);
   return ownerMode || next;
+}
+// The post box itself appears once the owner view is confirmed by this page's check, and then stays while the owner view stays (a later
+// re-check that briefly clears the confirmation must not unmount the editor, as above).
+function useConfirmedOwnerBox(steadyOwner: boolean, verified: boolean) {
+  const [shown, setShown] = useState(steadyOwner && verified);
+  const next = steadyOwner && (verified || shown);
+  if (next !== shown) setShown(next);
+  return next;
 }
 // List refreshes (lease renewal, focus reload) must not re-render the editor while a selection is being made.
 const SteadyNoteComposer = memo(NoteComposer);
