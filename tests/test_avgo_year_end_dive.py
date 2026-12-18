@@ -77,6 +77,35 @@ class BroadcomYearEndRelease(unittest.TestCase):
             self.assertEqual(state, 'passed')
             self.assertEqual(gen.published(db)['AVGO']['period'], 'Q4 FY2026')
 
+    def caution_watch(self, report):
+        release = q4_release()
+        if report:
+            release['report'] = report
+        previous = gen.previous_dive('AVGO')
+        texts = {URL: check_dives.normalize(release['text'])}
+        for e in previous['evidence']:
+            texts[e['url']] = (texts.get(e['url'], '') + ' ' + check_dives.normalize(e['quote'])).strip()
+        draft = gen.build('AVGO', release, previous, None, '2026-12-18')
+        self.assertEqual(gen.checks('AVGO', draft, release, previous, texts), [])
+        sections = draft['summary']['cards']['caution']['sections']
+        return next(x['text'] for x in sections if x['key'] == 'watch'), json.dumps(draft, ensure_ascii=False)
+
+    def test_the_caution_card_names_the_filed_10k_not_a_future_10q(self):
+        # production, Dec 18: the 10-K (0001730168-26-000094) was filed Dec 16, a week after the release; it states the
+        # concentration for the fiscal year only, so the dive points to it and never promises a 10-Q
+        ten_k = {'url': 'https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm', 'form': '10-K',
+                 'accession': '0001730168-26-000094', 'text': 'Annual report text without the quarterly tables.'}
+        watch, whole = self.caution_watch(ten_k)
+        self.assertIn('提出済みの年次報告書(10-K)に通期の数字で載っています', watch['ja'])
+        self.assertIn('The annual report (10-K), already filed, gives the customer concentration for the full fiscal year.', watch['en'])
+        self.assertNotIn('10-Q', whole)
+
+    def test_before_the_10k_is_filed_a_fiscal_q4_dive_points_to_the_coming_10k(self):
+        watch, whole = self.caution_watch(None)
+        self.assertIn('決算発表のあとに出る年次報告書(10-K)', watch['ja'])
+        self.assertIn('The annual report (10-K), filed after the release', watch['en'])
+        self.assertNotIn('10-Q', whole)
+
     def test_the_q3_release_still_reads_its_quarter_over_quarter_ai_change(self):
         f = dive_figures.SPECS['AVGO']('Q3 AI semiconductor revenue of $16.7 billion grew 221% year-over-year, and 54% quarter-over-quarter.')
         self.assertEqual(f['ai'].raws, ['16.7', '221', '54'])

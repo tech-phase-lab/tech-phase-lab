@@ -406,7 +406,7 @@ def ratio_calc(top, bottom, i):
     return f'{top.raws[i]} / {bottom.raws[i]} * 100'
 
 
-def avgo(f, url, before_previous, report=None, events=None, previous=None):
+def avgo(f, url, before_previous, report=None, events=None, previous=None, filing=None):
     """Release figures, the previous file's segment figures, and (once filed) the 10-Q's segment margins and customer concentration."""
     need(f, 'revenue', 'grossProfitNonGaap', 'opIncomeNonGaap', 'epsBoth', 'fcf', 'semis', 'software', 'ai', 'guidanceRevenue', 'guidanceAi', 'guidanceOpMargin')
     report = report or {}
@@ -537,14 +537,23 @@ def avgo(f, url, before_previous, report=None, events=None, previous=None):
                 {'key': 'view', 'text': c('次の決算で、上位顧客の比率がさらに上がるかを確かめます。', 'Check in the next report whether the top-customer share rises further.')}]}
     else:
         ai_share = q(ai.values[0] / r0 * 100, 0)
+        # where members can read the customer concentration: the report after the release (a fiscal Q4: the annual 10-K, which states it
+        # for the full year only), already filed or still to come (Dec 18: the Q4 FY2026 dive must not promise a 10-Q after the 10-K is out)
+        form, filed = (filing or {}).get('form', '10-Q'), (filing or {}).get('filed', False)
+        concentration = (('顧客の集中度は、提出済みの年次報告書(10-K)に通期の数字で載っています。',
+                          'The annual report (10-K), already filed, gives the customer concentration for the full fiscal year.') if filed and form == '10-K' else
+                         (f'顧客の集中度は、提出済みの{form}で確かめられます。', f'The {form}, already filed, shows the customer concentration.') if filed else
+                         ('顧客の集中度は、決算発表のあとに出る年次報告書(10-K)で通期の数字として確かめます。',
+                          'The annual report (10-K), filed after the release, will show the customer concentration for the full fiscal year.') if form == '10-K' else
+                         ('顧客の集中度は、翌日以降に出る10-Qで確かめます。', 'The 10-Q, filed after the release, shows the customer concentration.'))
         caution = {
             'headline': c(f'売上の約{ai_share}%がAI半導体', f'About {ai_share}% of revenue is AI semiconductors'),
             'chips': [{'tone': 'gold', 'text': c(f'AI半導体 売上の約{ai_share}%', f'AI semiconductors ~{ai_share}% of revenue')},
                       {'tone': 'gold', 'text': c(f'半導体部門 売上の{share0}%', f'Semiconductors {share0}% of revenue')}],
             'sections': [
                 {'key': 'happened', 'text': c(f'AI半導体の売上は{usd(ai.values[0])["ja"]}で、売上全体の約{ai_share}%です。', f'AI semiconductor revenue was {usd(ai.values[0])["en"]}, about {ai_share}% of total revenue.')},
-                {'key': 'watch', 'text': c('AI向けの大口顧客は少数で、その発注計画が変わると売上は大きく動きます。顧客の集中度は、翌日以降に出る10-Qで確かめます。',
-                                           'AI customers are few, so a change in their ordering plans can move revenue sharply. The 10-Q, filed after the release, shows the customer concentration.')},
+                {'key': 'watch', 'text': c('AI向けの大口顧客は少数で、その発注計画が変わると売上は大きく動きます。' + concentration[0],
+                                           'AI customers are few, so a change in their ordering plans can move revenue sharply. ' + concentration[1])},
                 {'key': 'means', 'text': c('成長は力強い一方、伸びるほど一部の事業への依存も高まります。', 'Growth is strong, but the more it grows, the more it depends on one business.')},
                 {'key': 'view', 'text': c('次の決算で、AI半導体の比率と利益率の動きを確かめます。', 'Check the AI share and the margins in the next report.')}]}
     go = f['guidanceOpMargin'].values[0]

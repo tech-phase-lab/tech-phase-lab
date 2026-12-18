@@ -473,6 +473,10 @@ def company_dive(ticker, release, previous, writer, text, url, period, end, toda
         extra['prior'] = dive_figures.read(ticker, prior.get('text') or '')
         for fig in extra['prior'].values():
             fig.url = prior.get('url')
+    import inspect
+    if 'filing' in inspect.signature(writer).parameters:  # which report follows the release (a fiscal Q4: the 10-K) and whether it is filed
+        filed = release.get('report') or {}
+        extra['filing'] = {'form': filed.get('form') or ('10-K' if period.startswith('Q4') else '10-Q'), 'filed': bool(filed)}
     written = writer(figures, url, Decimal(str(old[-1]['value'])) if old else None, report=report, events=events, previous=previous, **extra)
     history = [dict(h) for h in old[1:]] + [{'label': f"Q{previous['periodQuarter']}", 'end': previous['periodEnd'],
                                              'value': previous['numbers']['revenue']['current']}]
