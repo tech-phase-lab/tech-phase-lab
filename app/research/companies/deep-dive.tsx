@@ -1,5 +1,5 @@
 "use client";
-import { Fragment, type ReactNode } from "react";
+import { Fragment, type CSSProperties, type ReactNode } from "react";
 import ProTag from "../pro-experience/pro-tag";
 import { deepDiveView, type DeepDiveInput, type DeepDiveView, type ResolvedTheme, type Tile } from "@/lib/research/deep-dive";
 import styles from "./deep-dive.module.css";
@@ -120,7 +120,7 @@ function Branches({ b }: { b: NonNullable<DeepDiveView["branches"]> }) {
 }
 function Band({ band }: { band: NonNullable<DeepDiveView["band"]> }) {
   return <section className={styles.band}>
-    {band.consensus && <div className={styles.bandRow}><b>{band.consensus.title}</b><div className={styles.bandTags}>{band.consensus.tags.map(t => <span key={t.label}><em>{t.label}</em><i className={t.tone === "up" ? styles.tagUp : styles.tagDown}>{t.value}</i></span>)}</div></div>}
+    {band.consensus && <div className={styles.bandRow}><b>{band.consensus.title}</b><div className={styles.bandTags} style={{ "--n": Math.min(band.consensus.tags.length, 3) } as CSSProperties}>{band.consensus.tags.map(t => <span key={t.label}><em>{t.label}</em><i className={t.tone === "up" ? styles.tagUp : styles.tagDown}>{t.value}</i></span>)}</div></div>}
     {band.price && <div className={styles.bandRow}><b>{band.price.title}</b><span className={styles.price}><em>{band.price.closeLabel}</em> <span className={styles.keep}>{band.price.close}</span> <i className={band.price.tone === "up" ? styles.tagUp : styles.tagDown}>{band.price.tag}</i></span></div>}
   </section>;
 }
