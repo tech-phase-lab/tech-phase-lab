@@ -41,6 +41,9 @@ MONTH_PATTERN = (r'\b(' + '|'.join(MONTHS) + r'|(?:'
                  + '|'.join(MONTH_ABBREVIATIONS) + r')(?=\.?\s+\d))\b\.?')
 GENERATION_ORDINALS = {'first': 1, 'second': 2, 'third': 3, 'fourth': 4, 'fifth': 5, 'sixth': 6}
 ORDINALS = {'first': 1, 'second': 2, 'third': 3, 'fourth': 4, '一': 1, '二': 2, '三': 3, '四': 4}
+# "First quarter", also glued to "the": the text of Micron's SEC exhibit reads "RESULTS FOR THEFIRST QUARTER OF FISCAL 2027"
+# (Dec 17, FQ1 FY27); its 第1四半期 headline was rejected 13 times as an unsupported "1" and stayed off the Japanese lists.
+SPELLED_QUARTER = re.compile(r'(?:\b|(?<=\bthe))(first|second|third|fourth)[ -]+quarter\b', re.I)
 SMALL_NUMBERS = {word: i for i, word in enumerate(
     ('zero', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve'))}
 RANGE_ENDPOINT = r'(?:\d+(?:\.\d+)?|' + '|'.join(list(SMALL_NUMBERS)[:11]) + r')'
@@ -146,7 +149,7 @@ def quarter_values(text):
     values = []
     values.extend(int(x) for x in re.findall(r'第([1-4])四半期', text))
     values.extend(int(x) for x in re.findall(r'(?<![A-Za-z0-9])Q([1-4])(?![A-Za-z0-9])', text, re.I))
-    values.extend(ORDINALS[x.lower()] for x in re.findall(r'\b(first|second|third|fourth)[ -]+quarter\b', text, re.I))
+    values.extend(ORDINALS[x.lower()] for x in SPELLED_QUARTER.findall(text))
     values.extend(ORDINALS[x] for x in re.findall(r'第([一二三四])四半期', text))
     return values
 
@@ -230,7 +233,7 @@ def numeric_values(text):
     # name between two numbers is the same calendar month, never an arbitrary number.
     values.extend((Decimal(MONTH_VALUES[m[1].capitalize()]), 'number')
                   for m in re.finditer(r'(?<!\d)\d{1,2}-(' + '|'.join(MONTH_ABBREVIATIONS) + r')-\d{2,4}(?!\d)', text, re.I))
-    values.extend((Decimal(ORDINALS[x.lower()]), 'number') for x in re.findall(r'\b(first|second|third|fourth)[ -]+quarter\b', text, re.I))
+    values.extend((Decimal(ORDINALS[x.lower()]), 'number') for x in SPELLED_QUARTER.findall(text))
     values.extend((Decimal(ORDINALS[x]), 'number') for x in re.findall(r'第([一二三四])四半期', text))
     # "Second-generation" is 第2世代 in Japanese; only the generation ordinal, never a free number.
     values.extend((Decimal(GENERATION_ORDINALS[x.lower()]), 'number')

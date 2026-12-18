@@ -34,18 +34,32 @@ def connect(path, readonly=False):
     return db
 
 
+SEC_PATH = '/Archives/edgar/data/723125/'  # Micron's CIK
+
+
+def sec_filing(row):
+    """Micron's own SEC results 8-K, whose stored body is its EX-99.1 press release (monitor.sec_exhibit_evidence)."""
+    url = urlsplit(row['url'])
+    return url.scheme == 'https' and url.hostname == 'www.sec.gov' and url.path.startswith(SEC_PATH)
+
+
 def rows(db):
     # Exact issuer ownership, not incidental ticker mentions. No recent-feed cap.
-    return [dict(r) for r in db.execute('''SELECT s.url,s.sha256,s.published_on,
+    # Dec 17 (FQ1 FY27): the newsroom page never reached the monitor (FQ4 2026's body came three days late), so this section kept
+    # FQ4 2026 while the SEC flash had the new quarter. Micron's SEC 8-K is read as well: its stored body is the EX-99.1 press
+    # release, and only one that carries the quarter's highlights is taken (other 8-Ks with an exhibit are not results).
+    found = [dict(r) for r in db.execute('''SELECT s.url,s.sha256,COALESCE(s.published_on,s.sec_filing_date) AS published_on,
         s.status,s.title,r.extracted_text AS body,r.observed_at AS body_at,
         COALESCE(e.detected_at,s.discovered_at) AS detected_at
         FROM sources s LEFT JOIN source_revisions r ON r.url=s.url AND r.sha256=s.sha256
         LEFT JOIN release_events e ON e.url=s.url
-        WHERE s.ticker='MU' AND lower(s.title) LIKE '%quarter%'
-        AND lower(s.title) LIKE '%results%'
-        ORDER BY s.published_on DESC,s.url''')
-        if urlsplit(r['url']).scheme == 'https'
-        and urlsplit(r['url']).hostname == 'investors.micron.com']
+        WHERE s.ticker='MU' AND ((lower(s.title) LIKE '%quarter%' AND lower(s.title) LIKE '%results%')
+          OR (s.sec_form IN ('8-K','8-K/A') AND s.evidence_kind LIKE 'sec-exhibit-99.%'))
+        ORDER BY 3 DESC,s.url''')]
+    return [r for r in found
+            if (urlsplit(r['url']).scheme == 'https' and urlsplit(r['url']).hostname == 'investors.micron.com'
+                and 'quarter' in (r['title'] or '').lower() and 'results' in (r['title'] or '').lower())
+            or (sec_filing(r) and re.search(r'Fiscal\s+Q[1-4]\s+20\d{2}\s+Highlights', r['body'] or '', re.I))]
 
 
 def revision(row):
@@ -132,12 +146,14 @@ def table_facts(text, quarter, year, metrics, evidence):
 
 def parse(row):
     text = re.sub(r'\s+', ' ', row['body'] or '').strip()
-    if 'micron' not in (row.get('title') or '').lower() or 'micron' not in text.lower():
+    # An SEC filing's title is the form and item ("8-K · Item 2.02 ..."); its path under Micron's CIK names the issuer instead.
+    if ('micron' not in (row.get('title') or '').lower() and not sec_filing(row)) or 'micron' not in text.lower():
         raise ValueError('issuer-identity-missing')
-    section = re.search(r'Fiscal Q([1-4]) (20\d{2}) Highlights (.*?)(?:Fiscal 20\d{2} Highlights|Business Outlook)', text, re.I)
+    # The EX-99.1 text has no space after the heading ("Fiscal Q1 2027 Highlights•Revenue of ...").
+    section = re.search(r'Fiscal Q([1-4]) (20\d{2}) Highlights\s*(.*?)(?:Fiscal 20\d{2} Highlights|Business Outlook)', text, re.I)
     if not section:
         raise ValueError('quarter-section-unrecognized')
-    title_years=re.findall(r'20\d{2}',row['title'])
+    title_years=re.findall(r'20\d{2}',row['title'] or '')
     if title_years and section[2] not in title_years: raise ValueError('period-title-mismatch')
     section_text = section[3]
     def unique(pattern, source=section_text):
