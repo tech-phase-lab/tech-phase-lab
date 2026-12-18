@@ -1,0 +1,25 @@
+{
+ "publish": true,
+ "announced": {
+  "ja": "マイクロンは2026年12月17日、2027年度第1四半期（2026年12月3日終了）の決算を発表した。売上高は636.13億ドルで、前四半期の542.29億ドル、前年同期の136.43億ドルを上回った。GAAPベースの純利益は472.11億ドル、希薄化後1株当たり利益は41.19ドルだった。非GAAPベースの純利益は458.95億ドルだった。取締役会は1株当たり0.15ドルの四半期配当と、自社株買いの枠を360億ドル増やすことを決めた。",
+  "en": "Micron reported results on December 17, 2026 for the first quarter of fiscal 2027, which ended December 3, 2026. Revenue was $63.61 billion, up from $54.23 billion in the prior quarter and $13.64 billion a year earlier. GAAP net income was $47.21 billion, or $41.19 per diluted share. Non-GAAP net income was $45.90 billion. The board declared a quarterly dividend of $0.15 per share and raised the share repurchase authorization by $36.00 billion.",
+  "quotes": ["Micron Technology, Inc. (Nasdaq: MU) today announced results for its first quarter of fiscal 2027, which ended December 3, 2026."]
+ },
+ "numbers": [
+  {"label": {"ja": "売上高", "en": "Revenue"}, "value": {"ja": "636.1億ドル", "en": "$63.61 billion"}, "quote": "Revenue of $63.61 billion versus $54.23 billion for the prior quarter"},
+  {"label": {"ja": "GAAP純利益", "en": "GAAP net income"}, "value": {"ja": "472.11億ドル", "en": "$47,211 million"}, "quote": "Net income 47,211 37,701 5,240 45,895 38,304 5,478"},
+  {"label": {"ja": "自社株買い枠の増額", "en": "Buyback increase"}, "value": {"ja": "360億ドル", "en": "$36.00 billion"}, "quote": "authorized a $36.00 billion increase in the amount authorized under its stock repurchase program"}
+ ],
+ "points": [
+  {"ja": "同社は記録的な業績の理由を、AI向けの需要と着実な実行にあると説明している。部門別では、クラウドメモリー事業部門の売上高が209.09億ドルだった。発表文は部門ごとの利益の内訳を細かくは示しておらず、どの製品が伸びをけん引したかはこの文書からは読み取れない。",
+   "en": "The company attributes the record results to AI-driven demand and strong execution. By segment, the Cloud Memory Business Unit had revenue of $20,909 million. The release does not break down profit by product in detail, so which products led the growth cannot be read from this document.",
+   "quotes": ["Micron delivers record results and outlook on AI-driven demand and strong execution"]},
+  {"ja": "発表文は競合他社や取引先の名前を挙げておらず、同業他社への影響には触れていない。一方で同社は、アイダホ州、バージニア州、ニューヨーク州で国内の製造拡大に投資しているとし、地域社会の人材育成や住宅などにも約7億ドルを投じると述べている。",
+   "en": "The release names no competitors or customers and says nothing about the effect on peers. It does say Micron is investing in American manufacturing expansion across Idaho, Virginia and New York, and about $700 million in nearby communities for workforce development and housing.",
+   "quotes": ["we are investing approximately $700 million into nearby communities for workforce development"]},
+  {"ja": "次に確かめたい点は、同社が示した2027年度第2四半期の見通しに対して実績がどうなるかだ。配当は2026年12月28日時点の株主に2027年1月13日に支払われる予定で、自社株買いはCHIPS法の資金契約に沿って行うと説明している。",
+   "en": "The next thing to check is how results compare with the guidance Micron gave for the second quarter of fiscal 2027. The dividend is payable on January 13, 2027 to holders of record on December 28, 2026, and buybacks will follow its CHIPS Act funding agreements.",
+   "quotes": ["The following table presents Micron’s guidance for the second quarter of 2027"]}
+ ],
+ "related": []
+}
