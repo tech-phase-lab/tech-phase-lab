@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { deepDiveView, parseDeepCopy, parseDeepFacts, derive, factsFromDive, mergeFacts } from '../lib/research/deep-dive.ts';
-import { deepDiveAllowed } from '../lib/research/deep-dive-access.ts';
+import { deepDiveAllowed, ownerViewer, DEEP_DIVE_PRO_VISIBLE } from '../lib/research/deep-dive-access.ts';
 import { diveDepth, oldShape } from '../lib/research/company-earnings-live.ts';
 import { validateCompanyDive, DIVE_TICKERS } from '../lib/research/company-dive.ts';
 import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } from '../lib/membership/entitlements.ts';
@@ -78,18 +78,29 @@ test('words with the banned comparisons, triangles, manual breaks or cut text ar
   assert.deepEqual(copy.bullets.map(b => b.ja), ['予想を3.4%上回る']);
 });
 
-test('the new section is the owner accounts only until the one switch is on; the FREE preview of the owner gets nothing new', () => {
+test('the new section: the owner accounts always (not in the FREE preview); PRO members for the companies the switch lists (MU now)', () => {
   const until = Date.now() + 3_600_000;
   for (const userId of [OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID]) {
-    assert.equal(deepDiveAllowed({ status: 'signed-in', plan: 'pro', userId, accessExpiresAt: until }), true);
-    assert.equal(deepDiveAllowed({ status: 'signed-in', plan: 'free', userId, testing: true }), false);
+    for (const ticker of ['MU', 'NVDA']) assert.equal(deepDiveAllowed({ status: 'signed-in', plan: 'pro', userId, accessExpiresAt: until }, ticker), true);
+    assert.equal(deepDiveAllowed({ status: 'signed-in', plan: 'free', userId, testing: true }, 'MU'), false);
+    assert.equal(ownerViewer({ status: 'signed-in', plan: 'pro', userId }), true);
   }
   const member = { status: 'signed-in', plan: 'pro', userId: 'user_member', accessExpiresAt: until };
-  assert.equal(deepDiveAllowed(member), false);
-  assert.equal(deepDiveAllowed(member, Date.now(), true), true);
-  assert.equal(deepDiveAllowed({ status: 'signed-out', plan: 'free' }, Date.now(), true), false);
-  assert.equal(deepDiveAllowed({ status: 'signed-in', plan: 'free', userId: 'user_free' }, Date.now(), true), false);
-  assert.deepEqual(read('lib/research/deep-dive/release.json'), { proVisible: false });
+  assert.equal(deepDiveAllowed(member, 'MU'), true);
+  assert.equal(deepDiveAllowed(member, 'NVDA'), false);
+  assert.equal(deepDiveAllowed({ ...member, accessExpiresAt: Date.now() - 1 }, 'MU'), false);
+  assert.equal(deepDiveAllowed({ status: 'signed-out', plan: 'free' }, 'MU'), false);
+  assert.equal(deepDiveAllowed({ status: 'signed-in', plan: 'free', userId: 'user_free' }, 'MU'), false);
+  assert.equal(ownerViewer(member), false);
+  assert.deepEqual(read('lib/research/deep-dive/release.json'), { proVisible: ['MU'] });
+  assert.deepEqual([...DEEP_DIVE_PRO_VISIBLE], ['MU']);
+});
+
+test('members read only the approved words: the loader puts the approved sample first and gives a model\'s words to the owner only', () => {
+  const server = fs.readFileSync(new URL('../lib/research/deep-dive.server.ts', import.meta.url), 'utf8');
+  assert.match(server, /copy = approved \?\? \(owner \? copy : null\);/);
+  assert.match(server, /deepDiveAllowed\(member, ticker, now\)/);
+  assert.equal(muCopy.headline.ja, '売上とEPSは予想超え 伸びは加速');
 });
 
 test('dive-thin: three cards, or a segment the previous quarter had, is thin; every committed dive passes the old rule', () => {

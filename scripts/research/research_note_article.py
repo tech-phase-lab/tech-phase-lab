@@ -619,7 +619,7 @@ def _copy(value):
     return {'ja': value['ja'], 'en': value['en']} if isinstance(value, dict) and isinstance(value.get('ja'), str) and isinstance(value.get('en'), str) else None
 
 
-def note_sources(db, reference):
+def note_sources(db, reference, log=False):
     """Every announcement the Research Note may offer: [{id, ticker, url, title, body, meta}] (body None when the monitor holds none;
     meta the announcement's details for the app, None for the hand-checked records the app already lists)."""
     import official_research
@@ -651,10 +651,13 @@ def note_sources(db, reference):
                       'meta': meta})
     # Dec 19 (owner: 「会社の公式発表（22銘柄以外も）」「決算は要らない」): the issuer results tables (ir-flash-) and monthly revenue
     # (ir-monthly-) are no longer written; the company releases the monitor already collects for its other companies are.
+    stats = {}
     try:
-        found.extend(collected_releases(db, reference))
-    except Exception:
-        print('research-note-collected-releases-unavailable', flush=True)
+        found.extend(collected_releases(db, reference, stats))
+    except Exception as exc:
+        print(json.dumps({'event': 'research-note-collected-unavailable', 'error': type(exc).__name__}), flush=True)
+    if log:
+        print(json.dumps({'event': 'research-note-collected', 'perTicker': stats}), flush=True)
     try:
         curated = json.loads(CURATED.read_text())
     except (OSError, ValueError):
@@ -701,13 +704,25 @@ def is_earnings(note_id, meta):
 SEC_HOSTS = ('www.sec.gov', 'data.sec.gov')
 
 
-def collected_releases(db, reference):
+# Dec 19 (#1561 live, no ir-release note in production): most newsroom titles are decided by no selection rule (Apple's newsroom feed:
+# 16 of 20 undecided, 4 excluded; Meta 9 of 11 undecided), and an undecided title was dropped, since the relevance model judged the news
+# feed's notes only. The relevance lane now judges these releases too (research_note_selection, research_note_release_relevance), and
+# each run logs how many releases each company keeps at each step (research-note-collected).
+STAGES = ('rows', 'afterUrl', 'afterTitle', 'afterBody', 'afterWindow', 'afterRule')
+
+
+def release_title_sha(title):
+    return hashlib.sha256(title.encode()).hexdigest()
+
+
+def collected_releases(db, reference, stats=None, undecided=None):
     """The releases the monitor fetches for its companies whose releases do not reach the news feed (providers.json scope "earnings":
     official_release_bridge projects only their results releases), from their own newsrooms (never an SEC filing), within
-    NOTE_WINDOW_DAYS. Only those a selection rule decides as investor-relevant and not earnings (research_note_selection.classify:
-    a consumer post, event, award, research or community story is excluded, and an undecided title is not offered, since the
-    relevance model only judges the news feed's notes). Each [{id: ir-release-<release event>, ...}]; its Japanese headline comes
-    with the article."""
+    NOTE_WINDOW_DAYS. Only investor-relevant, non-earnings ones: a selection rule decides (research_note_selection.classify: a
+    consumer post, event, award, research or community story is excluded), else the relevance model's verdict
+    (research_note_release_relevance); one not yet judged is added to `undecided` (a list) and not offered yet. `stats` (a dict)
+    gets {ticker: {stage: count}} for STAGES. Each [{id: ir-release-<release event>, ...}]; its Japanese headline comes with the
+    article."""
     import monitor
     import issuer_note_outlook
     import news_policy
@@ -720,13 +735,19 @@ def collected_releases(db, reference):
     tickers = [t for t, provider in monitor.PROVIDERS.items() if provider.get('scope') == 'earnings']
     if not tickers:
         return []
+    stats = {} if stats is None else stats
+    for ticker in tickers:
+        stats.setdefault(ticker, dict.fromkeys(STAGES, 0))
+    verdicts = research_note_selection.release_verdicts(db)
     since = (reference - timedelta(days=NOTE_WINDOW_DAYS)).isoformat()
     rows = db.execute(f'''SELECT e.id, e.detected_at, s.url, s.ticker, s.title, s.published_on, r.extracted_text AS body
       FROM release_events e JOIN sources s ON s.url=e.url JOIN source_revisions r ON r.url=s.url AND r.sha256=s.sha256
       WHERE e.ticker IN ({','.join('?' for _ in tickers)}) AND s.status NOT IN ('held','rejected') AND julianday(e.detected_at)>=julianday(?)
-      ORDER BY e.id DESC LIMIT 300''', (*tickers, since)).fetchall()
+      ORDER BY e.id DESC LIMIT 600''', (*tickers, since)).fetchall()
     found = []
     for row in rows:
+        count = stats[row['ticker']]
+        count['rows'] += 1
         title, url, body = (row['title'] or '').strip(), row['url'], row['body'] or ''
         try:
             host = urlsplit(url).hostname
@@ -734,19 +755,32 @@ def collected_releases(db, reference):
                 continue
         except (ValueError, TypeError, KeyError):
             continue
-        if not title or not news_policy.eligible(title) or release_watch.EARNINGS_TITLE.search(title) or not 1200 <= len(body) <= 160000:
+        count['afterUrl'] += 1
+        if not title or not news_policy.eligible(title) or release_watch.EARNINGS_TITLE.search(title):
             continue
+        count['afterTitle'] += 1
+        if not 1200 <= len(body) <= 160000:
+            continue
+        count['afterBody'] += 1
         published_on = row['published_on']
         if published_on and not since[:10] <= published_on[:10] <= reference.date().isoformat():
             continue
         if not published_on and release_freshness.is_stale(reference, url=url, max_age=timedelta(days=NOTE_WINDOW_DAYS)):
             continue
+        count['afterWindow'] += 1
         rule = research_note_selection.classify(title)
+        if rule is None:
+            verdict = verdicts.get((row['id'], release_title_sha(title)))
+            if verdict is None and undecided is not None:
+                undecided.append({'id': row['id'], 'ticker': row['ticker'], 'title': title, 'sha': release_title_sha(title),
+                                  'summary': body[:600]})
+            rule = verdict if verdict else None
         if rule in (None, 'exclude', 'earnings'):
             continue
         kind = issuer_note_outlook.release_kind(title)
         if kind == 'earnings':
             continue
+        count['afterRule'] += 1
         meta = {'ticker': row['ticker'], 'kind': kind, 'category': rule, 'title': None, 'summary': None, 'url': url, 'sourceTitle': title,
                 'publisher': f"{monitor.PROVIDERS[row['ticker']]['name']} IR", 'publishedOn': (published_on or row['detected_at'])[:10],
                 'dateBasis': 'publication' if published_on else 'detection'}
@@ -911,7 +945,7 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
     reference = datetime.fromtimestamp(now, timezone.utc)
     with official_research.connect(path) as db:
         schema(db)
-        sources = pending(db, note_sources(db, reference), write=not dry_run, reference=reference)
+        sources = pending(db, note_sources(db, reference, log=not dry_run), write=not dry_run, reference=reference)
         db.commit()
     if not sources:
         return 'idle'
