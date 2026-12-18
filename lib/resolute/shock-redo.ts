@@ -383,7 +383,10 @@ export function redoLineIssues(line: { ja?: unknown } | null | undefined, facts:
 
 // ---- The headline (owner, Dec 5: 「Nvidia、AMD、Intelの株が下落　OpenAIの売上減速報道でAI投資懸念」 should be only the cause). ----
 /** A headline is one short plain-Japanese line that says the cause or the point. */
-export const REDO_TITLE_MAX = 25;
+/** Owner, Dec 18: one line on the card holds 22 characters, two lines 44. Aim for one line; a headline that needs more to say what
+ * happened may take two lines, never more. What the headline says comes first (「決算」 was cut to fit 25 on Dec 18). */
+export const REDO_TITLE_ONE_LINE = 22;
+export const REDO_TITLE_MAX = 44;
 const JA_CHAR = /[\p{Script=Han}\p{Script=Katakana}\p{Script=Hiragana}ー]/u;
 /** A colon that is not part of a time (「ブライアン・サリバン：」「〜：」). */
 const TITLE_COLON = /(?<!\d)[:：]|[:：](?!\d)/;

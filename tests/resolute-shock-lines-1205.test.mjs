@@ -67,10 +67,11 @@ test('Dec 5: recent lines are read from the mailed plans and the published days 
 });
 
 test('Dec 5: headlines are one short line with the cause — ticker lists, 「人名：」, 「〜の理由」, a full-width space and length are redrafted',()=>{
- assert.equal(REDO_TITLE_MAX,25);
+ assert.equal(REDO_TITLE_MAX,44); // owner, Dec 18: 22 per line, two lines at most
  const bad1='Nvidia、AMD、Intelの株が下落　OpenAIの売上減速報道でAI投資懸念',bad2='ブライアン・サリバン：原油は来年に1バレル60ドルまで下落し得る理由';
- assert.deepEqual(redoTitleIssues(bad1),['long','space','ticker-list']);
- assert.deepEqual(redoTitleIssues(bad2),['long','speaker','why']);
+ assert.deepEqual(redoTitleIssues(bad1),['space','ticker-list']); // 40 characters: within two lines since Dec 18
+ assert.deepEqual(redoTitleIssues(bad2),['speaker','why']);
+ assert.ok(redoTitleIssues('あ'.repeat(45)).includes('long')); assert.ok(!redoTitleIssues('あ'.repeat(44)).includes('long'));
  for(const good of ['OpenAIの売上減速報道でAI投資懸念','供給増で原油安の見方が強まる','S&P 500が最高値を更新','ジェンセン・フアンCEOが中国向け出荷を説明'])assert.deepEqual(redoTitleIssues(good),[],good);
  assert.ok(redoTitleIssues('エヌビディア、AMD、インテルが下落').includes('ticker-list'));
  assert.ok(redoTitleIssues('アナリスト：AI株は割高').includes('speaker'));
@@ -90,7 +91,7 @@ test('Dec 5: the headline redraft path, then the fallback; the summary prompt ge
  const ok=await draftTitle({title:'ブライアン・サリバン：原油は来年に1バレル60ドルまで下落し得る理由',titleEn:'Brian Sullivan: Why oil could fall to $60 a barrel next year',summary:'供給が増えるため原油は1バレル60ドルまで下がり得ると述べました。',
   call:async x=>{seen.push(x);return {title:'供給増で原油安の見方が強まる'};}});
  assert.deepEqual(ok,{title:'供給増で原油安の見方が強まる',by:'redraft'});
- assert.deepEqual(JSON.parse(seen[0].input).codes,['long','speaker','why']);assert.equal(seen[0].instructions,REDO_TITLE_INSTRUCTIONS);
+ assert.deepEqual(JSON.parse(seen[0].input).codes,['speaker','why']);assert.equal(seen[0].instructions,REDO_TITLE_INSTRUCTIONS);
  const still=await draftTitle({title:'Nvidia、AMD、Intelの株が下落　OpenAIの売上減速報道でAI投資懸念',titleEn:'x',summary:'',call:async()=>({title:'Nvidia、AMD、Intelが下落　AI懸念'})});
  assert.deepEqual(still,{title:'OpenAIの売上減速報道でAI投資懸念',by:'fallback'});
  const down=await draftTitle({title:'Nvidia、AMD、Intelの株が下落　OpenAIの売上減速報道でAI投資懸念',call:async()=>{throw Error('MODEL_UNAVAILABLE');}});
