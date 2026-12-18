@@ -105,6 +105,8 @@ export function parseDeepFacts(raw: unknown): DeepFacts | null {
 }
 
 const KINDS = ["compare2", "timeline", "stats3", "bullets"] as const;
+/** Dec 18 (owner: 「MU同様に3つぐらい追加したい」): up to eight theme cards, two by two on a PC, one under another on a phone. */
+export const MAX_THEMES = 8;
 const CASES = ["base", "upside", "reassessment"] as const;
 const CASH_KEYS: readonly CashKey[] = ["held", "buybackAdded", "dividendPerShare", "operating", "capex", "freeCashFlow"];
 function theme(raw: unknown): DeepTheme | null {
@@ -138,7 +140,7 @@ export function parseDeepCopy(raw: unknown): DeepCopyBlock | null {
     return c && conditions.length && reading ? [{ case: c, conditions, reading }] : [];
   }).filter((b, i, all) => all.findIndex(x => x.case === b.case) === i).sort((a, b) => CASES.indexOf(a.case) - CASES.indexOf(b.case)) : [];
   return { headline: headline && !/\d|。$/.test(headline.ja) ? headline : null, bullets: copies(raw.bullets, 3),
-    themes: Array.isArray(raw.themes) ? raw.themes.map(theme).filter((t): t is DeepTheme => !!t).slice(0, 4) : [],
+    themes: Array.isArray(raw.themes) ? raw.themes.map(theme).filter((t): t is DeepTheme => !!t).slice(0, MAX_THEMES) : [],
     mix: mix?.readings.length ? mix : null, cycle, cash, branches };
 }
 
@@ -220,7 +222,7 @@ export type ResolvedTheme = {
 };
 
 /** The cycle card follows semiconductors, memory and equipment (INSTRUCTIONS 5-3). */
-export const CYCLICAL = new Set(["MU", "SKHY", "SNDK", "NVDA", "AMD", "AVGO", "ARM", "TSM", "ASML", "MRVL", "CRDO", "ALAB", "LITE"]);
+export const CYCLICAL = new Set(["MU", "SKHY", "SNDK", "NVDA", "AMD", "ARM", "TSM", "ASML", "MRVL", "CRDO", "ALAB", "LITE"]);
 const signed = (v: number, unit = "%", places = 1) => `${v > 0 ? "+" : v < 0 ? "-" : ""}${fixedHalfUp(Math.abs(v), places)}${unit}`;
 const trimZero = (text: string) => text.includes(".") ? text.replace(/0+$/, "").replace(/\.$/, "") : text;
 /** One decimal kept (「+15.0億ドル」, as the mock shows the bar values and the segment increases). */

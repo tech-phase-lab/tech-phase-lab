@@ -61,7 +61,7 @@ Output: `quotes` and `copy`.
   formula, `given` = numbers not in any document with their reason, such as the weeks of a quarter, `source` = "", `text` = the result as the
   words use it, e.g. "88% of the revenue increase"). 1, 2, 100 and 1000 may be used freely as unit changes. A table printed in millions or
   billions without a unit needs a calculation that states the unit (e.g. calc "3209.8/100", text "32.10億ドル").
-- copy: headline (a short point, at most 20 Japanese characters, no figures), two or three bullets, two to four themes (kinds compare2,
+- copy: headline (a short point, at most 20 Japanese characters, no figures), two or three bullets, two to eight themes, each from its own angle on this company (kinds compare2,
   timeline, stats3, bullets), mix (readings of the segment mix, or null), cycle (or null), cash (or null; notes only on the keys held,
   buybackAdded, dividendPerShare, capex), and the three branches base, upside, reassessment. Every part that holds a figure lists in `cite`
   the quote ids (or "calc") holding every figure it uses, in both languages.
