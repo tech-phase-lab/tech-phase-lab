@@ -44,6 +44,12 @@ come from the source; quotes must still be the text's own words):
 Dec 19 (second round): a Japanese amount written to its last 万 (「17億3537万ドル」 for 1,735,375 thousand) or with its ones after 万
 (「44万452台」) is the stated amount, when it carries at least four significant digits; the length rejection says how far off; the
 prompt shows the last-unit and decimal rules; every text still rejected gets one more attempt under the Dec 19 marker.
+
+Dec 19 (owner: 「会社の公式発表（22銘柄以外も）」「決算は要らない」): no article is written for an earnings note (is_earnings: issuer results
+tables, monthly revenue, a release whose kind or category is earnings, a hand-checked results record). Those written before are served
+apart (/research-notes `savedOnly`) so a saved copy still opens; the app never offers them. The releases the monitor already fetches
+for its other companies (providers.json scope "earnings", from their own newsrooms) are written too (collected_releases), with the
+writer's checked headline as their title.
 """
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -70,7 +76,6 @@ DAILY_CAP = 200
 MAX_BODY_CHARS = 60000
 MIN_JA_CHARS, MAX_JA_CHARS = 600, 950
 CURATED = Path(__file__).with_name('research_note_curated_sources.json')
-RESULT_WINDOW_DAYS = 45
 # The company's own releases the Research Note may offer (owner, Dec 8): also those older than the news feed's seven days.
 NOTE_WINDOW_DAYS = 30
 # Version of the checks. A draft rejected under an older version is written again once (Dec 8: word-for-word quotes; Dec 14: numbers
@@ -88,6 +93,7 @@ Return:
 - announced: 4 to 6 sentences in each language saying who announced what, from when, how large and why, as far as the text states it. The Japanese must be 4, 5 or 6 sentences, each ending with 。, and at most 450 characters.
 - numbers: 2 to 4 figures stated in the text (amounts, sizes, dates or years, growth rates); only 1 when the text states only one. Copy each figure exactly as written (keep million/billion, do not convert to 億/兆, do not round). Each with a short label (at most 20 characters) and a value (at most 36 characters), and a verbatim quote from the text containing that figure.
 - points: 2 or 3 short paragraphs for investors, one idea each, each 60 to 240 Japanese characters: (1) how this connects to the company's revenue or business, as the text describes it, or what the text does not disclose about that; (2) what it means for competitors or related companies the text names, with their stock tickers when they are listed companies; (3) what to check next, such as a figure in the next earnings report or a date the text gives.
+- headline: one news headline in each language saying what was announced (Japanese at most 40 characters, English at most 110), with the same rules for numbers as the copy.
 - related: the listed companies the text names that you mention, each with its ticker and its name exactly as the text writes it.
 - quotes: for announced and for each point, 1 to 3 verbatim sentences or phrases copied from the text that support it. Copy each quote exactly as the text writes it, in the text's own language (never translated), as one continuous passage of at least six words from a sentence of the text (not from sourceTitle, not a table of figures): do not shorten it with '...' and do not join two passages.
 Numbers: every number in announced and points must be written in the text (or in sourceTitle). You may write a stated amount in 億 / 万 only when it is the same amount (for example $63,613 million or 63,613 in a table "in millions" as 636.13億ドル; 1,735,375 in a table "in thousands" as 17億3537万ドル). Copy decimals exactly ($3.44 billion is 34.4億ドル, never 34.44億ドル). Do not round to fewer digits, and do not compute growth rates, differences, ratios or totals. Do not add a year, date or count the text does not write.
@@ -101,9 +107,10 @@ COPY = {'type': 'object', 'additionalProperties': False, 'required': ['ja', 'en'
 def response_schema():
     quoted = {'type': 'object', 'additionalProperties': False, 'required': ['ja', 'en', 'quotes'],
               'properties': {'ja': {'type': 'string'}, 'en': {'type': 'string'}, 'quotes': {'type': 'array', 'items': {'type': 'string'}}}}
-    return {'type': 'object', 'additionalProperties': False, 'required': ['publish', 'announced', 'numbers', 'points', 'related'],
+    return {'type': 'object', 'additionalProperties': False, 'required': ['publish', 'headline', 'announced', 'numbers', 'points', 'related'],
             'properties': {
                 'publish': {'type': 'boolean'},
+                'headline': COPY,
                 'announced': quoted,
                 'numbers': {'type': 'array', 'items': {'type': 'object', 'additionalProperties': False, 'required': ['label', 'value', 'quote'],
                                                        'properties': {'label': COPY, 'value': COPY, 'quote': {'type': 'string'}}}},
@@ -444,10 +451,11 @@ def _shown(quote):
     return json.dumps(str(quote)[:200], ensure_ascii=False)
 
 
-def validate(value, body, ticker, title=''):
+def validate(value, body, ticker, title='', needs_headline=False):
     """The article in the app's shape, or ValueError (Rejected) with a short reason code. `title` is the source title the writer was
     given with the text (the release's own title, or the results flash title built from the release's table): a number it states
-    counts as stated (Dec 18), quotes must still come from the text itself."""
+    counts as stated (Dec 18), quotes must still come from the text itself. With `needs_headline` (Dec 19: a release with no issuer
+    note, ir-release-), the article also carries the writer's checked headline as `headline`."""
     if not isinstance(value, dict) or value.get('publish') is not True:
         raise ValueError('thin')
     key = word_key(body)
@@ -520,7 +528,15 @@ def validate(value, body, ticker, title=''):
                 and isinstance(item.get('name'), str) and len(item['name'].strip()) >= 2 and words(item['name'])
                 and word_key(item['name']) in key):
             allowed.add(item['ticker'])
-    texts = [announced['ja'], announced['en'], *[p[lang] for p in points for lang in ('ja', 'en')]]
+    headline = None
+    if needs_headline:
+        headline = copy(value.get('headline'), 60, 'headline')
+        if len(headline['en']) > 160:
+            raise Rejected('copy-bounds', f"headline en had {len(headline['en'])} characters; the limit is 160.")
+        if EMPTY_JA.search(headline['ja']) or EMPTY_EN.search(headline['en']):
+            raise Rejected('empty-phrase', 'The headline ends on an empty phrase.')
+    texts = [announced['ja'], announced['en'], *[p[lang] for p in points for lang in ('ja', 'en')],
+             *([headline['ja'], headline['en']] if headline else [])]
     for text in texts:
         # A capitalized word in brackets is a ticker unless the text itself uses it (an abbreviation such as NIST or PQC).
         unnamed = [t for t in TICKER.findall(text) if t not in allowed and not re.search(rf'\b{t}\b', body)]
@@ -544,6 +560,8 @@ def validate(value, body, ticker, title=''):
         # Dec 19: the re-ask is told how far off and which way (production: MRVL, CRM and ir-result-6770 failed twice on length).
         raise Rejected('length', f'It had {length} characters; ' + (f'add about {MIN_JA_CHARS + 40 - length} characters of facts the text states.'
                                                                     if length < MIN_JA_CHARS else f'cut about {length - 880} characters.'))
+    if headline:
+        article['headline'] = headline
     return article
 
 
@@ -627,31 +645,112 @@ def note_sources(db, reference):
                 'title': _copy(note['title']), 'summary': _copy(note['summary']), 'url': row['url'], 'sourceTitle': row['title'],
                 'publisher': f"{row['ticker']} IR", 'publishedOn': row.get('published_on') or row['observed_at'][:10],
                 'dateBasis': 'publication' if row.get('published_on') else 'detection'}
+        if earnings_meta(meta):
+            continue  # Dec 19 (owner): no Research Note article for an earnings release.
         found.append({'id': f"ir-result-{row['id']}", 'ticker': row['ticker'], 'url': row['url'], 'title': row['title'], 'body': row.get('body'),
                       'meta': meta})
-    since = (reference - timedelta(days=RESULT_WINDOW_DAYS)).isoformat()
-    for table in ('issuer_result_publications', 'monthly_revenue_publications'):
-        if not _table(db, table):
-            continue
-        for row in db.execute(f'SELECT ticker,url,payload FROM {table} WHERE published_at>=? ORDER BY published_at DESC LIMIT 40', (since,)):
-            try:
-                payload = json.loads(row['payload'])
-            except (TypeError, ValueError):
-                continue
-            if isinstance(payload, dict) and isinstance(payload.get('researchId'), str):
-                title = {'ja': payload.get('titleJa'), 'en': payload.get('titleEn')}
-                meta = {'ticker': row['ticker'], 'kind': 'earnings', 'category': 'earnings', 'title': _copy(title), 'summary': None,
-                        'url': row['url'], 'sourceTitle': f"{payload.get('period', '')} earnings".strip(),
-                        'publisher': str(payload.get('publisher') or f"{row['ticker']} IR"),
-                        'publishedOn': str(payload.get('publishedAt', ''))[:10], 'dateBasis': 'publication'}
-                found.append({'id': payload['researchId'], 'ticker': row['ticker'], 'url': row['url'],
-                              'title': str(payload.get('titleEn', '')), 'body': body_for_url(db, row['url']), 'meta': meta})
+    # Dec 19 (owner: 「会社の公式発表（22銘柄以外も）」「決算は要らない」): the issuer results tables (ir-flash-) and monthly revenue
+    # (ir-monthly-) are no longer written; the company releases the monitor already collects for its other companies are.
+    try:
+        found.extend(collected_releases(db, reference))
+    except Exception:
+        print('research-note-collected-releases-unavailable', flush=True)
     try:
         curated = json.loads(CURATED.read_text())
     except (OSError, ValueError):
         curated = []
     for item in curated:
-        found.append({**item, 'body': body_for_url(db, item['url']), 'meta': None})
+        if item.get('kind') == 'earnings':
+            continue
+        found.append({**{k: v for k, v in item.items() if k != 'kind'}, 'body': body_for_url(db, item['url']), 'meta': None})
+    return found
+
+
+# ---- which notes are earnings, and the releases of the other collected companies (Dec 19) ------------------
+# An earnings note: an issuer results table (ir-flash-) or monthly revenue (ir-monthly-), a release whose recorded kind or category is
+# earnings (kind: issuer_note_outlook.release_kind, a results or earnings title; category: research_note_selection's earnings rule,
+# results and guidance titles, or the relevance model's verdict), or a hand-checked record marked earnings. Decided from the stored
+# data, never from the article's copy.
+EARNINGS_PREFIXES = ('ir-flash-', 'ir-monthly-')
+
+
+def earnings_meta(meta):
+    return isinstance(meta, dict) and (meta.get('kind') == 'earnings' or meta.get('category') == 'earnings')
+
+
+@functools.lru_cache(maxsize=1)
+def _curated_kinds():
+    try:
+        return {item['id']: item.get('kind') for item in json.loads(CURATED.read_text())}
+    except (OSError, ValueError, KeyError, TypeError):
+        return {}
+
+
+def is_earnings(note_id, meta):
+    """Whether a stored note is an earnings note (meta: the stored announcement details, a dict or its JSON)."""
+    if note_id.startswith(EARNINGS_PREFIXES) or _curated_kinds().get(note_id) == 'earnings':
+        return True
+    if isinstance(meta, str):
+        try:
+            meta = json.loads(meta)
+        except ValueError:
+            meta = None
+    return earnings_meta(meta)
+
+
+SEC_HOSTS = ('www.sec.gov', 'data.sec.gov')
+
+
+def collected_releases(db, reference):
+    """The releases the monitor fetches for its companies whose releases do not reach the news feed (providers.json scope "earnings":
+    official_release_bridge projects only their results releases), from their own newsrooms (never an SEC filing), within
+    NOTE_WINDOW_DAYS. Only those a selection rule decides as investor-relevant and not earnings (research_note_selection.classify:
+    a consumer post, event, award, research or community story is excluded, and an undecided title is not offered, since the
+    relevance model only judges the news feed's notes). Each [{id: ir-release-<release event>, ...}]; its Japanese headline comes
+    with the article."""
+    import monitor
+    import issuer_note_outlook
+    import news_policy
+    import release_freshness
+    import release_watch
+    import research_note_selection
+    from urllib.parse import urlsplit
+    if not (_table(db, 'release_events') and _table(db, 'sources') and _table(db, 'source_revisions')):
+        return []
+    tickers = [t for t, provider in monitor.PROVIDERS.items() if provider.get('scope') == 'earnings']
+    if not tickers:
+        return []
+    since = (reference - timedelta(days=NOTE_WINDOW_DAYS)).isoformat()
+    rows = db.execute(f'''SELECT e.id, e.detected_at, s.url, s.ticker, s.title, s.published_on, r.extracted_text AS body
+      FROM release_events e JOIN sources s ON s.url=e.url JOIN source_revisions r ON r.url=s.url AND r.sha256=s.sha256
+      WHERE e.ticker IN ({','.join('?' for _ in tickers)}) AND s.status NOT IN ('held','rejected') AND julianday(e.detected_at)>=julianday(?)
+      ORDER BY e.id DESC LIMIT 300''', (*tickers, since)).fetchall()
+    found = []
+    for row in rows:
+        title, url, body = (row['title'] or '').strip(), row['url'], row['body'] or ''
+        try:
+            host = urlsplit(url).hostname
+            if host in SEC_HOSTS or monitor.article_url(url, row['ticker']) != url:
+                continue
+        except (ValueError, TypeError, KeyError):
+            continue
+        if not title or not news_policy.eligible(title) or release_watch.EARNINGS_TITLE.search(title) or not 1200 <= len(body) <= 160000:
+            continue
+        published_on = row['published_on']
+        if published_on and not since[:10] <= published_on[:10] <= reference.date().isoformat():
+            continue
+        if not published_on and release_freshness.is_stale(reference, url=url, max_age=timedelta(days=NOTE_WINDOW_DAYS)):
+            continue
+        rule = research_note_selection.classify(title)
+        if rule in (None, 'exclude', 'earnings'):
+            continue
+        kind = issuer_note_outlook.release_kind(title)
+        if kind == 'earnings':
+            continue
+        meta = {'ticker': row['ticker'], 'kind': kind, 'category': rule, 'title': None, 'summary': None, 'url': url, 'sourceTitle': title,
+                'publisher': f"{monitor.PROVIDERS[row['ticker']]['name']} IR", 'publishedOn': (published_on or row['detected_at'])[:10],
+                'dateBasis': 'publication' if published_on else 'detection'}
+        found.append({'id': f"ir-release-{row['id']}", 'ticker': row['ticker'], 'url': url, 'title': title, 'body': body, 'meta': meta})
     return found
 
 
@@ -783,7 +882,8 @@ def write_one(source, model, key, transport, ask_budget, finish_call):
             if response.get('status') != 'completed':
                 raise ValueError('incomplete')
             value = json.loads(brief_generator.output_text(response))
-            article = validate(value, source['body'], source['ticker'], source.get('title') or '')
+            article = validate(value, source['body'], source['ticker'], source.get('title') or '',
+                               needs_headline=isinstance(source.get('meta'), dict) and not source['meta'].get('title'))
             finish_call(lease, response, True)
             return 'ok', article, None, ()
         except ValueError as exc:
@@ -855,6 +955,9 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
     state, article, reason, figures = write_one(source, model, key, transport, ask_budget, finish_call)
     if state == 'budget':
         return 'budget'
+    if article and 'headline' in article:
+        # Dec 19: a release with no issuer note takes its title from the article's checked headline.
+        source = {**source, 'meta': {**source['meta'], 'title': article.pop('headline')}}
     with official_research.connect(path) as db, db:
         schema(db)
         record(db, source, state, article, reason, model)
@@ -920,9 +1023,19 @@ def _event(meta):
     return {k: v for k, v in value.items() if v is not None}
 
 
-def public_view(db, limit=PUBLIC_LIMIT):
+SAVED_ONLY_LIMIT = 40
+
+
+def saved_only_view(db, limit=SAVED_ONLY_LIMIT):
+    """Dec 19 (owner: no earnings in the Research Note): the earnings articles written before, newest first, served apart from the
+    offered ones (/research-notes `savedOnly`) so a member who saved one still opens it; the app never offers them for picking."""
+    return public_view(db, limit, earnings=True)
+
+
+def public_view(db, limit=PUBLIC_LIMIT, *, earnings=False):
     """[{id, article, event?}] for the newest checked text of each note, only when that article passed (the app offers only these),
-    newest announcement first. `event` carries the announcement's details, so the app offers it after it leaves the news feed."""
+    newest announcement first. `event` carries the announcement's details, so the app offers it after it leaves the news feed.
+    Dec 19: earnings notes (is_earnings) are left out; with `earnings`, only they are listed (saved_only_view)."""
     if not _table(db, 'research_note_articles'):
         return []
     # A read: a database the writer has not yet migrated has no meta column.
@@ -932,7 +1045,7 @@ def public_view(db, limit=PUBLIC_LIMIT):
         latest.setdefault(row['note_id'], row)
     items = []
     for note_id, row in latest.items():
-        if row['state'] != 'ok':
+        if row['state'] != 'ok' or is_earnings(note_id, row['meta']) != earnings:
             continue
         try:
             item = {'id': note_id, 'article': json.loads(row['article'])}

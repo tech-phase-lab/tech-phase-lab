@@ -43,7 +43,8 @@ test("an announcement is offered only with its written article; the rest (thin, 
   // The hand-checked records follow the same rule (owner: rewrite them, or take them off).
   assert.deepEqual(selectResearchNotes(curated), []);
   const mu = withNoteArticles(curated, { "mu-q4-2026": googl.article });
-  assert.deepEqual(selectResearchNotes(mu).map(event => event.id), ["mu-q4-2026"]);
+  // Dec 19 (owner: 「決算は要らない」): a results record is not offered even with its article.
+  assert.deepEqual(selectResearchNotes(mu).map(event => event.id), []);
 });
 
 test("the written article is what the page shows, and it survives the public projection", () => {
@@ -67,7 +68,8 @@ test("at most two per company per day still holds, counted among the written art
     note("ir-result-3", "Google Supports US Government Guidance on Post-Quantum Cryptography Transition"),
   ];
   const all = Object.fromEntries(day.map(event => [event.id, googl.article]));
-  assert.deepEqual(selectResearchNotes(withNoteArticles(day, all)).map(e => e.id), ["ir-result-1", "ir-result-2"]);
+  // Dec 19: the results release (ir-result-1) is never offered, so the two are the acquisition and the regulation note.
+  assert.deepEqual(selectResearchNotes(withNoteArticles(day, all)).map(e => e.id), ["ir-result-2", "ir-result-3"]);
   const rest = { ...all };
   delete rest["ir-result-1"]; // the results note turned out thin: no article
   assert.deepEqual(selectResearchNotes(withNoteArticles(day, rest)).map(e => e.id), ["ir-result-2", "ir-result-3"]);
