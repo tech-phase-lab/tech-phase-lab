@@ -145,3 +145,22 @@ test("owner, Dec 15: a headline cut with 「…」 carries its story text (blog 
   const source = readFileSync(new URL("../app/research/notebook/stock-notebook.tsx", import.meta.url), "utf8");
   assert.match(source, /entry\.kind === "news" && entry\.detail \? <NewsStory lang=\{lang\} label="" title=\{entry\.title\} body=\{entry\.detail\} publication="" capDetail \/> : <p>\{entry\.title\}<\/p>/);
 });
+
+// Owner, Dec 18: 「決算いれなくていいよ 無駄に長くなるし邪魔」 — an earnings result (MU Q1 FY2027 with about twenty figure chips) made the
+// notebook's list long. Results are not listed in 銘柄手帳 in either language, and its 決算 chip is gone; ハイテク速報 keeps them.
+test("銘柄手帳 lists no earnings results and has no 決算 chip (source check)", () => {
+  const source = readFileSync(new URL("../app/research/notebook/stock-notebook.tsx", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /notebook\.earnings/);
+  assert.doesNotMatch(source, /kind: "earnings"/);
+  assert.doesNotMatch(source, /key: "earnings"/);
+  assert.match(source, /count: counts\.targets \+ counts\.news \}/);
+});
+
+test("owner, Dec 18 (決算の言葉も直す): no 決算 / earnings in 銘柄手帳's copy, its empty sample or its styles", () => {
+  const files = ["stock-notebook.tsx", "empty-notebook.tsx", "stock-notebook.module.css", "screen.module.css"]
+    .map(name => [name, readFileSync(new URL(`../app/research/notebook/${name}`, import.meta.url), "utf8").replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "")]);
+  for (const [name, text] of files) assert.doesNotMatch(text, /決算|earnings/i, name);
+  const empty = files.find(([name]) => name === "empty-notebook.tsx")[1];
+  assert.match(empty, /目標株価とニュースが<br \/>ここに書き込まれます/);
+  assert.match(empty, /to see their price targets<br \/>and news here\./);
+});

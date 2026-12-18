@@ -40,7 +40,6 @@ div.page h1 { margin:0 0 10px; font-size:26px; font-weight:700; line-height:1.25
 .samples { margin:22px 0 0; padding:0; list-style:none; text-align:left; -webkit-mask-image:linear-gradient(to bottom,#000 30%,transparent); mask-image:linear-gradient(to bottom,#000 30%,transparent); }
 .samples li { display:flex; align-items:center; gap:10px; height:56px; }
 .samples span { flex:none; padding:3px 10px; border:1px solid rgba(122,216,171,.4); border-radius:9px; background:rgba(122,216,171,.08); color:#7ad8ab; font-size:12px; font-weight:600; }
-.samples li[data-kind=earnings] span { border-color:rgba(181,156,240,.5); background:rgba(181,156,240,.1); color:#b59cf0; }
 .samples li[data-kind=targets] span { border-color:rgba(120,170,230,.5); background:rgba(120,170,230,.1); color:#78aae6; }
 .samples b { flex:none; font:600 13px var(--font-geist-mono),"JetBrains Mono",monospace; color:#5b6b80; }
 .samples i { display:grid; gap:7px; flex:1; margin-left:6px; }
