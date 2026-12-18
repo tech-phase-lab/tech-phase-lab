@@ -1,6 +1,7 @@
 import registry from "./providers.json" with { type: "json" };
 import type { WatchTile } from "./company-watch";
 import { diveMoney, divePerShare, type DiveCurrency } from "./dive-money.ts";
+import { MAX_THEMES } from "./deep-dive.ts";
 
 /**
  * 直近決算 on a 監視銘柄 company page, updated as soon as the company reports (owner, Nov 26).
@@ -181,33 +182,37 @@ export type SectionReport = {
 export type DepthShape = {
   old: { conclusion: number; cards: Partial<Record<"growth" | "change" | "caution" | "next", { chips: number; sections: number }>> } | null;
   fresh: { headline: boolean; bullets: number; numbers: number; themes: number; branches: number } | null;
-  items: { segments: number; guidance: boolean; grossMargin: boolean; cash: boolean; adjustedEPS: boolean };
+  /** segments: null when the dive carries no segment table by design (the monitor's generated drafts: earnings_dive_generate.py writes
+   *  segments: null), so it is not judged against a hand-made file that has one. */
+  items: { segments: number | null; guidance: boolean; grossMargin: boolean; cash: boolean; adjustedEPS: boolean };
 };
 const CARD_NAMES = ["growth", "change", "caution", "next"] as const;
 /** Thick enough, or not (dive-thin). Old format: 1-3 conclusion paragraphs, all four cards, each with 1-3 chips and 3-4 sections. New design
  * (shown to members once lib/research/deep-dive/release.json lists the company): a conclusion headline and 2-3 points, the six numbers (at least as
- * many as the previous quarter showed, and at least three), 2-4 theme cards and at least two of the three branches. Both: no item the
+ * many as the previous quarter showed, and at least three), 2-8 theme cards (MAX_THEMES) and at least two of the three branches. Both: no item the
  * previous quarter had (segment count, outlook, gross margin, cash / free cash flow, adjusted EPS) is missing. No previous version: the
  * shape rules alone. */
 export function diveDepth(current: DepthShape, previous: DepthShape | null): boolean {
   let shape: boolean;
   if (current.fresh) {
     const f = current.fresh;
-    shape = f.headline && f.bullets >= 2 && f.bullets <= 3 && f.numbers >= Math.max(3, previous?.fresh?.numbers ?? 0) && f.themes >= 2 && f.themes <= 4 && f.branches >= 2;
+    shape = f.headline && f.bullets >= 2 && f.bullets <= 3 && f.numbers >= Math.max(3, previous?.fresh?.numbers ?? 0) && f.themes >= 2 && f.themes <= MAX_THEMES && f.branches >= 2;
   } else if (current.old) {
     const o = current.old;
     shape = o.conclusion >= 1 && o.conclusion <= 3 && CARD_NAMES.every(k => { const c = o.cards[k]; return !!c && c.chips >= 1 && c.chips <= 3 && c.sections >= 3 && c.sections <= 4; });
   } else shape = false;
   if (!shape || !previous) return shape;
   const a = current.items, b = previous.items;
-  return a.segments >= b.segments && (a.guidance || !b.guidance) && (a.grossMargin || !b.grossMargin) && (a.cash || !b.cash) && (a.adjustedEPS || !b.adjustedEPS);
+  // Dec 18: AVGO's generated Q4 FY2026 draft (segments: null) was judged against the Q3 file's two segments and called thin for days.
+  const segments = a.segments === null || b.segments === null || a.segments >= b.segments;
+  return segments && (a.guidance || !b.guidance) && (a.grossMargin || !b.grossMargin) && (a.cash || !b.cash) && (a.adjustedEPS || !b.adjustedEPS);
 }
 /** The depth shape of a dive in the old format (a lib/research/dives file, the monitor's draft or MU's live dive). */
 export function oldShape(dive: { numbers: { segments: unknown[] | null; guidance: unknown | null; grossMargin: unknown | null; adjustedEPS: number | null; cash?: unknown };
   summary: { conclusion: unknown[]; cards: Partial<Record<string, { chips: unknown[]; sections: unknown[] }>> } | null }): DepthShape {
   const s = dive.summary;
   return { old: s ? { conclusion: s.conclusion.length, cards: Object.fromEntries(CARD_NAMES.flatMap(k => s.cards[k] ? [[k, { chips: s.cards[k]!.chips.length, sections: s.cards[k]!.sections.length }]] : [])) } : null,
-    fresh: null, items: { segments: dive.numbers.segments?.length ?? 0, guidance: !!dive.numbers.guidance, grossMargin: !!dive.numbers.grossMargin,
+    fresh: null, items: { segments: Array.isArray(dive.numbers.segments) ? dive.numbers.segments.length : null, guidance: !!dive.numbers.guidance, grossMargin: !!dive.numbers.grossMargin,
       cash: !!dive.numbers.cash, adjustedEPS: dive.numbers.adjustedEPS !== null } };
 }
 type DiveFacts = { ticker: string; period: string; releasedOn: string; reviewedOn: string; currency: DiveCurrency; sources: { url: string }[];

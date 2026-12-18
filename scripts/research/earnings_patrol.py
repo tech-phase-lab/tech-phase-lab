@@ -44,6 +44,7 @@ RECHECK_FOR = timedelta(hours=2)
 LOOKBACK = timedelta(days=130)
 SAME_RELEASE = timedelta(days=2)       # one release, filed under a day apart in two time zones
 THIN_NOTIFY = timedelta(hours=2)        # dive-thin reaches the owner's phone when it lasts this long after the release
+THIN_WINDOW = timedelta(hours=6)        # ... and only for a release this recent (Dec 18: AVGO's 12/10 release paged the owner on 12/18)
 NEWER = timedelta(days=7)              # lib/research/dive-staleness.ts uses the same week
 JST = timezone(timedelta(hours=9))
 INCIDENT_PREFIX = 'earnings-patrol:'
@@ -264,7 +265,7 @@ def judge(ticker, release, section, now):
     # SectionReport.checks.diveDepth, lib/research/company-earnings-live.ts). A warning; the owner's phone hears of it after two hours.
     if checks.get('diveDepth') is False:
         codes.append('dive-thin')
-        if now - release['accepted'] >= THIN_NOTIFY:
+        if THIN_NOTIFY <= now - release['accepted'] <= THIN_WINDOW:
             codes.append('dive-thin-2h')  # still thin two hours after the release: the one code the owner's phone is told of
     if any(checks.get(k) is False for k in ('diveRevenue', 'flashRevenue', 'flashEps', 'flashGuidance')):
         codes.append('dive-mismatch')

@@ -121,6 +121,16 @@ test('dive-thin: three cards, or a segment the previous quarter had, is thin; ev
   assert.equal(diveDepth({ ...fresh, fresh: { ...fresh.fresh, themes: 1 } }, null), false);
   assert.equal(diveDepth({ ...fresh, fresh: { ...fresh.fresh, numbers: 4 } }, fresh), false);
   for (const ticker of DIVE_TICKERS) assert.equal(diveDepth(oldShape(validateCompanyDive(read(`lib/research/dives/${ticker}.json`), ticker)), null), true, ticker);
+  // Dec 18 incident: the monitor's generated draft carries no segment table (segments: null) and is not judged against the file's segments
+  const avgo = validateCompanyDive(read('lib/research/dives/AVGO.json'), 'AVGO');
+  assert.ok(avgo.numbers.segments.length >= 1);
+  const generated = oldShape({ ...avgo, numbers: { ...avgo.numbers, segments: null } });
+  assert.equal(generated.items.segments, null);
+  assert.equal(diveDepth(generated, oldShape(avgo)), true);
+  assert.equal(diveDepth({ ...generated, items: { ...generated.items, guidance: false } }, oldShape(avgo)), false);
+  // the new design takes up to eight theme cards (MAX_THEMES), not four
+  assert.equal(diveDepth({ ...fresh, fresh: { ...fresh.fresh, themes: 8 } }, fresh), true);
+  assert.equal(diveDepth({ ...fresh, fresh: { ...fresh.fresh, themes: 9 } }, fresh), false);
 });
 
 test('no manual breaks or position fixing in the new section, and the banned wording is nowhere in the site copy', () => {
