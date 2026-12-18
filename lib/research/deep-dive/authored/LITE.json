@@ -21,6 +21,12 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1835632/000119312526442714/d81187dex991.htm",
    "title": "Marvell and Lumentum combination announcement (SEC 8-K Exhibit 99.1)",
    "fixture": "tests/fixtures/deep-dive-sources/LITE/d81187dex991.txt.gz"
+  },
+  {
+   "key": "P1",
+   "url": "https://s21.q4cdn.com/377324469/files/doc_financials/2026/q4/Q4-FY26-Earnings-Presentation_final.pdf",
+   "title": "Lumentum Q4 FY2026 earnings presentation (company site)",
+   "fixture": "tests/fixtures/deep-dive-sources/LITE/Q4-FY26-Earnings-Presentation_final.txt.gz"
   }
  ],
  "quotes": {
@@ -59,6 +65,62 @@
   "own": {
    "source": "M",
    "text": "implying pro forma ownership of approximately 33% of the combined company for Lumentum stockholders"
+  },
+  "eml": {
+   "source": "P1",
+   "text": "Set new company records for 100G and 200G EML shipments; 200G EMLs comprised >25% of total EML revenue"
+  },
+  "nll": {
+   "source": "P1",
+   "text": "Achieved 10th consecutive quarter of sequential growth in narrow linewidth lasers for DCI/scale-across installations (up >130% YoY) ▪ Pump lasers grew 80% YoY with multiple long-term supply agreements now in place for scale-across deployments"
+  },
+  "cpo": {
+   "source": "P1",
+   "text": "Grew ultra-high-power laser shipments for CPO solutions; on track to deliver meaningful revenue exiting CY 2026"
+  },
+  "g66": {
+   "source": "Q",
+   "text": "The Components products net revenue growth was primarily driven by the ramp of laser chip and laser assembly product shipment, which represent 66% of the total growth"
+  },
+  "g34": {
+   "source": "Q",
+   "text": "The remaining 34% of Components net revenue growth was primarily due to an increa"
+  },
+  "cpo2": {
+   "source": "R",
+   "text": "we secured our second major NPO/CPO win, backed by purchase commitments exceeding $5 billion."
+  },
+  "gso": {
+   "source": "Q",
+   "text": "we acquired a manufacturing facility in Greensboro, North Carolina for $ 38.0 million in cash from a third party."
+  },
+  "gso15": {
+   "source": "Q",
+   "text": "we will manufacture wafers for the third party for approximately 15 months."
+  },
+  "resv": {
+   "source": "Q",
+   "text": "we entered into a manufacturing capacity reservation agreement with a certain customer. Under the agreement, the customer made a financial commitment, payable in two installments. The first installment of $ 100.0 million became due to us upon the execution of the agreement."
+  },
+  "po": {
+   "source": "Q",
+   "text": "Our purchase obligations of $ 2,948.9 million a s of September 26, 2026"
+  },
+  "shares": {
+   "source": "R",
+   "text": "Preferred stock, $0.001 par value, 10 authorized shares, 2.9 shares and 2.9 shares issued and outstanding as of September 26, 2026 and June 27, 2026, respectively 0.0 0.0 Common stock, $0.001 par value, 990 authorized shares, 90.6 shares and 88.6 shares issued and outstanding"
+  },
+  "conv": {
+   "source": "Q",
+   "text": "Payment for conversions of convertible notes ( 493.3 )"
+  },
+  "conv_rule": {
+   "source": "Q",
+   "text": "we are required to satisfy our conversion obligation with respect to converted notes by paying cash equal to the principal amount of such converted notes and paying or delivering, as the case may be, cash, shares of common stock or a combination of cash and shares of common stock, at our election, with respect to any conversion value in excess thereof."
+  },
+  "conv_sh": {
+   "source": "Q",
+   "text": "Conversion of convertible notes for conversion value in excess of principal amount — — 1.5"
   },
   "sys_share": {
    "calc": "(508.4-356.9)/(1262.6-1006.3)*100",
@@ -130,6 +192,62 @@
     "outlook"
    ],
    "text": "$1.6 billion"
+  },
+  "gso_b": {
+   "calc": "38.0/100",
+   "of": [
+    "gso"
+   ],
+   "text": "0.38億ドル"
+  },
+  "resv_b": {
+   "calc": "100.0/100",
+   "of": [
+    "resv"
+   ],
+   "text": "1億ドル"
+  },
+  "po_b": {
+   "calc": "2948.9/100",
+   "of": [
+    "po"
+   ],
+   "text": "29.49億ドル"
+  },
+  "cs_m": {
+   "calc": "90.6*100",
+   "of": [
+    "shares"
+   ],
+   "text": "9,060万株"
+  },
+  "cs_prev_m": {
+   "calc": "88.6*100",
+   "of": [
+    "shares"
+   ],
+   "text": "8,860万株"
+  },
+  "ps_m": {
+   "calc": "2.9*100",
+   "of": [
+    "shares"
+   ],
+   "text": "290万株"
+  },
+  "conv_b": {
+   "calc": "493.3/100",
+   "of": [
+    "conv"
+   ],
+   "text": "4.93億ドル"
+  },
+  "conv_sh_m": {
+   "calc": "1.5*100",
+   "of": [
+    "conv_sh"
+   ],
+   "text": "150万株"
   }
  },
  "copy": {
@@ -371,12 +489,225 @@
      "deal",
      "own"
     ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "レーザーの種類ごとの需要",
+     "en": "Demand by type of laser"
+    },
+    "subtitle": {
+     "ja": "データセンターの中から長距離まで用途の違うレーザーが同時に伸びる",
+     "en": "Lasers for different uses grow at once, inside and between data centers"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "前期はデータセンター内の高速通信用のレーザーで出荷の過去最高を更新し200Gの品がその売上の25%超になった",
+      "en": "Last quarter set records for 100G and 200G data center lasers, with 200G over 25% of that revenue"
+     },
+     {
+      "ja": "データセンター間をつなぐ狭線幅のレーザーは10四半期続けて前期比で増え前年同期比で130%超 増幅用のポンプレーザーは+80%",
+      "en": "Narrow-linewidth lasers grew for the 10th straight quarter, up over 130%; pump lasers rose 80%"
+     },
+     {
+      "ja": "今期の部品の伸びの66%はレーザーのチップと組立品で残りの34%は長距離の通信装置と海底向けのポンプ製品",
+      "en": "This quarter, 66% of component growth was laser chips and assemblies and 34% long-haul and undersea pump products"
+     },
+     {
+      "ja": "チップと一体で実装する光の向けでは今期に二件目の大型案件を得て購入の約束は50億ドル超",
+      "en": "A second major co-packaged optics win came this quarter, backed by purchase commitments over $5B"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "部品の伸びはデータセンターの中のトランシーバー用だけでなくデータセンター同士を長距離でつなぐ用途にも広がっており波が重なっていると読める",
+      "en": "Component growth spans transceivers inside data centers and long links between them, so several waves overlap"
+     },
+     {
+      "ja": "チップと一体で実装する光の売上が数字として示され始めれば次の波が立ち上がったと読みポンプや狭線幅の伸びが止まればデータセンター間の投資が一服した合図と読む",
+      "en": "If co-packaged optics revenue starts being reported, the next wave has begun; if pump and narrow-linewidth growth stops, interconnect spending is pausing"
+     }
+    ],
+    "cite": [
+     "eml",
+     "nll",
+     "cpo",
+     "g66",
+     "g34",
+     "cpo2",
+     "ceo"
+    ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "生産能力をどう増やしているか",
+     "en": "How capacity is being added"
+    },
+    "subtitle": {
+     "ja": "工場の取得と設備投資と顧客の予約",
+     "en": "Buying a plant, capital spending and customer reservations"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "工場の取得",
+       "en": "Plant purchase"
+      },
+      "label": {
+       "ja": "グリーンズボロの工場を0.38億ドルで取得 約15か月は受託生産",
+       "en": "Greensboro plant bought for $38M; about 15 months of wafers for the seller"
+      }
+     },
+     {
+      "when": {
+       "ja": "今期の投資",
+       "en": "This quarter"
+      },
+      "label": {
+       "ja": "設備投資2.30億ドルで売上の18.2%",
+       "en": "Capex of $230M, 18.2% of revenue"
+      }
+     },
+     {
+      "when": {
+       "ja": "今期の契約",
+       "en": "New agreement"
+      },
+      "label": {
+       "ja": "顧客と生産能力の予約契約 初回は1億ドル",
+       "en": "Capacity reservation with a customer; first $100M installment"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "購入の約束は29.49億ドル",
+      "en": "Purchase obligations total $2.949B"
+     },
+     {
+      "ja": "有形固定資産は11.59億ドルから14.10億ドルに増えた",
+      "en": "PP&E rose from $1.159B to $1.410B"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "工場ごと買って能力を早く得る方法と自社の設備投資と顧客の前払いの三つを組み合わせており受託生産が終わった後に自社の製品に使える能力が本格的に増えると読める",
+      "en": "It combines buying plants, its own capex and customer prepayments; capacity for its own products grows in earnest after the transitional supply ends"
+     },
+     {
+      "ja": "設備投資の売上比が高いまま売上の伸びが鈍れば能力の増強が需要に先行した側に傾いたと読む",
+      "en": "If capex stays high relative to revenue while growth slows, capacity is running ahead of demand"
+     }
+    ],
+    "cite": [
+     "gso",
+     "gso_b",
+     "gso15",
+     "cf",
+     "capex_b",
+     "capex_share",
+     "ppe",
+     "ppe_b",
+     "ppe_prev_b",
+     "resv",
+     "resv_b",
+     "po",
+     "po_b",
+     "mix"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "株数の中身",
+     "en": "What is in the share count"
+    },
+    "subtitle": {
+     "ja": "統合で受け取るマーベル株の数はルメンタムの株数で決まる",
+     "en": "Marvell shares received depend on Lumentum’s share count"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "普通株の発行済み株数",
+       "en": "Common shares outstanding"
+      },
+      "value": {
+       "ja": "9,060万株",
+       "en": "90.6 million"
+      },
+      "note": {
+       "ja": "前期末は8,860万株",
+       "en": "88.6 million a quarter ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "優先株",
+       "en": "Preferred shares"
+      },
+      "value": {
+       "ja": "290万株",
+       "en": "2.9 million"
+      },
+      "note": {
+       "ja": "普通株と同じ扱いで一株あたりの利益を計算",
+       "en": "Treated like common in per-share earnings"
+      }
+     },
+     {
+      "label": {
+       "ja": "転換社債の転換に払った現金",
+       "en": "Cash paid for note conversions"
+      },
+      "value": {
+       "ja": "4.93億ドル",
+       "en": "$493M"
+      },
+      "note": {
+       "ja": "元本を超える分は株式で150万株",
+       "en": "The excess over principal settled in 1.5 million shares"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "転換社債の元本は現金で払う決まりで株数が増えるかは元本を超える分を株と現金のどちらで渡すかで決まり統合ではルメンタムの一株につきマーベル4.5株を受け取る",
+      "en": "Note principal is paid in cash; the share count depends on how the excess is settled, and each Lumentum share becomes 4.5 Marvell shares"
+     },
+     {
+      "ja": "次の決算で発行済み株数が増え続ければ統合で発行されるマーベル株が増える側に傾いたと読む",
+      "en": "If shares outstanding keep rising next quarter, more Marvell shares will be issued in the deal"
+     }
+    ],
+    "cite": [
+     "shares",
+     "cs_m",
+     "cs_prev_m",
+     "ps_m",
+     "conv",
+     "conv_b",
+     "conv_rule",
+     "conv_sh",
+     "conv_sh_m",
+     "deal",
+     "own"
+    ]
    }
   ],
   "cycle": {
    "title": {
-    "ja": "今年度のシクリカル",
-    "en": "This year’s cycle"
+    "ja": "伸びの見通しと在庫と設備の釣り合い",
+    "en": "Growth outlook against inventory and capital spending"
    },
    "subtitle": {
     "ja": "伸びと設備投資と在庫を見る",
