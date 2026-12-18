@@ -1892,7 +1892,9 @@ def draft_once(path, transport=None, env=None, now=None, refs=None, remarks=None
 # draft (deep_analysis_drafts, served on /deep-analysis-drafts, never in /deep-analyses). No headline re-ask: exactly one paid call per
 # listed company, counted in deep_analysis_calls like every call, so it shares the daily limit and never uses the calls kept for
 # earnings (earnings_reserve). Nothing is listed: idle, no request of any kind, until the owner approves the list.
-DIVE_BATCH = ()  # e.g. ('SKHY', 'SNDK', ...): turning this on costs one paid call per ticker (owner approval)
+# Owner approval, Dec 18 (「21社分作ってよい」): the 21 companies besides Micron (Micron has its reviewed draft), 21 paid calls at most.
+DIVE_BATCH = ('SKHY', 'SNDK', 'NBIS', 'NVDA', 'AMD', 'AVGO', 'ARM', 'TSM', 'ASML', 'MRVL', 'ANET', 'CRDO', 'CRWV', 'VRT', 'GEV', 'BE', 'LITE',
+              'MSFT', 'GOOGL', 'ALAB', 'PLTR')
 DIVE_BATCH_MARKER = 'dive-batch-2026-12-18'
 
 
@@ -1908,9 +1910,16 @@ def dive_batch_once(path, transport=None, env=None, now=None, tickers=None):
     now = time.time() if now is None else now
     with connect(path) as db:
         remarks_schema(db)
-        done = {r[0] for r in db.execute('SELECT source_ref FROM deep_old_retries WHERE marker=?', (DIVE_BATCH_MARKER,))}
-        ticker = next((t for t in tickers if 'batch:' + t not in done), None)
-        if ticker is None or used_today(db, now) >= limit - earnings_reserve(limit):
+        rows = {r[0]: r[1] for r in db.execute('SELECT source_ref,outcome FROM deep_old_retries WHERE marker=?', (DIVE_BATCH_MARKER,))}
+        ticker = next((t for t in tickers if 'batch:' + t not in rows), None)
+        if ticker is None:
+            if 'batch:summary' not in rows:  # one summary line when every listed company has its result (never twice)
+                outcomes = [batch_outcome(rows.get('batch:' + t, '')) for t in tickers]
+                db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)', ('batch:summary', DIVE_BATCH_MARKER, now, 'logged'))
+                print(json.dumps({'event': 'deep-dive-batch-summary', 'companies': len(tickers), 'stored': outcomes.count('stored'),
+                                  'rejected': outcomes.count('rejected'), 'skipped': outcomes.count('skipped')}), flush=True)
+            return 'idle'
+        if used_today(db, now) >= limit - earnings_reserve(limit):
             return 'idle'
         row = db.execute("SELECT source_ref,created_at FROM deep_analyses WHERE kind='earnings' AND subject=? AND state='done' ORDER BY created_at DESC LIMIT 1",
                          (ticker,)).fetchone()
@@ -1919,6 +1928,7 @@ def dive_batch_once(path, transport=None, env=None, now=None, tickers=None):
         db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)',
                    ('batch:' + ticker, DIVE_BATCH_MARKER, now, 'started' if sources else 'source-unavailable'))
     if not sources:
+        print(json.dumps({'event': 'deep-dive-batch', 'ticker': ticker, 'outcome': 'skipped', 'parts': []}), flush=True)
         return 'source-unavailable'
     source, ref = sources[0], row['source_ref']
     facts = with_dive_evidence(path, source, env=env)
@@ -1954,8 +1964,15 @@ def dive_batch_once(path, transport=None, env=None, now=None, tickers=None):
                        (batch_ref, 'earnings', ticker, 'done', model, json.dumps(note, ensure_ascii=False), None, None, None, source['url'],
                         source['title'], row['created_at'], datetime.fromtimestamp(now, timezone.utc).isoformat(timespec='seconds')))
         db.execute('UPDATE deep_old_retries SET outcome=? WHERE source_ref=? AND marker=?', (outcome, 'batch:' + ticker, DIVE_BATCH_MARKER))
-    print(json.dumps({'event': 'deep-dive-batch', 'ticker': ticker, 'outcome': outcome}), flush=True)
+    # one line per company (no text): stored / rejected, and which of the words' parts passed the checks
+    parts = [k for k in ('headline', 'bullets', 'themes', 'mix', 'cycle', 'cash', 'branches') if note and note['dive'].get(k)]
+    print(json.dumps({'event': 'deep-dive-batch', 'ticker': ticker, 'outcome': batch_outcome(outcome), 'parts': parts}), flush=True)
     return outcome
+
+
+def batch_outcome(outcome):
+    """The batch log's word for a stored outcome: stored, rejected or skipped."""
+    return 'stored' if outcome == 'drafted' else 'skipped' if outcome in ('source-unavailable', 'started', '') else 'rejected'
 
 
 def _remarks_given_up(path, ticker, period):

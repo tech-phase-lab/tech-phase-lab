@@ -217,10 +217,25 @@ class DiveBatchTests(unittest.TestCase):
         with patch.object(self.da, 'stored_earnings_source', return_value=[dict(self.source, excerpts=dict(self.source['excerpts']))]):
             return self.da.dive_batch_once(self.path, self.transport, self.env, now=1_800_000_000, tickers=tickers)
 
-    def test_nothing_is_listed_so_nothing_is_asked(self):
-        self.assertEqual(self.da.DIVE_BATCH, ())
-        self.assertEqual(self.da.dive_batch_once(self.path, self.transport, self.env), 'idle')
+    def test_the_approved_list_is_the_21_companies_besides_micron_and_an_empty_list_asks_nothing(self):
+        self.assertEqual(sorted(self.da.DIVE_BATCH), sorted(t for t in WATCH if t != 'MU'))
+        self.assertEqual(self.da.dive_batch_once(self.path, self.transport, self.env, tickers=()), 'idle')
+        self.assertEqual(self.da.dive_batch_once(self.path, self.transport, {}), 'idle')  # no key configured: no call
         self.assertEqual(self.calls, [])
+
+    def test_one_log_line_per_company_without_text_and_one_summary_at_the_end(self):
+        import contextlib
+        import io
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.run_batch(('MU',))
+            self.run_batch(('MU',))
+            self.run_batch(('MU',))
+        lines = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{')]
+        batch = [x for x in lines if x['event'] == 'deep-dive-batch']
+        self.assertEqual(batch, [{'event': 'deep-dive-batch', 'ticker': 'MU', 'outcome': 'stored', 'parts': ['headline', 'cycle', 'cash']}])
+        self.assertEqual([x for x in lines if x['event'] == 'deep-dive-batch-summary'],
+                         [{'event': 'deep-dive-batch-summary', 'companies': 1, 'stored': 1, 'rejected': 0, 'skipped': 0}])
 
     def test_one_call_per_listed_company_stored_as_an_owner_draft_with_the_codes_figures(self):
         self.assertEqual(self.run_batch(('MU',)), 'drafted')
