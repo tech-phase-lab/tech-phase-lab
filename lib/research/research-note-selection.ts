@@ -41,6 +41,8 @@ const EXCLUDE = new RegExp([
   String.raw`\b(?:events?|conference|summit|webinar|expo|booth|keynote|hackathon|meetup|livestream|gtc|ces|computex|museum|exhibit(?:ion)?|showcase|festival|celebrat(?:es|ing|ion)|anniversary|\d+(?:th)? years? of|birthday|awards?|award[- ]winning|recogni[sz](?:ed|es|ion)|named (?:a|the) leader|leader in the|ranking|rankings|ranked|year in review|year-end (?:list|ranking)|top \d+|best of|wrapped|most (?:searched|watched|popular)|platinum|gold medal|clustermax|gartner|forrester|idc marketscape)\b`,
   // Research, technical and developer blogs; community and social-good stories
   String.raw`\b(?:research(?:ers)?|paper|study|studies|blog|developers?|tutorial|technique|benchmark(?:s|ing)?|dataset|open[- ]source|sdk|toolkit|cookbook|best practices|case study|deep dive|explainer|kubernetes|cellgemma|foundation|non-?profit|charity|donat(?:es|ion)|scholarships?|stem|education|teachers|community|sustainability|volunteer)\b`,
+  // Dec 18 (owner: Meta's 「豪州の未成年禁止措置で153万件超のアカウント削除」 is no investor news): platform policy, safety and moderation
+  String.raw`\b(?:accounts? (?:removed|deleted|banned|suspended|taken down)|(?:remov|delet|suspend|ban)(?:es|ed|ing)? (?:over |more than |nearly |about )?[\d.,]+ ?(?:million |m )?(?:accounts|profiles|pages|posts)|content moderation|moderation|community standards|community notes|transparency report|integrity report|threat report|adversarial threat|enforcement report|minimum age|under[- ]1[3-8]s?|age (?:verification|assurance|limits?)|teens?|teen accounts|youth safety|online safety|scams?|scam centers?|fraudsters?|misinformation|election integrity|privacy (?:update|policy|center))\b`,
 ].join("|"), "i");
 
 /** The words that decide: the source's English title, then the note's English title and summary. */
@@ -70,6 +72,8 @@ export function noteCategory(event: ResearchEvent): NoteCategory | null {
   }
   // Dec 19: a release of a company with no issuer note carries the category its selection rule gave it.
   if (event.id.startsWith("ir-release-")) {
+    // Dec 18: a release written before a rule that now excludes it (Meta's moderation statistics) is no longer offered.
+    if (event.sources[0]?.title && classifyAnnouncement(event.sources[0].title) === "exclude") return null;
     return event.noteRelevance === "relevant" && event.noteCategory && noteCategories.includes(event.noteCategory) ? event.noteCategory : null;
   }
   // Issuer results tables are earnings; a hand-checked record is offered only with its written note.

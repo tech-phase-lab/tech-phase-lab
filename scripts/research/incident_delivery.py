@@ -215,7 +215,7 @@ CATEGORY_TEXT = {
     "monitor": "監視サーバー", "backup": "監視データのバックアップ", "official-discovery": "公式発表の巡回",
     "official-source": "公式発表の取得", "article-body": "記事本文の取得", "publication": "日本語の掲載",
     "web-push": "スマホ通知の送信", "llm-cost": "AIの利用額", "earnings-patrol": "決算の欄の点検",
-    "earnings-dive": "決算の深掘り", "earnings-reconcile": "決算の数値の照合", "site-feed": "サイトのデータ",
+    "earnings-dive": "決算の深掘り", "research-note": "リサーチノートの記事", "earnings-reconcile": "決算の数値の照合", "site-feed": "サイトのデータ",
     billing_alert.CATEGORY: "決済",
 }
 EARNINGS_PATROL_TEXT = {
@@ -478,6 +478,8 @@ OWNER_PUSH = (
     ("earnings-patrol", r"dive-thin-2h", ANY_SEVERITY, "決算の深掘りが発表から2時間たっても薄い", 0),
     # Dec 18 (owner: the deep dive within 30 minutes of a release): the automatic draft is ready for the owner to read (auto_dive.py)
     ("auto-dive", r"dive-draft-ready", ANY_SEVERITY, "決算の深掘りの原稿ができました（オーナーのみ表示中）", 0),
+    # Dec 18 (owner: 「更新されないのが1番問題」): no Research Note article accepted for 24 hours while announcements wait (a warning)
+    ("research-note", r"research-note-stale", ANY_SEVERITY, "リサーチノートの記事が24時間更新されない", 0),
     ("cron-check", r"daily:earnings-gaps", CRITICAL, "決算を出した会社の速報がサイトにない", 0),
     ("cron-check", r"daily:watch-(?:homeBand|news)", CRITICAL, "ホームの速報帯・ハイテク速報が読めない", 0),
     ("cron-check", r"daily:watch-earningsResults", CRITICAL, "決算カレンダーの結果が読めない", 0),

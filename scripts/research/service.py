@@ -4868,6 +4868,12 @@ class Handler(BaseHTTPRequestHandler):
                 state["translationFailureRate"] = translation_health.status(db)
         except Exception:
             state["translationFailureRate"] = {"error": "translation-failure-rate-unavailable"}
+        try:
+            # Dec 18 (owner: 「更新されないのが1番問題」): whether a Research Note article was accepted in the last 24 hours while announcements wait.
+            with headline_translation.connect(self.app.db_path) as db:
+                state["researchNoteFreshness"] = research_note_article.freshness_status(db)
+        except Exception:
+            state["researchNoteFreshness"] = {"error": "research-note-freshness-unavailable"}
         if feed:  # Only the dedicated news health read; /health is probed often.
             try:
                 payload = self.app.public_news(max_age=120)
