@@ -68,16 +68,32 @@ export function noteCategory(event: ResearchEvent): NoteCategory | null {
     // Undecided by the rules: shown only after the model judged it relevant to the share price or results.
     return event.noteRelevance === "relevant" && event.noteCategory && noteCategories.includes(event.noteCategory) ? event.noteCategory : null;
   }
+  // Dec 19: a release of a company with no issuer note carries the category its selection rule gave it.
+  if (event.id.startsWith("ir-release-")) {
+    return event.noteRelevance === "relevant" && event.noteCategory && noteCategories.includes(event.noteCategory) ? event.noteCategory : null;
+  }
   // Issuer results tables are earnings; a hand-checked record is offered only with its written note.
   if (event.id.startsWith("ir-flash-") || event.id.startsWith("ir-monthly-")) return "earnings";
   return curatedNotes[event.id] ? fromKind[event.kind] ?? null : null;
+}
+
+/**
+ * Dec 19 (owner: 「決算は要らない」): an earnings note is never offered for picking: an issuer results table or monthly revenue
+ * (ir-flash-, ir-monthly-), a release whose kind or category is earnings (results and guidance), or a hand-checked earnings record.
+ * One a member saved before stays in their saved list and opens as before.
+ */
+export function isEarningsNote(event: ResearchEvent): boolean {
+  return event.kind === "earnings" || noteCategory(event) === "earnings";
 }
 
 /** The article list: offered announcements only, at most two per company per day, chosen by the category order above. */
 export function selectResearchNotes<T extends ResearchEvent>(events: T[]): (T & { noteCategory: NoteCategory })[] {
   // Dec 6 (owner): only an announcement whose article was written from its full text and passed the checks is offered. One whose text
   // was too thin, could not be read or failed the checks has none (scripts/research/research_note_article.py).
-  const offered = events.flatMap(event => { const category = event.noteArticle ? noteCategory(event) : null; return category ? [{ ...event, noteCategory: category }] : []; });
+  const offered = events.flatMap(event => {
+    const category = event.noteArticle && !isEarningsNote(event) ? noteCategory(event) : null;
+    return category ? [{ ...event, noteCategory: category }] : [];
+  });
   const kept = new Set<string>();
   const groups = new Map<string, typeof offered>();
   for (const event of offered) {

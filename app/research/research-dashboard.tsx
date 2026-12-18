@@ -58,6 +58,9 @@ type MonitoredCompany = {
   verified: boolean;
 };
 
+/** Stock chips a wide screen shows before its "+N" chip (Dec 19). */
+const PICK_TICKERS = 14;
+
 export default function ResearchDashboard({ events, monitoredCompanies, initialNews }: { events: ResearchEvent[]; monitoredCompanies: MonitoredCompany[]; initialNews?: InitialNewsSnapshot | null }) {
   // The company pages are PRO only (owner, Nov 25): without PRO the ticker link opens the stock's FREE page.
   const ownerAccount = useOwnerAccount(), plan = useMemberDisplay();
@@ -73,6 +76,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
   const detailFrame = useRef(0);
   const [ticker, setTicker] = useState("all");
   const [category, setCategory] = useState("all");
+  const [allTickers, setAllTickers] = useState(false);
   const [query, setQuery] = useState("");
   // The saved list's filters (owner, Dec 2): all, 👀 気になる, ⭐ 大事, 📝 with a sticky note.
   const [savedFilter, setSavedFilter] = useState<"all" | "curious" | "important" | "sticky">("all");
@@ -139,6 +143,13 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
   // The article list offers only investment-relevant official announcements, at most two per company a day (owner, Dec 2).
   // Saved articles stay in the saved list whatever this selection says: a reader's own notes are never dropped.
   const offered = selectResearchNotes(events);
+  // Dec 19 (owner: official announcements of every collected company, not only the 22): the stock chips are ordered by how many
+  // articles each company has. A phone scrolls them sideways; a wide screen wraps them and shows the first PICK_TICKERS with a
+  // "+N" chip that opens the rest, so dozens of companies never crowd the list.
+  const tickerCounts = new Map<string, number>();
+  for (const event of offered) tickerCounts.set(event.ticker, (tickerCounts.get(event.ticker) ?? 0) + 1);
+  const pickTickers = [...tickerCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([item]) => item);
+  const hiddenTickers = allTickers ? 0 : pickTickers.slice(PICK_TICKERS).filter(item => item !== ticker).length;
   const matches = (tab === "changes" ? offered : events).filter((event) => {
     const fields = [event.ticker, event.company, event.title.ja, event.title.en, event.summary.ja, event.summary.en];
     const marks = tab === "saved" ? collection.document.notebooks[notebookKey(event.id, lang)] ?? [] : [];
@@ -270,7 +281,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
             {([["all", t("すべて", "All")], ["curious", `👀 ${stampLabels.curious[lang]}`], ["important", `⭐ ${stampLabels.important[lang]}`], ["sticky", t("📝 付箋あり", "📝 With notes")]] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={savedFilter === id} onClick={() => setSavedFilter(id)}>{label}</button>)}
           </div>}
           {tab === "changes" && !showingResearchArticle && <header className={styles.pickHeader}>
-            <div className={styles.pickBar}><button type="button" onClick={() => { clearFilters(); openView("saved"); }}>‹ {t("保存一覧へ", "Saved")}</button><span>{t(`監視 ${monitoredCompanies.length}銘柄`, `${monitoredCompanies.length} stocks`)}</span></div>
+            <div className={styles.pickBar}><button type="button" onClick={() => { clearFilters(); openView("saved"); }}>‹ {t("保存一覧へ", "Saved")}</button><span>{t(`${pickTickers.length}社の公式発表`, `${pickTickers.length} ${pickTickers.length === 1 ? "company" : "companies"}`)}</span></div>
             <span className={styles.pickEyebrow}>PICK AN ARTICLE</span>
             <h1>{t("保存する記事を選ぶ", "Pick an article to save")}</h1>
             <p>{t("しおりを押すと、保存一覧に入ります。", "Tap the bookmark to add it to your saved list.")}</p>
@@ -279,8 +290,9 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
             <div className={styles.sectionTitle}><h2>{t("指標一覧", "Metrics")}</h2><span>{allMetrics.length}</span></div>
             <label className={styles.search}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input aria-label={t("銘柄・キーワードで検索", "Search ticker or keyword")} placeholder={t("銘柄・キーワードを検索", "Search ticker or keyword")} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
           </div>}
-          {tab === "changes" && !showingResearchArticle ? <div className={styles.pickChips} role="group" aria-label={t("銘柄で絞り込み", "Filter by stock")}>
-            {["all", ...new Set(offered.map((event) => event.ticker))].map((item) => <button type="button" key={item} aria-pressed={ticker === item} onClick={() => { setTicker(item); setCategory("all"); }}>{item === "all" ? t("すべて", "All") : item}</button>)}
+          {tab === "changes" && !showingResearchArticle ? <div className={styles.pickChips} data-collapsed={hiddenTickers ? "" : undefined} role="group" aria-label={t("銘柄で絞り込み", "Filter by stock")}>
+            {["all", ...pickTickers].map((item, index) => <button type="button" key={item} data-extra={index > PICK_TICKERS && item !== ticker ? "" : undefined} aria-pressed={ticker === item} onClick={() => { setTicker(item); setCategory("all"); }}>{item === "all" ? t("すべて", "All") : item}</button>)}
+            {hiddenTickers > 0 && <button type="button" className={styles.pickMore} aria-expanded="false" onClick={() => setAllTickers(true)} aria-label={t(`ほかの${hiddenTickers}社を表示`, `Show ${hiddenTickers} more companies`)}>+{hiddenTickers}</button>}
           </div> : tab !== "saved" && !showingResearchArticle && <div className={styles.filters}>
             {[{ id: "all", label: t("すべて", "All topics") }, { id: "cloud", label: t("AIクラウド", "AI cloud") }, { id: "memory", label: t("半導体", "Semiconductors") }].map((item) => <button key={item.id} aria-pressed={category === item.id} onClick={() => { setCategory(item.id); setTicker("all"); }}>{item.label}</button>)}
             {ticker !== "all" && <button className={styles.activeTicker} onClick={() => setTicker("all")} aria-label={t(`${ticker}の絞り込みを解除`, `Clear ${ticker} filter`)}>{ticker} ×</button>}

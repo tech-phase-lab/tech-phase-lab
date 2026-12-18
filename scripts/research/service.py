@@ -5292,9 +5292,11 @@ class Handler(BaseHTTPRequestHandler):
                 db = earnings_history.connect_read_only(self.app.db_path)
                 try:
                     notes = research_note_article.public_view(db)
+                    # Dec 19: earnings articles are no longer offered; the ones written before stay readable from a member's saved list.
+                    saved_only = research_note_article.saved_only_view(db)
                 finally:
                     db.close()
-                self.send_json(200, {"ok": True, "notes": notes})
+                self.send_json(200, {"ok": True, "notes": notes, "savedOnly": saved_only})
             except Exception:
                 self.send_json(503, {"ok": False, "error": "research-notes-unavailable"})
             return

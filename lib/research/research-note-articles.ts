@@ -6,7 +6,7 @@ import { noteCategories, type NoteCategory } from "./research-note-selection.ts"
  * owner Dec 6), as the monitor's /research-notes feed (and the news feed's `researchNotes`). Checked again here; a malformed entry is
  * dropped, never shown.
  */
-const ID = /^(?:ir-(?:result|flash|monthly)-\d{1,20}|[a-z0-9]+(?:-[a-z0-9]+){1,6})$/;
+const ID = /^(?:ir-(?:result|flash|monthly|release)-\d{1,20}|[a-z0-9]+(?:-[a-z0-9]+){1,6})$/;
 /** At most this many articles (the monitor serves its newest 60). */
 export const MAX_RESEARCH_NOTES = 80;
 
@@ -86,7 +86,8 @@ export function researchNoteEvents(value: unknown): ResearchEvent[] {
     if (!raw || typeof raw !== "object") continue;
     const { id, article: written, event } = raw as Record<string, unknown>;
     // Only the monitor's own announcement ids: the hand-checked records are already listed with their own details.
-    if (typeof id !== "string" || !/^ir-(?:result|flash|monthly)-\d{1,20}$/.test(id) || !event || typeof event !== "object") continue;
+    // Dec 19: also ir-release- (a release of a company whose releases reach no issuer note; scripts/research/research_note_article.py).
+    if (typeof id !== "string" || !/^ir-(?:result|flash|monthly|release)-\d{1,20}$/.test(id) || !event || typeof event !== "object") continue;
     const note = article(written);
     const e = event as Record<string, unknown>;
     const ticker = typeof e.ticker === "string" && /^[A-Z][A-Z0-9.-]{0,9}$/.test(e.ticker) ? e.ticker : null;
@@ -102,7 +103,7 @@ export function researchNoteEvents(value: unknown): ResearchEvent[] {
       kind, dateBasis: e.dateBasis === "detection" ? "detection" : "publication", publishedOn, reviewedOn: publishedOn,
       title, summary: lead, change: lead, interpretation: note.why, unknown: UNKNOWN, next: NEXT,
       facts: [{ text: note.announced, sourceIds: [id] }],
-      sources: [{ id, url, title: sourceTitle, publisher, publishedOn, location: id.startsWith("ir-result-") ? "Company announcement" : "Company results release" }],
+      sources: [{ id, url, title: sourceTitle, publisher, publishedOn, location: id.startsWith("ir-result-") || id.startsWith("ir-release-") ? "Company announcement" : "Company results release" }],
       metrics: [], noteRelevance: "relevant", noteCategory: category,
     });
   }

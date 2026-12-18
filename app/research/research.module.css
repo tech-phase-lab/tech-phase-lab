@@ -1875,6 +1875,16 @@
 .pickChips button { border-color:#22324a; background:#0d1626; color:#c3cedb; }
 .pickChips button[aria-pressed=true] { border-color:#2f6e9c; background:#15294a; color:#e4eefc; }
 .pickChips button:first-child[aria-pressed=true] { border-color:#2f8f6a; background:#123227; color:#8eeac6; }
+/* Dec 19: many more companies. A phone scrolls the chips sideways, with a fade at the right edge saying there are more; the "+N" chip
+   is for wide screens only (a phone shows every chip in its row). A wide screen wraps the chips and keeps the first 14 until "+N". */
+.pickChips { -webkit-mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent); mask-image:linear-gradient(to right,#000 calc(100% - 28px),transparent); }
+.pickChips button.pickMore { display:none; border-style:dashed; color:#8fb3d9; }
+@media (min-width: 900px) {
+  .pickChips { flex-wrap:wrap; overflow:visible; row-gap:8px; -webkit-mask-image:none; mask-image:none; }
+  .pickChips button { padding:7px 14px; font-size:13.5px; }
+  .pickChips[data-collapsed] button[data-extra] { display:none; }
+  .pickChips button.pickMore { display:inline-block; }
+}
 .pickCard { display:grid; grid-template-columns:minmax(0,1fr) 40px; align-items:center; gap:12px; padding:14px 14px 14px 16px; border:1px solid #1e2a3a; border-radius:16px; background:#0e1520; }
 .pickSaved { border-color:#2c5a4a; }
 .pickOpen { display:block; min-width:0; padding:0; border:0; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
@@ -1948,5 +1958,5 @@ button.savedCount { font:inherit; background:none; cursor:pointer; }
 .savedStamps { display:inline-flex; gap:4px; margin-left:auto; font-size:16px; }
 .savedNone { margin:6px 0; font-size:13px; color:#8697ab; }
 .savedOpen:focus-visible { outline:2px solid #5de0b0; outline-offset:-3px; }
-.pickChips.savedFilters { gap:6px; }
+.pickChips.savedFilters { gap:6px; -webkit-mask-image:none; mask-image:none; }
 .pickChips.savedFilters button { padding:7px 12px; font-size:13px; }
