@@ -72,6 +72,34 @@
    "source": "R",
    "text": "continue to return significant amounts of cash to shareholders through growing dividends and share buybacks"
   },
+  "units_q": {
+   "source": "F",
+   "text": "Sales of lithography systems (in units) 1 72 102 79 91 121"
+  },
+  "units_def": {
+   "source": "F",
+   "text": "Lithography systems do not include metrology and inspection systems."
+  },
+  "nine": {
+   "source": "F",
+   "text": "Total net sales 7,516.0 11,662.0 22,949.2 29,755.4"
+  },
+  "fy": {
+   "source": "R",
+   "text": "Full-year 2026 total net sales expected to be between €44 billion and €45 billion, with a gross margin around 56%"
+  },
+  "opex": {
+   "source": "R",
+   "text": "We expect R&D costs of around €1.2 billion and SG&A costs of around €0.4 billion."
+  },
+  "risks": {
+   "source": "F",
+   "text": "whether customer interest in orders in future years results in actual orders, risks relating to the realization of our backlog, the risk of order cancellations, delays or push outs and restrictions on shipments of systems, including ordered systems, under export controls"
+  },
+  "fte": {
+   "source": "F",
+   "text": "Number of payroll employees (in FTEs) 43,461 44,681 43,461 44,681"
+  },
   "sys_share": {
    "calc": "((11662-3289)-(9326-2762))/(11662-9326)*100",
    "of": [
@@ -141,6 +169,57 @@
     "ocf"
    ],
    "text": "17.0億ユーロ"
+  },
+  "new_g": {
+   "calc": "113/86*100-100",
+   "of": [
+    "table"
+   ],
+   "text": "+31.4% new systems"
+  },
+  "sys_g": {
+   "calc": "(11662-3289)/(9326-2762)*100-100",
+   "of": [
+    "table"
+   ],
+   "text": "+27.6% system sales"
+  },
+  "unit_g": {
+   "calc": "121/91*100-100",
+   "of": [
+    "units_q"
+   ],
+   "text": "+33.0% units"
+  },
+  "nine_b": {
+   "calc": "29755.4/100",
+   "of": [
+    "nine"
+   ],
+   "text": "297.6億ユーロ"
+  },
+  "q4_share": {
+   "calc": "(14.2+15.2)/(44+45)*100",
+   "of": [
+    "outlook",
+    "fy"
+   ],
+   "text": "about 33% of the year in the fourth quarter"
+  },
+  "q4_vs_q3": {
+   "calc": "(14.2+15.2)/2*1000/11662*100-100",
+   "of": [
+    "outlook",
+    "table"
+   ],
+   "text": "+26.1% at the midpoint"
+  },
+  "fte_up": {
+   "calc": "44681-43461",
+   "of": [
+    "fte"
+   ],
+   "text": "1,220 more payroll employees"
   }
  },
  "copy": {
@@ -385,12 +464,209 @@
      "sys_share",
      "more"
     ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "台数の伸びが装置の売上の伸びを上回った",
+     "en": "Units grew faster than system sales"
+    },
+    "subtitle": {
+     "ja": "一台あたりの売上は下がった計算",
+     "en": "Sales per unit came out lower"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "露光装置の販売台数",
+       "en": "Lithography systems sold"
+      },
+      "value": {
+       "ja": "121台",
+       "en": "121"
+      },
+      "note": {
+       "ja": "前期は91台 前年同期は72台",
+       "en": "91 last quarter, 72 a year ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "うち新しい装置",
+       "en": "New systems"
+      },
+      "value": {
+       "ja": "113台",
+       "en": "113"
+      },
+      "note": {
+       "ja": "前期は86台で+31.4%",
+       "en": "86 last quarter, +31.4%"
+      }
+     },
+     {
+      "label": {
+       "ja": "装置の売上",
+       "en": "System sales"
+      },
+      "value": {
+       "ja": "83.7億ユーロ",
+       "en": "€8.37B"
+      },
+      "note": {
+       "ja": "前期は65.6億ユーロで+27.6%",
+       "en": "€6.56B last quarter, +27.6%"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "台数の伸びが装置の売上の伸びを上回り一台あたりの売上は下がった計算で単価の低い装置の比率が上がったと読める 装置の種類別の内訳は文字の資料にはない",
+      "en": "Units outgrew system sales, so sales per unit fell, suggesting a larger share of lower-priced tools; the split by tool type is not in the text documents"
+     },
+     {
+      "ja": "次の四半期に装置の売上の伸びが台数の伸びを上回れば単価の高い装置の出荷が増えたと読む",
+      "en": "If system sales outgrow units next quarter, read it as more high-priced tools shipping"
+     }
+    ],
+    "cite": [
+     "table",
+     "units_q",
+     "units_def",
+     "new_g",
+     "sys_g",
+     "unit_g",
+     "sys_b",
+     "sys_prev_b"
+    ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "第4四半期に売上の山が来る",
+     "en": "Sales peak in the fourth quarter"
+    },
+    "subtitle": {
+     "ja": "年間の売上の約33%が最後の四半期に",
+     "en": "About 33% of the year lands in the last quarter"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "今期までの累計",
+       "en": "Year to date"
+      },
+      "label": {
+       "ja": "売上は297.6億ユーロ",
+       "en": "Sales of €29.76B"
+      }
+     },
+     {
+      "when": {
+       "ja": "第4四半期の見通し",
+       "en": "Fourth-quarter outlook"
+      },
+      "label": {
+       "ja": "142億〜152億ユーロ 粗利益率は約57%",
+       "en": "€14.2B–€15.2B, gross margin about 57%"
+      }
+     },
+     {
+      "when": {
+       "ja": "年間の見通し",
+       "en": "Full-year outlook"
+      },
+      "label": {
+       "ja": "440億〜450億ユーロ 粗利益率は約56%",
+       "en": "€44B–€45B, gross margin about 56%"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "第4四半期の見通しの中央値は今期より+26.1%多く一年の売上の約33%にあたる",
+      "en": "The fourth-quarter midpoint is +26.1% above this quarter and about 33% of the year"
+     },
+     {
+      "ja": "第4四半期の研究開発費は約12億ユーロ 販売費と一般管理費は約4億ユーロの見込み",
+      "en": "R&D of about €1.2B and SG&A of about €0.4B are expected in the fourth quarter"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "生産の引き上げが年の後半に効いて出荷が最後の四半期に集中する形と読める",
+      "en": "The production ramp takes hold late in the year, concentrating shipments in the last quarter"
+     },
+     {
+      "ja": "第4四半期の売上が見通しの下限の142億ユーロを下回れば増産の立ち上げが計画より遅れている合図と読む",
+      "en": "If fourth-quarter sales fall below the €14.2B low end, read it as the ramp running behind plan"
+     }
+    ],
+    "cite": [
+     "nine",
+     "nine_b",
+     "outlook",
+     "fy",
+     "q4_share",
+     "q4_vs_q3",
+     "opex"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "先の注文の打診と注意書き",
+     "en": "Early interest in orders, and the caveats"
+    },
+    "subtitle": {
+     "ja": "見えている需要がそのまま売上になるとは限らない",
+     "en": "Visible demand does not automatically become sales"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "一部の顧客は2029年や2030年の注文を出したいと会社に伝えている",
+      "en": "Some customers want to place orders for 2029 and even 2030"
+     },
+     {
+      "ja": "会社は注意書きで先の年の注文の関心が実際の注文になるかや受注残の実現や輸出規制で注文済みの装置の出荷が制限されるリスクを挙げている",
+      "en": "The company’s caveats list whether interest in future orders becomes real orders, backlog realization, and export controls restricting even ordered systems"
+     },
+     {
+      "ja": "従業員は前年同期から1,220人増えて44,681人になった",
+      "en": "Payroll employees rose by 1,220 from a year ago to 44,681"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "顧客の需要予測はAIへの投資の規模と期間の見方で引き上げられており投資の見方が変われば先の注文の打診も変わり得ると読める",
+      "en": "Customers raised forecasts on their view of the size and duration of AI investment, so early order interest can shift if that view changes"
+     },
+     {
+      "ja": "輸出規制の強化が発表され会社が出荷の制限に触れたら来年の売上の前提を見直す合図と読む",
+      "en": "If tighter export controls are announced and the company cites shipment limits, revisit next year’s sales assumptions"
+     }
+    ],
+    "cite": [
+     "later",
+     "forecasts",
+     "risks",
+     "fte",
+     "fte_up"
+    ]
    }
   ],
   "cycle": {
    "title": {
-    "ja": "2027年のシクリカル",
-    "en": "The 2027 cycle"
+    "ja": "来年に向けた伸びと在庫と設備",
+    "en": "Growth, inventory and capital spending into next year"
    },
    "subtitle": {
     "ja": "伸びと設備投資と在庫を見る",
