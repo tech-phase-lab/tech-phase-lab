@@ -18,6 +18,7 @@ from datetime import datetime, timedelta, timezone
 from email.utils import parsedate_to_datetime
 from urllib.parse import quote, urlsplit
 
+import factual_validation
 import japanese_names
 import translation_entities
 import monitor
@@ -463,7 +464,7 @@ Translate every clause of the headline, including a reversal or contrast ("days 
 Never add a fact or a word the headline does not state, for example 赤字 (losses) or 危機 (crisis). "Into the red" about shares or an index means the price fell (株価が下落), never 赤字, unless the headline is about results or losses: "Nvidia Plunge Sends Samsung Electronics and SK hynix Into the Red... KOSPI Retreats to the 5,100 Level Intraday" = 「エヌビディア急落を受けサムスン電子・SKハイニックス株も下落、KOSPIは取引時間中に5,100水準へ」. Translate slang by its meaning, never as a katakana loanword: "twitchy trading strategies" = 小さな変化に敏感に反応する取引戦略, never トゥイッチー.
 Owner, Dec 14: leave out an exchange-code bracket such as (NASDAQ:NVDA), (NYSE:IBM) or (KOSE:A000660) (「SKハイニックス株の…」, never 「SKハイニックス（KOSE:A000660）株の…」) and a trailing tag such as ": Full Interview", "(full interview)" or "- Transcript" (never 「：インタビュー全文」); the company name and the rest of the headline stay.
 Translate the headline to its end, every clause; never stop mid-sentence. When the headline says who said something ("..., lawmakers say"), write the speaker first and finish the sentence (「議員ら、〜と指摘」), never end with 「〜と議員ら」. A headline that ends on a particle or a comma is rejected.
-Write titles, roles, company and person names in correct standard Japanese: Vice President Vance = 副大統領ヴァンス (never 副社長, which is a company officer); a contract "award" = 受注 or 契約獲得 (受賞 is only for a prize); shares "withheld" for taxes = 納税のために差し引かれた株 (never 保留); short sellers = 空売り投資家; an "affair" = 不倫関係 (never 交際).
+""" + factual_validation.HEADLINE_ORDER_POLICY + """Write titles, roles, company and person names in correct standard Japanese: Vice President Vance = 副大統領ヴァンス (never 副社長, which is a company officer); a contract "award" = 受注 or 契約獲得 (受賞 is only for a prize); shares "withheld" for taxes = 納税のために差し引かれた株 (never 保留); short sellers = 空売り投資家; an "affair" = 不倫関係 (never 交際).
 Each titleJa and shortJa belongs only to the item with the same id: never use the wording or facts of another item in the batch.
 A news headline with no concrete new event gets its reason as kind: opinion (view, column, interview), explainer, prediction (pure forecast), listicle, stock-pick, price-recap (move under 5% without a cause), score-template (GF Score/Value, DCF), live-blog, personal-finance, no-event (awards, surveys, ETF tallies, conference, webcast or results-date notices). Index moves, moves of 5% or more with a cause, large trades and a factual main clause stay news.
 """
@@ -1161,6 +1162,7 @@ def validated_translation(title_ja, title):
     factual_validation.validate_reversal(title_ja, title)
     factual_validation.validate_idioms(title_ja, title)
     factual_validation.validate_complete(title_ja)
+    factual_validation.validate_headline_order(title_ja)  # Dec 18: new translations only; stale_translation does not run it
     if earnings_timing_changed(title_ja, title):
         raise ValueError('changed-timing')
     return title_ja
@@ -1226,6 +1228,13 @@ REVIEWED_CORRECTIONS = {
     # 注目トピック showed this article's card with another article's Japanese (see better in lib/research/topics.ts). Its own Japanese
     # headline is right (「テスラとスペースXの合併はまだ終わっていない可能性：ウィリアム・ブレア」 keeps the negation); its Japanese summary
     # had not been written, so the card had none.
+    # Owner, Dec 18 (「日本語訳が怪しいな」): the Sky News headline (Stock News API, market stream, 2026-12-18 05:26 UTC) was
+    # 「マスク氏が訴えられる、Grok AIボットが自殺指南とされる主張に関連して」, the English word order with a dangling 「〜に関連して」
+    # (validate_headline_order now refuses that in new translations). Fixed here once, without a model call: requeueing it would take it
+    # off the feed until translated again, and outside PUBLIC_HOURS it would not come back.
+    'Musk sued amid claims Grok AI bot coached man about suicide': {
+        'title_ja': 'マスク氏を提訴、AIボットのGrokが男性に自殺を指南したと主張',
+        'short_ja': 'マスク氏を提訴、Grokが自殺指南と主張'},
     'Tesla-SpaceX Merger May Not Be Dead Yet: William Blair': {
         'summary_ja': 'ウィリアム・ブレアのアナリスト、ルイ・ディパルマ氏は、中国関連の規制上の懸念が合併交渉の頓挫につながった可能性があるとしつつ、'
                       '監視が和らぎテスラの評価額が下がれば交渉は再開し得ると指摘。正式に統合しなくてもAI・半導体・ロボットで協業を続けられると説明した。'},

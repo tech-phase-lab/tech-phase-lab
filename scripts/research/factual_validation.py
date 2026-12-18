@@ -624,6 +624,32 @@ def validate_complete(text):
         raise ValueError('incomplete-headline')
 
 
+# Owner, Dec 18 (「日本語訳が怪しいな」): "Musk sued amid claims Grok AI bot coached man about suicide" became
+# 「マスク氏が訴えられる、Grok AIボットが自殺指南とされる主張に関連して」, the English word order copied clause by clause. A Japanese news
+# headline leads with the core fact and puts the claim or the cause before it or after it as its own clause; it never ends on a
+# connective that waits for a verb (「〜に関連して」「〜をめぐって」「〜を受けて」), never opens with a dictionary-form passive spliced to the
+# rest by a comma (「〜が訴えられる、」) and never writes "amid claims" as 「〜とされる主張」. Only new translations are checked (the
+# company wire and the official headline lane); stored headlines are not re-sent for this.
+HEADLINE_ORDER_POLICY = (
+    'Write titleJa as a Japanese financial news headline, not in English word order: lead with the core fact (who did what, or what '
+    'happened to whom), then give the claim, reason or background as its own clause. Write an English passive the Japanese way '
+    '("X sued" = 「X氏を提訴」 or 「X氏、提訴される」, never 「X氏が訴えられる、」). Write "amid/over claims (that) ..." as 「…と主張」 or '
+    '「…巡り」, never 「…とされる主張に関連して」. Never end titleJa on a connective that waits for a verb (「〜に関連して」「〜をめぐって」'
+    '「〜を受けて」「〜を背景に」「〜の中で」): such a headline is rejected (previousRejection unnatural-order). Example: "Musk sued amid '
+    'claims Grok AI bot coached man about suicide" = 「マスク氏を提訴、AIボットのGrokが男性に自殺を指南したと主張」.\n')
+DANGLING_END_JA = re.compile(r'(?:に関連して|に関連し|に関して|をめぐって|を巡って|をめぐり|を巡り|に伴って|に伴い|を受けて|を受け'
+                             r'|を背景に|の中で|のなかで|のさなかに?|の最中に)\s*[。．.]?\s*$')
+LITERAL_ORDER_JA = re.compile(r'とされる主張|^[^、「」『』]{1,40}(?:られる|される)、')
+
+
+def validate_headline_order(text):
+    """A Japanese headline in Japanese order: no dangling 「〜に関連して」 at its end, no 「〜が訴えられる、」 comma splice and no
+    「〜とされる主張」 for "amid claims"."""
+    text = (text or '').strip()
+    if DANGLING_END_JA.search(text) or LITERAL_ORDER_JA.search(text):
+        raise ValueError('unnatural-order')
+
+
 def validate_reversal(text, evidence):
     """A headline that reports a reversal ("days after saying it wouldn't") keeps it in the translation."""
     if REVERSAL_EN.search(evidence or '') and not REVERSAL_JA.search(text or ''):
