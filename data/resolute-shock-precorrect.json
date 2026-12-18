@@ -1,1 +1,34 @@
-{"day":null,"mode":"off","stories":[]}
+{
+ "day": "2026-12-19",
+ "mode": "dry-run",
+ "stories": [
+  {
+   "stars": 2,
+   "url": "https://finance.yahoo.com/markets/live/stock-market-today-friday-december-18-dow-sp-500-nasdaq-micron-141321197.html",
+   "publisher": "Yahoo Finance",
+   "market": {"index": "nas100"},
+   "ja": {
+    "title": "米国株3日続伸、ナスダック1.9%高",
+    "summary": "米国株は3日続けて上昇し、ナスダック総合指数は1.9%、S&P500は1.5%、ダウ平均は1.2%上がりました。前日の急伸の勢いが続いた形で、ナスダックは12月の騰落がプラスに戻りました。アンソロピックの時価総額は初めて2兆ドルを超えました。"
+   },
+   "en": {
+    "title": "US stocks rise for a third day; Nasdaq up 1.9%",
+    "summary": "US stocks rose for a third straight day: the Nasdaq Composite gained 1.9%, the S&P 500 1.5% and the Dow 1.2%. The rally continued Thursday's momentum, and the Nasdaq is back in positive territory for December. Anthropic's market value topped $2 trillion for the first time."
+   }
+  },
+  {
+   "stars": 3,
+   "url": "https://finance.yahoo.com/markets/live/stock-market-today-friday-december-18-dow-sp-500-nasdaq-micron-141321197.html",
+   "publisher": "Yahoo Finance",
+   "market": {"company": "MU", "basket": "sox"},
+   "ja": {
+    "title": "マイクロン決算で6%安、次期見通しに失望",
+    "summary": "マイクロンは四半期決算で予想を上回りましたが、株価は6%下げました。次の四半期の売上見通し680億ドルは市場予想を上回ったものの、一部のアナリストは700億ドル超を期待していました。メロートラCEOが決算説明会でNANDメモリーの逆風に触れ、サンディスクも下げました。"
+   },
+   "en": {
+    "title": "Micron falls 6% after earnings as outlook disappoints",
+    "summary": "Micron beat on quarterly results, but its shares fell 6%. Its fiscal second-quarter revenue forecast of $68 billion beat the consensus estimate, but some analysts had hoped for more than $70 billion. Sandisk also fell after CEO Sanjay Mehrotra called out headwinds for NAND memory on the earnings call."
+   }
+  }
+ ]
+}
