@@ -588,8 +588,8 @@ class Dec19CollectedDiagnosisTests(Dec19OfficialReleaseTests):
             self.assertEqual(stats['META'], {'rows': 2, 'afterUrl': 2, 'afterTitle': 2, 'afterBody': 2, 'afterWindow': 2, 'afterRule': 0})
             self.assertEqual(stats['ORCL']['rows'], 0)
             selection.release_schema(db)
-            db.execute('INSERT INTO research_note_release_relevance VALUES(?,?,?,?,?,?)',
-                       (waiting[0]['id'], waiting[0]['sha'], 1, 'product', '2026-12-19T06:00:00+00:00', 'm'))
+            db.execute('INSERT INTO research_note_release_relevance(release_id,sha,relevant,category,checked_at,model,policy) VALUES(?,?,?,?,?,?,?)',
+                       (waiting[0]['id'], waiting[0]['sha'], 1, 'product', '2026-12-19T06:00:00+00:00', 'm', selection.POLICY_VERSION))
             stats, waiting = {}, []
             [found] = article.collected_releases(db, self.reference, stats, waiting)
         self.assertEqual((found['meta']['category'], waiting, stats['META']['afterRule']), ('product', [], 1))
@@ -602,9 +602,9 @@ class Dec19CollectedDiagnosisTests(Dec19OfficialReleaseTests):
 
         def transport(payload, key):
             sent.append(json.loads(payload['input']))
-            return reply({'relevant': True, 'category': 'product'})
+            return reply({'verdicts': [{'id': 'n0', 'relevant': True, 'category': 'product'}]})
         self.assertEqual(selection.run_once(self.path, transport, HEADLINE_ENV, self.reference.timestamp()), 'done')
-        self.assertEqual(sent[0]['sourceTitle'], 'Introducing Llama for enterprises')
+        self.assertEqual(sent[0]['items'][0]['sourceTitle'], 'Introducing Llama for enterprises')
         with research.connect(self.path) as db:
             [found] = article.collected_releases(db, self.reference)
             self.assertEqual(found['meta']['category'], 'product')
@@ -620,6 +620,91 @@ class Dec19CollectedDiagnosisTests(Dec19OfficialReleaseTests):
         lines = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{')]
         [line] = [l for l in lines if l.get('event') == 'research-note-collected']
         self.assertEqual(line['perTicker']['META']['afterWindow'], 1)
+
+
+class Dec18ThroughputTests(Dec19OfficialReleaseTests):
+    """Dec 18 (owner: 「どんどん記事とってこ」「更新されないのが1番問題」): a moderation statistic is withdrawn, short feed teasers no longer
+    stand in for a release, Q4 investor lists are read with their dates, and a 24-hour gap with waiting announcements raises a warning."""
+
+    def store(self, db, note_id, meta, checked_at='2026-12-17T06:00:00+00:00'):
+        article.schema(db)
+        db.execute('INSERT INTO research_note_articles(note_id,source_sha,state,article,reason,checked_at,model,checks,meta) VALUES(?,?,?,?,?,?,?,?,?)',
+                   (note_id, 'sha', 'ok', json.dumps({'announced': {'ja': 'x', 'en': 'x'}}), None, checked_at, 'm', article.CHECKS, json.dumps(meta)))
+
+    def test_an_article_a_rule_now_excludes_is_served_only_as_saved(self):
+        meta = {'ticker': 'META', 'kind': 'regulation', 'category': 'regulation', 'title': {'ja': '豪州の未成年禁止措置で153万件超のアカウント削除', 'en': 'x'},
+                'url': 'https://about.fb.com/news/2026/12/australia/', 'publishedOn': '2026-12-16',
+                'sourceTitle': 'Meta Has Removed More Than 1.53 Million Accounts in Australia Under the Social Media Minimum Age Law'}
+        good = {**meta, 'kind': 'partnership', 'category': 'partnership', 'sourceTitle': 'Meta signs multi-year agreement for 1 GW of nuclear power'}
+        with research.connect(self.path) as db:
+            self.store(db, 'ir-release-1', meta)
+            self.store(db, 'ir-release-2', good)
+            self.assertEqual([i['id'] for i in article.public_view(db)], ['ir-release-2'])
+            self.assertEqual([i['id'] for i in article.saved_only_view(db)], ['ir-release-1'])
+
+    def test_a_release_judged_not_relevant_under_the_current_policy_is_withdrawn(self):
+        import research_note_selection as selection
+        title = 'Introducing Llama for enterprises'
+        meta = {'ticker': 'META', 'kind': 'product', 'category': 'product', 'title': {'ja': 'x', 'en': 'x'}, 'url': 'https://about.fb.com/news/2026/12/x/',
+                'publishedOn': '2026-12-16', 'sourceTitle': title}
+        with research.connect(self.path) as db:
+            self.store(db, 'ir-release-9', meta)
+            selection.release_schema(db)
+            db.execute('INSERT INTO research_note_release_relevance(release_id,sha,relevant,category,checked_at,model,policy) VALUES(?,?,?,?,?,?,?)',
+                       (9, article.release_title_sha(title), 0, 'none', '2026-12-18T00:00:00+00:00', 'm', selection.POLICY_VERSION))
+            self.assertEqual(article.public_view(db), [])
+
+    def test_the_freshness_warning_opens_after_24_hours_with_candidates_and_resolves(self):
+        now = self.reference.timestamp()
+        with research.connect(self.path) as db:
+            self.store(db, 'ir-release-2', {'publishedOn': '2026-12-16'}, checked_at='2026-12-18T05:00:00+00:00')  # 25 hours before
+            decision = article.sync_freshness(db, now, candidates=3)
+            self.assertTrue(decision['stale'])
+            self.assertEqual(decision['hoursSinceLastArticle'], 25.0)
+            row = db.execute("SELECT category,severity,status,last_error_code FROM operational_incidents WHERE incident_key=?",
+                             (article.FRESHNESS_KEY,)).fetchone()
+            self.assertEqual(tuple(row), ('research-note', 'warning', 'open', 'research-note-stale'))
+            self.assertEqual(article.freshness_status(db)['stale'], True)
+            # Nothing waits: no alarm.
+            self.assertFalse(article.sync_freshness(db, now, candidates=0)['stale'])
+            self.assertEqual(db.execute("SELECT status FROM operational_incidents WHERE incident_key=?", (article.FRESHNESS_KEY,)).fetchone()[0], 'resolved')
+            # A retry accepted now counts, though it keeps its rejection's checked_at.
+            article.schema(db)
+            db.execute("INSERT INTO research_note_article_retries VALUES('ir-release-3','s','m',?, 'ok')", (self.reference.isoformat(),))
+            self.assertFalse(article.sync_freshness(db, now + 60, candidates=3)['stale'])
+            self.assertFalse(article.sync_freshness(db, now, candidates=3, enabled=False)['stale'])
+
+    def test_the_warning_reaches_the_owners_phone(self):
+        import incident_delivery
+        claim = {'category': 'research-note', 'severity': 'warning', 'errorCode': 'research-note-stale', 'transition': 'opened'}
+        self.assertEqual(incident_delivery.owner_push_label(claim), 'リサーチノートの記事が24時間更新されない')
+
+    def test_short_feed_teasers_are_no_body_for_apple_and_amazon(self):
+        import monitor
+        teaser = 'Apple and Micron expand their partnership with American-made memory for future products. ' * 2
+        feed = ('<rss><channel><item><title>Micron and Apple expand partnership</title>'
+                '<link>https://www.apple.com/newsroom/2026/12/micron-and-apple/</link><pubDate>Wed, 16 Dec 2026 08:00:00 -0500</pubDate>'
+                f'<description>{teaser}</description></item></channel></rss>').encode()
+        [detail] = monitor.feed_links(feed, 'AAPL', 'application/rss+xml', monitor.INDEXES['AAPL']).values()
+        self.assertNotIn('inlineText', detail)
+        self.assertEqual(detail['publishedOn'], '2026-12-16')
+        meta_feed = feed.replace(b'www.apple.com/newsroom/2026/12/micron-and-apple/', b'about.fb.com/news/2026/12/micron-and-apple/')
+        [kept] = monitor.feed_links(meta_feed, 'META', 'application/rss+xml', monitor.INDEXES['META']).values()
+        self.assertIn('inlineText', kept)  # other providers keep their feed text
+
+    def test_a_q4_investor_list_is_read_with_its_dates_and_bodies(self):
+        import monitor
+        source = monitor.PROVIDERS['ORCL']['parallelSources'][0]
+        body = json.dumps({'GetPressReleaseListResult': [{
+            'Headline': 'Oracle Announces Pricing of $20 Billion of Common Stock and Senior Notes', 'PressReleaseDate': '11/02/2026 00:00:00',
+            'LinkToDetailPage': '/investor-news/news-details/2026/Oracle-Announces-Pricing-of-20-Billion-of-Common-Stock-and-Senior-Notes/default.aspx',
+            'Body': '<style>.q4default p { color: red }</style><p>' + 'Oracle Corporation announced the pricing of its offering. ' * 10 + '</p>'}]}).encode()
+        [(url, detail)] = monitor.news_json_links(body, 'ORCL', source).items()
+        self.assertEqual(url, 'https://investor.oracle.com/investor-news/news-details/2026/Oracle-Announces-Pricing-of-20-Billion-of-Common-Stock-and-Senior-Notes/default.aspx')
+        self.assertEqual(detail['publishedOn'], '2026-11-02')
+        self.assertNotIn('publishedAt', detail)
+        self.assertTrue(detail['inlineText'].startswith('Oracle Corporation announced'))
+        self.assertNotIn('color', detail['inlineText'])
 
 
 if __name__ == '__main__':

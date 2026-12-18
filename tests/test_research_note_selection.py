@@ -39,6 +39,12 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(selection.undecided(publications), [])
 
 
+class CapTests(unittest.TestCase):
+    def test_daily_cap_counts_calls_not_titles(self):
+        self.assertEqual(selection.daily_cap(600), selection.DAILY_CAP)
+        self.assertEqual(selection.DAILY_CAP * selection.BATCH_SIZE, 480)
+
+
 class RelevanceCheckTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -60,15 +66,16 @@ class RelevanceCheckTests(unittest.TestCase):
     def transport(self, value):
         def send(payload, key):
             self.calls.append(payload)
-            return reply(value)
+            # Dec 18: one call judges a batch; a single verdict dict answers the first item.
+            return reply({'verdicts': [{'id': 'n0', **value}]} if 'verdicts' not in value else value)
         return send
 
     def test_one_call_for_the_undecided_note_only_and_its_verdict_is_published(self):
         self.assertEqual(selection.run_once(self.path, self.transport({'relevant': True, 'category': 'product'}), ENV, NOW.timestamp()), 'done')
         self.assertEqual(len(self.calls), 1)
         sent = json.loads(self.calls[0]['input'])
-        self.assertEqual(sent['sourceTitle'], self.row['title'])
-        self.assertEqual(self.calls[0]['text']['format']['schema']['properties']['category']['enum'][-1], 'none')
+        self.assertEqual([item['sourceTitle'] for item in sent['items']], [self.row['title']])
+        self.assertEqual(self.calls[0]['text']['format']['schema']['properties']['verdicts']['items']['properties']['category']['enum'][-1], 'none')
         # Checked once per source revision.
         self.assertEqual(selection.run_once(self.path, self.transport({'relevant': True, 'category': 'product'}), ENV, NOW.timestamp() + 60), 'idle')
         self.assertEqual(len(self.calls), 1)
@@ -78,7 +85,7 @@ class RelevanceCheckTests(unittest.TestCase):
             usage = db.execute("SELECT lane, input_tokens, output_tokens FROM llm_usage").fetchall()
         self.assertEqual(found, {(7, 'rev-1'): {'noteRelevance': 'relevant', 'noteCategory': 'product'}})
         # Counted in the shared daily budget and in the cost table.
-        self.assertEqual([tuple(c) for c in calls], [('relevance:primary-ir-nvidia', 'done')])
+        self.assertEqual([tuple(c) for c in calls], [('relevance:note:7+0', 'done')])
         self.assertEqual([tuple(u) for u in usage], [('research-note-relevance', 380, 12)])
 
     def test_not_relevant_is_recorded_without_a_category(self):
@@ -96,15 +103,74 @@ class RelevanceCheckTests(unittest.TestCase):
 
     def test_disabled_without_the_headline_lane_and_a_bad_answer_stores_nothing(self):
         self.assertEqual(selection.run_once(self.path, self.transport({}), {}, NOW.timestamp()), 'disabled')
-        self.assertEqual(selection.run_once(self.path, self.transport({'relevant': 'yes'}), ENV, NOW.timestamp()), 'failed')
+        self.assertEqual(selection.run_once(self.path, self.transport({'relevant': 'yes', 'category': 'product'}), ENV, NOW.timestamp()), 'failed')
+        with mock.patch.object(selection, 'daily_cap', return_value=selection.DAILY_CAP):
+            self.assertEqual(selection.run_once(self.path, self.transport({'verdicts': [{'id': 'n9', 'relevant': True, 'category': 'product'}]}),
+                                                ENV, NOW.timestamp()), 'failed')
         with research.connect(self.path) as db:
             self.assertEqual(selection.verdicts(db, [self.row]), {})
+
+    def test_a_verdict_under_the_older_policy_is_asked_again(self):
+        with research.connect(self.path) as db:
+            selection.schema(db)
+            db.execute('INSERT INTO research_note_relevance(event_id,sha,relevant,category,checked_at,model,policy) VALUES(7,?,1,?,?,?,1)',
+                       ('rev-1', 'regulation', '2026-12-17T00:00:00+00:00', 'm'))
+            db.commit()
+            self.assertEqual(selection.verdicts(db, [self.row]), {})
+        self.assertEqual(selection.run_once(self.path, self.transport({'relevant': False, 'category': 'none'}), ENV, NOW.timestamp()), 'done')
+        with research.connect(self.path) as db:
+            self.assertEqual(selection.verdicts(db, [self.row]), {(7, 'rev-1'): {'noteRelevance': 'not-relevant'}})
+
+    def test_the_policy_names_moderation_statistics_as_not_relevant(self):
+        self.assertIn("under-16 ban", selection.POLICY)
+        self.assertIn('content moderation', selection.POLICY)
 
     def test_public_items_carry_the_verdict(self):
         verdicts = {(7, 'rev-1'): {'noteRelevance': 'relevant', 'noteCategory': 'product'}}
         self.assertEqual(verdicts.get((self.row['id'], self.row['sha'])), {'noteRelevance': 'relevant', 'noteCategory': 'product'})
         with research.connect(self.path) as db:
             self.assertEqual(selection.verdicts(db, []), {})
+
+
+class BatchTests(unittest.TestCase):
+    """Dec 18 (owner: 「どんどん記事とってこ」): up to BATCH_SIZE titles in one call, one verdict per id, one ledger row per call."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / 'db.sqlite'
+        with research.connect(self.path):
+            pass
+        self.rows = [{'id': i, 'sha': 'rev-1', 'source_id': 'primary-ir-nvidia', 'ticker': 'NVDA', 'title': 'NVIDIA introduces platform %d' % i}
+                     for i in range(25)]
+        patcher = mock.patch.object(research, 'feed_publications',
+                                    return_value=[(row, None, note('NVIDIA introduces a platform')) for row in self.rows])
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        cap = mock.patch.object(selection, 'daily_cap', return_value=selection.DAILY_CAP)  # the test ENV's shared limit is small
+        cap.start()
+        self.addCleanup(cap.stop)
+        self.calls = []
+
+    def send(self, payload, key):
+        items = json.loads(payload['input'])['items']
+        self.calls.append(items)
+        # The model may skip one; the skipped title waits for the next call.
+        return reply({'verdicts': [{'id': item['id'], 'relevant': index % 2 == 0, 'category': 'product' if index % 2 == 0 else 'none'}
+                                   for index, item in enumerate(items) if item['id'] != 'n3']})
+
+    def test_twenty_five_titles_take_two_calls(self):
+        self.assertEqual(selection.run_once(self.path, self.send, ENV, NOW.timestamp()), 'done')
+        self.assertEqual(len(self.calls[0]), selection.BATCH_SIZE)
+        self.assertEqual(selection.run_once(self.path, self.send, ENV, NOW.timestamp() + 60), 'done')
+        self.assertEqual(len(self.calls[1]), 25 - selection.BATCH_SIZE + 1)  # the five left and the one skipped
+        self.assertEqual(selection.run_once(self.path, self.send, ENV, NOW.timestamp() + 120), 'done')
+        with research.connect(self.path) as db:
+            found = selection.verdicts(db, self.rows)
+            ledger = db.execute("SELECT COUNT(*) FROM signal_headline_translation_calls WHERE source_id LIKE 'relevance:%'").fetchone()[0]
+        self.assertEqual(len(found), 25)
+        self.assertEqual(ledger, len(self.calls))
+        self.assertLessEqual(len(self.calls), 3)
 
 
 class KeyNumberTests(unittest.TestCase):
