@@ -9,6 +9,12 @@
    "url": "https://news.skhynix.com/en/q3-2026-business-results/",
    "title": "SK hynix 3Q26 financial results (company newsroom)",
    "fixture": "tests/fixtures/deep-dive-sources/SKHY/q3-2026-business-results.txt.gz"
+  },
+  {
+   "key": "R2",
+   "url": "https://news.skhynix.com/en/q2-2026-business-results/",
+   "title": "SK hynix 2Q26 financial results (company newsroom)",
+   "fixture": "tests/fixtures/deep-dive-sources/SKHY/q2-2026-business-results.txt.gz"
   }
  ],
  "quotes": {
@@ -56,6 +62,42 @@
    "source": "R",
    "text": "we have decided to return the gains realized from our investment in Kioxia this year to shareholders through a special dividend"
   },
+  "hbm4_r2": {
+   "source": "R2",
+   "text": "HBM4 has demonstrated its differentiated technological edge by achieving customer-required operating speeds while delivering industry-leading power efficiency and cost competitiveness. The company began mass shipments of HBM4 in the second quarter and will ramp up production in the second half of the year. For HBM4E, which completed sample shipments in the first half"
+  },
+  "nand321": {
+   "source": "R",
+   "text": "In NAND, the company will raise the ratio of its 321-layer process to more than half of its domestic production capacity in the fourth quarter, and thereby increase the supply of high-performance, high-capacity eSSD."
+  },
+  "ipo_stop": {
+   "source": "R",
+   "text": "CEO Kwak Noh-Jung explains the background to the decision to discontinue the review of Solidigm IPO"
+  },
+  "ipo_why": {
+   "source": "R",
+   "text": "The IPO was intended to raise external capital for the expansion of Solidigm's production facilities, and thereby to lighten our own investment burden and broaden our capacity for shareholder returns"
+  },
+  "retplan": {
+   "source": "R",
+   "text": "the company will pursue shareholder returns totaling approximately 100 trillion won, comprising cash dividends of 30 trillion won or more and share repurchases and cancellations of 60 trillion won or more in total"
+  },
+  "commit": {
+   "source": "R",
+   "text": "Through this, the company intends to fulfill its commitment to return 50% or more of free cash flow (FCF)."
+  },
+  "div": {
+   "source": "R",
+   "text": "The third-quarter dividend is 20,000 won per share, consisting of a 10,000-won dividend reflecting improved earnings and a 10,000 won special dividend that shares the gains from the Kioxia investment."
+  },
+  "divtot": {
+   "source": "R",
+   "text": "resolved on a third-quarter cash dividend of 14 trillion won and a share repurchase of 20 trillion won"
+  },
+  "principle": {
+   "source": "R",
+   "text": "the dividend amount will be determined on the basis of operating results; if significant investment gains arise, they will be returned additionally through special dividends; and share repurchases will continue every quarter"
+  },
   "drop": {
    "calc": "(83.3338-60.5426)/(104.6155-79.3187)*100",
    "of": [
@@ -101,6 +143,14 @@
     "prev"
    ],
    "text": "+31.9%"
+  },
+  "fcf_cap": {
+   "calc": "100/50*100",
+   "of": [
+    "retplan",
+    "commit"
+   ],
+   "text": "about 200 trillion won of free cash flow at most"
   }
  },
  "copy": {
@@ -310,6 +360,241 @@
      "kioxia",
      "op_r",
      "net_r"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "HBM3EからHBM4へ",
+     "en": "From HBM3E to HBM4"
+    },
+    "subtitle": {
+     "ja": "第4四半期に主力が入れ替わる見込み",
+     "en": "The main product changes in the fourth quarter"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "HBM3E",
+       "en": "HBM3E"
+      },
+      "value": {
+       "ja": "今期までの主力",
+       "en": "The main product so far"
+      },
+      "note": {
+       "ja": "第4四半期に出荷量と売上でHBM4に抜かれる見込み",
+       "en": "Expected to be passed by HBM4 in volume and revenue in the fourth quarter"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "位置づけ",
+         "en": "Role"
+        },
+        "value": {
+         "ja": "置き換えられる側",
+         "en": "Being replaced"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "置き換えられる側",
+       "en": "Being replaced"
+      },
+      "tone": "neutral"
+     },
+     {
+      "title": {
+       "ja": "HBM4",
+       "en": "HBM4"
+      },
+      "value": {
+       "ja": "第4四半期から主力",
+       "en": "Main product from the fourth quarter"
+      },
+      "note": {
+       "ja": "M15Xを年末までに最大の能力にして増産",
+       "en": "M15X ramped to maximum capacity by year-end"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "大量出荷の開始",
+         "en": "Mass shipments began"
+        },
+        "value": {
+         "ja": "前期",
+         "en": "Last quarter"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "今期",
+         "en": "This quarter"
+        },
+        "value": {
+         "ja": "出荷が本格化",
+         "en": "Shipments in earnest"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "主力になる側",
+       "en": "Becoming the main product"
+      },
+      "tone": "up"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "会社はHBM4が顧客の求める動作速度を満たし電力効率とコストで競争力を示したと説明している",
+      "en": "The company says HBM4 meets customers’ required speeds with leading power efficiency and cost competitiveness"
+     },
+     {
+      "ja": "次の世代のHBM4Eは上半期にサンプルの出荷を終えた",
+      "en": "The next generation, HBM4E, completed sample shipments in the first half"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "会社が工場の能力を振り向けて第4四半期にHBM4を主力にすると明言しており次の世代でも大口の採用を確保していると読める",
+      "en": "The company commits plant capacity and says HBM4 will lead from the fourth quarter, which reads as large design wins secured for the new generation"
+     },
+     {
+      "ja": "次の決算でHBM4がHBM3Eを上回ったと確認できないか時期が後ろにずれたら世代交代の遅れと読む",
+      "en": "If the next results do not confirm HBM4 passing HBM3E, or the timing slips, read it as a delayed generation change"
+     }
+    ],
+    "cite": [
+     "m15x",
+     "product",
+     "hbm4_r2"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "NANDとソリダイム",
+     "en": "NAND and Solidigm"
+    },
+    "subtitle": {
+     "ja": "外部資金での拡大をやめ工程の切り替えで効率を上げる",
+     "en": "No outside funding for expansion; efficiency through process change"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "国内のNANDの生産能力に占める321層の比率を第4四半期に半分超に上げ高性能で大容量のデータセンター向けの製品の供給を増やす",
+      "en": "The 321-layer share of domestic NAND capacity rises above half in the fourth quarter, adding high-performance, high-capacity data center drives"
+     },
+     {
+      "ja": "今期はデータセンター向けの321層の製品の売上が伸びた",
+      "en": "Sales of 321-layer data center drives grew this quarter"
+     },
+     {
+      "ja": "米国のNAND子会社ソリダイムの上場の検討をやめた 上場は生産設備の拡大の資金を外から集め自社の投資負担を軽くするためだった",
+      "en": "The review of a Solidigm listing was discontinued; it was meant to raise outside money for Solidigm’s capacity and lighten the company’s own investment"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "NANDでは新しい工場を外部の資金で建てる道をいったん閉じ既存の工場の工程の切り替えで容量あたりの供給を増やす形を選んだと読める",
+      "en": "In NAND, the company has set aside outside-funded new capacity and chosen to add bits by converting existing lines"
+     },
+     {
+      "ja": "ソリダイムの生産拡大の具体的な投資が開示されたらNANDでも量を増やす方向に戻ったと読む",
+      "en": "If a concrete Solidigm capacity investment is disclosed, read it as NAND turning back toward volume growth"
+     }
+    ],
+    "cite": [
+     "nand321",
+     "product",
+     "ipo_stop",
+     "ipo_why"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "株主還元の計算式",
+     "en": "The shareholder-return formula"
+    },
+    "subtitle": {
+     "ja": "フリーキャッシュフローの50%以上を返す約束",
+     "en": "A promise to return 50% or more of free cash flow"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "今年度の株主還元",
+       "en": "Returns this fiscal year"
+      },
+      "value": {
+       "ja": "約100兆ウォン",
+       "en": "about 100 trillion won"
+      },
+      "note": {
+       "ja": "配当30兆ウォン以上と自社株の取得と消却60兆ウォン以上",
+       "en": "Dividends of 30 trillion won or more; buybacks and cancellations of 60 trillion won or more"
+      }
+     },
+     {
+      "label": {
+       "ja": "会社の約束",
+       "en": "The commitment"
+      },
+      "value": {
+       "ja": "50%以上",
+       "en": "50% or more"
+      },
+      "note": {
+       "ja": "フリーキャッシュフローに対する還元の比率",
+       "en": "Share of free cash flow returned"
+      }
+     },
+     {
+      "label": {
+       "ja": "今期の1株あたりの配当",
+       "en": "This quarter’s dividend per share"
+      },
+      "value": {
+       "ja": "20,000ウォン",
+       "en": "20,000 won a share"
+      },
+      "note": {
+       "ja": "業績分10,000ウォンと特別配当10,000ウォン 総額14兆ウォン",
+       "en": "10,000 won on earnings plus a 10,000 won special dividend; 14 trillion won in total"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "約束が50%以上なので約100兆ウォンで約束を満たすには今年のフリーキャッシュフローは約200兆ウォン以下という計算になる",
+      "en": "Since the promise is 50% or more, meeting it with about 100 trillion won implies free cash flow of about 200 trillion won at most this year"
+     },
+     {
+      "ja": "配当は業績で決め大きな投資利益は特別配当で返し自社株の取得は毎四半期続けるという原則で来年の還元の余力はフリーキャッシュフローの額で見る",
+      "en": "Dividends follow earnings, large investment gains go out as special dividends and buybacks continue each quarter, so next year’s room depends on free cash flow"
+     }
+    ],
+    "cite": [
+     "retplan",
+     "commit",
+     "div",
+     "divtot",
+     "principle",
+     "fcf_cap"
     ]
    }
   ],
