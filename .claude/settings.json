@@ -1,0 +1,11 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(git push -q origin HEAD:hq/shock-precorrect)",
+      "Bash(git push origin HEAD:hq/shock-precorrect)",
+      "Bash(git push -q origin HEAD:refs/heads/hq/shock-precorrect)",
+      "Bash(git push -q origin hq/shock-precorrect)",
+      "Bash(git push origin hq/shock-precorrect)"
+    ]
+  }
+}
