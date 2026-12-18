@@ -62,6 +62,34 @@
    "source": "L",
    "text": "Revenue $1.38bn +/- $50m $1.443bn $1.54bn +/- $50m Non-GAAP operating expense (1) ~$780m $774m ~$825m Non-GAAP fully diluted earnings per share (1) $0.47 +/- $0.04 $0.52 $0.56 +/- $0.04"
   },
+  "dcshare": {
+   "source": "L",
+   "text": "Data center royalties doubled year over year, and Arm-based server market share at the top hyperscalers more than tripled—from 15% in calendar 2024 to more than 50% in calendar 2025. Based on current ramps across Google Axion, AWS Graviton, Microsoft Cobalt, and NVIDIA platforms, we expect that share to exceed 60% by the end of calendar 2026."
+  },
+  "graviton": {
+   "source": "L",
+   "text": "Amazon recently reported that Graviton revenue commitments increased more than 20x year over year"
+  },
+  "chips": {
+   "source": "L",
+   "text": "For the first time, our partners reported more than 10 billion Arm-based chips shipped during the quarter, an increase of 1.5 billion chips year over year."
+  },
+  "roy_tab": {
+   "source": "L",
+   "text": "Royalty revenue 670 620 8%"
+  },
+  "mempr": {
+   "source": "L",
+   "text": "This was partially offset by the impact of memory pricing on the smartphone market."
+  },
+  "custmix": {
+   "source": "L",
+   "text": "Revenue from external customers $ 1,019 $ 713 $ 1,920 $ 1,438 Revenue from related parties 424 422 812 750 Total revenue 1,443 1,135"
+  },
+  "softbank": {
+   "source": "L",
+   "text": "risks associated with the interests of SoftBank Group Corp., our controlling shareholder, conflicting with the interests of other holders of our ordinary shares and American depositary shares"
+  },
   "lic_qoq": {
    "calc": "773/574*100-100",
    "of": [
@@ -150,6 +178,92 @@
     "cash"
    ],
    "text": "5.66億ドル"
+  },
+  "per_chip": {
+   "calc": "670/(10*1000)*100",
+   "of": [
+    "chips",
+    "roy_tab"
+   ],
+   "text": "about 6.7 cents or less per chip"
+  },
+  "per_chip_ya": {
+   "calc": "620/((10-1.5)*1000)*100",
+   "of": [
+    "chips",
+    "roy_tab"
+   ],
+   "text": "about 7.3 cents or less a year ago"
+  },
+  "chip_g": {
+   "calc": "1.5/(10-1.5)*100",
+   "of": [
+    "chips"
+   ],
+   "text": "about +18% more chips"
+  },
+  "ext_b": {
+   "calc": "1019/100",
+   "of": [
+    "custmix"
+   ],
+   "text": "10.19億ドル"
+  },
+  "ext_ya_b": {
+   "calc": "713/100",
+   "of": [
+    "custmix"
+   ],
+   "text": "7.13億ドル"
+  },
+  "ext_g": {
+   "calc": "1019/713*100-100",
+   "of": [
+    "custmix"
+   ],
+   "text": "+42.9%"
+  },
+  "ext_s": {
+   "calc": "1019/1443*100",
+   "of": [
+    "custmix"
+   ],
+   "text": "70.6% of revenue"
+  },
+  "rel_b": {
+   "calc": "424/100",
+   "of": [
+    "custmix"
+   ],
+   "text": "4.24億ドル"
+  },
+  "rel_ya_b": {
+   "calc": "422/100",
+   "of": [
+    "custmix"
+   ],
+   "text": "4.22億ドル"
+  },
+  "rel_g": {
+   "calc": "424/422*100-100",
+   "of": [
+    "custmix"
+   ],
+   "text": "+0.5%"
+  },
+  "rel_s": {
+   "calc": "424/1443*100",
+   "of": [
+    "custmix"
+   ],
+   "text": "29.4% of revenue"
+  },
+  "rel_s_ya": {
+   "calc": "422/1135*100",
+   "of": [
+    "custmix"
+   ],
+   "text": "37.2% a year ago"
   }
  },
  "copy": {
@@ -427,12 +541,290 @@
      "ni_b",
      "ttm"
     ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "データセンターでのシェア",
+     "en": "Share in the data center"
+    },
+    "subtitle": {
+     "ja": "上位の大手クラウドでのアームのサーバーの比率",
+     "en": "Arm’s server share at the top cloud companies"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "2024年",
+       "en": "2024"
+      },
+      "label": {
+       "ja": "シェアは15%",
+       "en": "15% share"
+      }
+     },
+     {
+      "when": {
+       "ja": "2025年",
+       "en": "2025"
+      },
+      "label": {
+       "ja": "シェアは50%超",
+       "en": "Over 50%"
+      }
+     },
+     {
+      "when": {
+       "ja": "2026年末の見込み",
+       "en": "End of 2026, expected"
+      },
+      "label": {
+       "ja": "シェアは60%超",
+       "en": "Over 60%"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "データセンター向けの使用料は前年同期から倍増した",
+      "en": "Data center royalties doubled year on year"
+     },
+     {
+      "ja": "アマゾンはグラビトンの売上の約束が前年の20倍超に増えたと報告し グーグルとマイクロソフトとエヌビディアの製品も立ち上がっている",
+      "en": "Amazon reported Graviton revenue commitments up more than 20x; Google, Microsoft and NVIDIA platforms are ramping too"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "大手クラウドが自社設計のCPUをアームの設計で作るほど使用料はチップの個数より単価の高いサーバー用の比率で伸びると読める",
+      "en": "The more cloud companies build their own CPUs on Arm, the more royalties grow through higher-rate server chips rather than unit counts"
+     },
+     {
+      "ja": "会社が年末に60%超というシェアの見込みを下げたらデータセンターでの伸びの見方を弱める合図と読む",
+      "en": "If the company cuts its year-end share outlook of more than 60%, read it as a reason to temper the data center view"
+     }
+    ],
+    "cite": [
+     "dcshare",
+     "graviton"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "使用料の単価の目安",
+     "en": "A rough royalty per chip"
+    },
+    "subtitle": {
+     "ja": "チップの数は増え一個あたりは下がって見える",
+     "en": "More chips, a lower average per chip"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "報告されたアームのチップの出荷",
+       "en": "Arm-based chips reported"
+      },
+      "value": {
+       "ja": "100億個超",
+       "en": "over 10 billion"
+      },
+      "note": {
+       "ja": "前年同期から15億個増えて約+18%",
+       "en": "Up 1.5 billion, about +18%"
+      }
+     },
+     {
+      "label": {
+       "ja": "使用料",
+       "en": "Royalty revenue"
+      },
+      "value": {
+       "ja": "6.70億ドル",
+       "en": "$670M"
+      },
+      "note": {
+       "ja": "前年同期比+8%",
+       "en": "+8% year on year"
+      }
+     },
+     {
+      "label": {
+       "ja": "一個あたりの使用料の目安",
+       "en": "Rough royalty per chip"
+      },
+      "value": {
+       "ja": "約6.7セント以下",
+       "en": "about 6.7 cents or less"
+      },
+      "note": {
+       "ja": "前年同期は約7.3セント以下",
+       "en": "About 7.3 cents or less a year ago"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社は料率の高い新しい設計の採用で一個あたりの料率が上がっていると書くが平均は下がって見え増えたチップの多くが単価の低い種類だったと読める 種類別の数は開示されていない",
+      "en": "The company says per-chip rates are rising with newer designs, yet the average looks lower, suggesting most added chips were low-rate types; counts by type are not disclosed"
+     },
+     {
+      "ja": "使用料の伸びがチップ数の伸びの約+18%を上回り始めたら単価の高いチップの比率が上がっていると読む",
+      "en": "If royalty growth starts to outpace the roughly +18% chip growth, read it as a richer mix of high-rate chips"
+     }
+    ],
+    "cite": [
+     "chips",
+     "roy_tab",
+     "roy_b",
+     "mix",
+     "per_chip",
+     "per_chip_ya",
+     "chip_g",
+     "why",
+     "mempr"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "顧客の構成",
+     "en": "Customer mix"
+    },
+    "subtitle": {
+     "ja": "外部の顧客は大きく伸び関連当事者は横ばい",
+     "en": "External customers grew strongly; related parties were flat"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "外部の顧客",
+       "en": "External customers"
+      },
+      "value": {
+       "ja": "10.19億ドル",
+       "en": "$1.019B"
+      },
+      "note": {
+       "ja": "前年同期比+42.9%",
+       "en": "+42.9% year on year"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前年同期",
+         "en": "A year ago"
+        },
+        "value": {
+         "ja": "7.13億ドル",
+         "en": "$713M"
+        },
+        "tone": "neutral"
+       },
+       {
+        "label": {
+         "ja": "売上に占める比率",
+         "en": "Share of revenue"
+        },
+        "value": {
+         "ja": "70.6%",
+         "en": "70.6%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "伸びのほぼすべて",
+       "en": "Almost all of the growth"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "関連当事者",
+       "en": "Related parties"
+      },
+      "value": {
+       "ja": "4.24億ドル",
+       "en": "$424M"
+      },
+      "note": {
+       "ja": "前年同期比+0.5%",
+       "en": "+0.5% year on year"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前年同期",
+         "en": "A year ago"
+        },
+        "value": {
+         "ja": "4.22億ドル",
+         "en": "$422M"
+        },
+        "tone": "neutral"
+       },
+       {
+        "label": {
+         "ja": "売上に占める比率",
+         "en": "Share of revenue"
+        },
+        "value": {
+         "ja": "29.4%",
+         "en": "29.4%"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "比率は37.2%から下がった",
+       "en": "Share down from 37.2%"
+      },
+      "tone": "neutral"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "会社は注意書きで支配株主のソフトバンクグループの利害が他の株主と対立し得るリスクを挙げている",
+      "en": "The company lists the risk that controlling shareholder SoftBank Group’s interests conflict with other holders"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "売上の伸びはほぼすべて外部の顧客からで成長が特定の関係会社に頼らない形で進んでいると読めるが関連当事者は今も売上の29.4%を占める",
+      "en": "Growth came almost entirely from external customers, so it does not lean on affiliates, though related parties are still 29.4% of revenue"
+     },
+     {
+      "ja": "関連当事者の売上が大きく増減したら大型契約の有無などの理由を確かめ外部の顧客の伸びと分けて見る",
+      "en": "If related-party revenue swings sharply, check the reason, such as a large contract, and read it apart from external growth"
+     }
+    ],
+    "cite": [
+     "custmix",
+     "ext_b",
+     "ext_ya_b",
+     "ext_g",
+     "ext_s",
+     "rel_b",
+     "rel_ya_b",
+     "rel_g",
+     "rel_s",
+     "rel_s_ya",
+     "softbank"
+    ]
    }
   ],
   "cycle": {
    "title": {
-    "ja": "シクリカル",
-    "en": "The cycle"
+    "ja": "伸びを動かすのは景気の波ではなく契約と単価",
+    "en": "Contracts and rates, not the cycle, drive growth"
    },
    "subtitle": {
     "ja": "伸びの鈍化と使用料と設備投資を見る",

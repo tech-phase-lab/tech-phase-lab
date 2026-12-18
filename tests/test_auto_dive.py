@@ -79,7 +79,7 @@ class ReplayTests(unittest.TestCase):
     def test_the_writer_gets_the_documents_the_computed_figures_and_three_examples(self):
         data, draft, failed, calls, stub = self.replay('NVDA', reply_of(stored('NVDA')[0]), NO_FLAGS)
         sent = json.loads(stub.payloads[0]['input'])
-        self.assertEqual([d['key'] for d in sent['documents']], ['R', 'C', 'S'])
+        self.assertEqual([d['key'] for d in sent['documents']], ['R', 'C', 'S', 'Q'])
         self.assertIn('+20.4%', sent['computed'])
         self.assertEqual([e['ticker'] for e in sent['examples']], ['MU', 'NVDA', 'AVGO'])
         self.assertTrue(stub.payloads[0]['text']['format']['strict'])

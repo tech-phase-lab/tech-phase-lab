@@ -21,6 +21,12 @@
    "url": "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf",
    "title": "TSMC Q3 2026 earnings call transcript (TSMC investor site)",
    "fixture": "tests/fixtures/deep-dive-sources/TSM/TSMC_203Q26_20Transcript.txt.gz"
+  },
+  {
+   "key": "R2",
+   "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000451/a2q26e_withguidancexfinal.htm",
+   "title": "TSMC Q2 2026 results release (SEC 6-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/TSM/a2q26e_withguidancexfinal.txt.gz"
   }
  ],
  "quotes": {
@@ -96,6 +102,54 @@
    "source": "T",
    "text": "We also remain committed to a sustainable and steadily increasing cash dividend per share on both an annual and quarterly basis."
   },
+  "node": {
+   "source": "R",
+   "text": "In the third quarter, shipments of 2-nanometer accounted for 8% of total wafer revenue; 3-nanometer accounted for 33%; 5-nanometer accounted for 28%; and 7-nanometer accounted for 10%."
+  },
+  "node2": {
+   "source": "R2",
+   "text": "In the second quarter, shipments of 2-nanometer accounted for 3% of total wafer revenue; 3-nanometer accounted for 30%; 5-nanometer accounted for 33%; and 7-nanometer accounted for 11%."
+  },
+  "n2hvm": {
+   "source": "T",
+   "text": "Our new node, N2, has already entered a high-volume manufacturing in the fourth quarter of 2025, with good yield. N2 is ramping successfully in multiple phases at both Hsinchu and Kaohsiung sites."
+  },
+  "a14": {
+   "source": "T",
+   "text": "Risk production is well on track for 2027, and volume production will start in 2028."
+  },
+  "a14cap": {
+   "source": "T",
+   "text": "we have already begun preparing the capacity for our A14 technology."
+  },
+  "usd2": {
+   "source": "R2",
+   "text": "In US dollars, second quarter revenue was $40.20 billion"
+  },
+  "roe": {
+   "source": "P",
+   "text": "ROE 45.5% 45.9% 37.8%"
+  },
+  "price": {
+   "source": "T",
+   "text": "our pricing strategy is very strategic. It also depends on the market segment, depends on the location, and depends on the technology and something. Once we offer the flexibility of the physical location that in the US, it will be a little bit differ"
+  },
+  "ceiling": {
+   "source": "T",
+   "text": "there is no ceiling for TSMC's profitability, but a dramatic increase will not happen overnight either."
+  },
+  "us": {
+   "source": "T",
+   "text": "we work very hard to expand our capacity in U.S. This is necessary because of all our customers, most of large customers in U.S. and they request that TSMC to increase the capacity. And also US government are very helpful."
+  },
+  "texas": {
+   "source": "T",
+   "text": "we did expand our capacity's consideration to see outside Arizona where we can get another chance to expand our capacity. That Texas is one. So we send the teams to Texas to do all the evaluation. And we also talk to one of our customers who try to build a fab, Terafab"
+  },
+  "az2": {
+   "source": "T",
+   "text": "In Arizona, we have completed the construction of our second fab and are in the process of tool move-in and installation."
+  },
   "hpc_share": {
    "calc": "(1494.24*68/100-1494.24*68/100/(1+22/100))/(1494.24-1270.38)*100",
    "of": [
@@ -113,6 +167,52 @@
     "invdays"
    ],
    "text": "87 days last quarter"
+  },
+  "n57": {
+   "calc": "28+10",
+   "of": [
+    "node"
+   ],
+   "text": "38%"
+  },
+  "n57p": {
+   "calc": "33+11",
+   "of": [
+    "node2"
+   ],
+   "text": "44%"
+  },
+  "ppw": {
+   "calc": "46.72*1000*1000/4476",
+   "of": [
+    "usd",
+    "ship"
+   ],
+   "text": "約10,438ドル"
+  },
+  "ppw2": {
+   "calc": "40.20*1000*1000/4336",
+   "of": [
+    "usd2",
+    "ship"
+   ],
+   "text": "約9,271ドル"
+  },
+  "ppw_g": {
+   "calc": "(46.72/4476)/(40.20/4336)*100-100",
+   "of": [
+    "usd",
+    "usd2",
+    "ship"
+   ],
+   "text": "+12.6%"
+  },
+  "ship_m": {
+   "calc": "4476*1000/100/100",
+   "of": [
+    "ship"
+   ],
+   "text": "447.6万枚"
   }
  },
  "copy": {
@@ -358,6 +458,263 @@
      "prudent",
      "year",
      "platform"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "工程の世代交代",
+     "en": "The node transition"
+    },
+    "subtitle": {
+     "ja": "2ナノが入り5ナノと7ナノが押し出される",
+     "en": "2nm comes in; 5nm and 7nm are pushed out"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "前期",
+       "en": "Last quarter"
+      },
+      "value": {
+       "ja": "2ナノは3%",
+       "en": "2nm at 3%"
+      },
+      "note": {
+       "ja": "ウエハーの売上に占める比率",
+       "en": "Share of wafer revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "3ナノ",
+         "en": "3nm"
+        },
+        "value": {
+         "ja": "30%",
+         "en": "30%"
+        },
+        "tone": "neutral"
+       },
+       {
+        "label": {
+         "ja": "5ナノと7ナノの合計",
+         "en": "5nm and 7nm combined"
+        },
+        "value": {
+         "ja": "44%",
+         "en": "44%"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "立ち上げの初め",
+       "en": "Early ramp"
+      },
+      "tone": "neutral"
+     },
+     {
+      "title": {
+       "ja": "今期",
+       "en": "This quarter"
+      },
+      "value": {
+       "ja": "2ナノは8%",
+       "en": "2nm at 8%"
+      },
+      "note": {
+       "ja": "ウエハーの売上に占める比率",
+       "en": "Share of wafer revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "3ナノ",
+         "en": "3nm"
+        },
+        "value": {
+         "ja": "33%",
+         "en": "33%"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "5ナノと7ナノの合計",
+         "en": "5nm and 7nm combined"
+        },
+        "value": {
+         "ja": "38%",
+         "en": "38%"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "世代交代が進む",
+       "en": "The transition advances"
+      },
+      "tone": "up"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "2ナノは2025年の第4四半期に量産に入り新竹と高雄で段階的に立ち上げている",
+      "en": "2nm entered volume production in the fourth quarter of 2025 and is ramping in phases at Hsinchu and Kaohsiung"
+     },
+     {
+      "ja": "2ナノ系の年間の生産能力は2027年に2倍超になる見込みで次の世代のA14は2027年に試作し2028年に量産する",
+      "en": "2nm-family capacity is expected to more than double in 2027; A14 risk production comes in 2027 and volume in 2028"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "立ち上げ期の工程は利益率を押し下げる一方で一枚あたりの売上が高く5ナノと7ナノの比率の低下はそれらが減るより上の工程が速く伸びているためと読める",
+      "en": "A ramping node dilutes margin but sells at higher prices; 5nm and 7nm shrink in share mainly because newer nodes grow faster"
+     },
+     {
+      "ja": "2ナノの比率が上がり続けても粗利益率が保たれれば立ち上げの負担を吸収できていると読み比率が伸びずに利益率だけ下がれば立ち上げの効率に問題が出たと読む",
+      "en": "If 2nm keeps rising while margin holds, the ramp is being absorbed; if share stalls and margin falls, the ramp has an efficiency problem"
+     }
+    ],
+    "cite": [
+     "node",
+     "node2",
+     "n57",
+     "n57p",
+     "n2hvm",
+     "n2",
+     "a14",
+     "a14cap"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "価格と収益力",
+     "en": "Price and profitability"
+    },
+    "subtitle": {
+     "ja": "一枚あたりの売上は上がっている",
+     "en": "Revenue per wafer is rising"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "一枚あたりの売上の目安",
+       "en": "Rough revenue per wafer"
+      },
+      "value": {
+       "ja": "約10,438ドル",
+       "en": "about $10,438"
+      },
+      "note": {
+       "ja": "前期は約9,271ドルで+12.6%",
+       "en": "About $9,271 last quarter, +12.6%"
+      }
+     },
+     {
+      "label": {
+       "ja": "出荷枚数",
+       "en": "Wafer shipments"
+      },
+      "value": {
+       "ja": "447.6万枚",
+       "en": "4.476 million"
+      },
+      "note": {
+       "ja": "前期比+3.2% 12インチ換算",
+       "en": "+3.2% on the quarter, 12-inch equivalent"
+      }
+     },
+     {
+      "label": {
+       "ja": "自己資本利益率",
+       "en": "Return on equity"
+      },
+      "value": {
+       "ja": "45.5%",
+       "en": "45.5%"
+      },
+      "note": {
+       "ja": "前期は45.9% 前年同期は37.8%",
+       "en": "45.9% last quarter, 37.8% a year ago"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社は価格戦略は分野や場所や工程で異なり米国で作る場合は少し違うと述べており先端工程の比率と価格の両方が一枚あたりの売上を押し上げていると読める",
+      "en": "The company says pricing varies by segment, location and node, and U.S.-made wafers differ; both mix and price lift revenue per wafer"
+     },
+     {
+      "ja": "会社は収益性に天井はないが劇的な上昇は一晩では起きないとしており一枚あたりの売上が続けて下がれば価格か製品構成の改善が止まった合図と読む",
+      "en": "The company sees no ceiling on profitability but no overnight jump; consecutive declines in revenue per wafer would mean price or mix gains have stalled"
+     }
+    ],
+    "cite": [
+     "usd",
+     "usd2",
+     "ship",
+     "ppw",
+     "ppw2",
+     "ppw_g",
+     "ship_m",
+     "roe",
+     "price",
+     "ceiling"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "米国での生産の拡大",
+     "en": "Expanding production in the U.S."
+    },
+    "subtitle": {
+     "ja": "顧客が米国での供給を求めている",
+     "en": "Customers want supply in the U.S."
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "会社は大口の顧客の多くが米国にあり米国での能力の拡大を求めていて米国政府も協力的だと述べた",
+      "en": "The company says most large customers are in the U.S. and want more capacity there, and the government is helpful"
+     },
+     {
+      "ja": "アリゾナの外ではテキサスで評価を進め自前の工場を建てようとする顧客とはその能力を使えるか協議している",
+      "en": "Beyond Arizona it is evaluating Texas and talking with a customer building its own fab about using that capacity"
+     },
+     {
+      "ja": "アリゾナの二つ目の工場は建設を終えて装置の搬入中で量産は前の予定より少し早まる見込み",
+      "en": "The second Arizona fab is built, tools are moving in, and volume production comes slightly ahead of the earlier schedule"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "海外工場による粗利益率の押し下げは今年は2%近くで今後数年で3%から4%に広がる見込みで米国での生産は利益率では不利だが顧客の要望に応える投資と読める",
+      "en": "Overseas fabs dilute gross margin by close to 2% this year, widening to 3% to 4%; U.S. production costs margin but answers customers"
+     },
+     {
+      "ja": "会社が押し下げの見通しを広げるかテキサスでの工場の決定が出たら米国の拡大の費用が想定より重い前提で見直す合図と読む",
+      "en": "If the dilution outlook widens or a Texas fab is decided, revisit the cost of U.S. expansion"
+     }
+    ],
+    "cite": [
+     "us",
+     "texas",
+     "az2",
+     "arizona",
+     "overseas",
+     "overseas_next"
     ]
    }
   ],

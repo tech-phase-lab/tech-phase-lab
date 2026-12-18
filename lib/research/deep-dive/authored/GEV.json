@@ -15,6 +15,24 @@
    "url": "https://www.gevernova.com/sites/default/files/gev_webcast_transcript_10282026.pdf",
    "title": "GE Vernova Q3 2026 earnings call transcript (company site)",
    "fixture": "tests/fixtures/deep-dive-sources/GEV/gev_webcast_transcript_10282026.txt.gz"
+  },
+  {
+   "key": "R1",
+   "url": "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000063/gevpressrelease1q26.htm",
+   "title": "GE Vernova Q1 2026 results release (SEC 8-K Exhibit 99)",
+   "fixture": "tests/fixtures/deep-dive-sources/GEV/gevpressrelease1q26.txt.gz"
+  },
+  {
+   "key": "R2",
+   "url": "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000147/gevpressrelease2q26.htm",
+   "title": "GE Vernova Q2 2026 results release (SEC 8-K Exhibit 99)",
+   "fixture": "tests/fixtures/deep-dive-sources/GEV/gevpressrelease2q26.txt.gz"
+  },
+  {
+   "key": "R4",
+   "url": "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000012/gevpressrelease4q25.htm",
+   "title": "GE Vernova Q4 2025 results release (SEC 8-K Exhibit 99)",
+   "fixture": "tests/fixtures/deep-dive-sources/GEV/gevpressrelease4q25.txt.gz"
   }
  ],
  "quotes": {
@@ -58,6 +76,86 @@
    "source": "R",
    "text": "Wind • Orders of $2.1 billion increased 16% organically due to Onshore Wind, primarily in North America . Revenues of $2.7 billion increased 4% , 3% organically*"
   },
+  "g4": {
+   "source": "R4",
+   "text": "For 2026, GE Vernova now expects revenue of $44-$45 billion, up from $41-$42 billion, adjusted EBITDA margin* of 11%-13%, and free cash flow* of $5.0 -$5.5 billion"
+  },
+  "g1": {
+   "source": "R1",
+   "text": "now expects revenue of $44.5-$45.5 billion, up from $44-45 billion"
+  },
+  "g2": {
+   "source": "R2",
+   "text": "now expects revenue of $45.5-$46.5 billion, up from $44.5-$ 45.5 billion"
+  },
+  "g3": {
+   "source": "R",
+   "text": "now expects revenue of $46.5-$47.5 billion, up from $45.5-$46.5 billion, adjusted EBITDA margin* of 13.5%-14.5%, up from 12%-14%, and free cash flow* of $16-$ 17 billion, up from $11.5-$12.5 billion."
+  },
+  "e_ord": {
+   "source": "T",
+   "text": "reaching $5.4 billion at roughly 1.4 times revenue. While we saw significant growth in substations and switchgear, total orders decreased 9% year over year due to a significant order for $1.6 billion of synchronous condensers in Saudi Arabia in the third quarter of 2025."
+  },
+  "e_bl": {
+   "source": "R",
+   "text": "Increased equipment backlog to $ 42.2 billion, up $ 15.7 billion, or 60% year-over-year, including $5 billion from Prolec GE ."
+  },
+  "e_q4": {
+   "source": "T",
+   "text": "We expect the fourth quarter to, as it normally is, to be our largest quarter of orders in the year while growing our backlog"
+  },
+  "trench": {
+   "source": "T",
+   "text": "We expect this transaction to close late 2027, and with a $9 billion purchase price, we are paying 13X 2028 EBITDA before synergies"
+  },
+  "eq_bl": {
+   "source": "T",
+   "text": "Equipment backlog increased to $104 billion, up approximately $16 billion sequentially and 92% year over year, driven by both Power and Electrification and incorporates Prolec's backlog. Equipment backlog margin continues to expand, reflecting favorable price and our continued focus on disciplined underwriting. Our services backlog grew approximately $11 billion, or 14% year over year, to $93 billion, led by Power."
+  },
+  "sv_yr": {
+   "source": "T",
+   "text": "This year alone, we've seen 17% growth in services orders with services backlog up $7 billion."
+  },
+  "vineyard": {
+   "source": "T",
+   "text": "we closed out the open dispute with Vineyard Wind in 3Q with a very modest negative P&L impact"
+  },
+  "dogger": {
+   "source": "T",
+   "text": "the team continued to deliver improving performance in Onshore Wind services while making good progress on Dogger Bank B installations and commissioning."
+  },
+  "maint": {
+   "source": "T",
+   "text": "Significant performance improvement in Onshore services has enabled us to accelerate scheduled maintenance from 2027 into t he fourth quarter."
+  },
+  "w_loss": {
+   "source": "T",
+   "text": "expect EBITDA losses to be between $400 and $500 million for the year."
+  },
+  "w232": {
+   "source": "T",
+   "text": "the U.S. market for new Onshore equipment remains soft. We are monitoring the outcome of 232 tariffs that impact wind development"
+  },
+  "smr": {
+   "source": "T",
+   "text": "The recent approval by the NRC for the construction permit at Clinch River is a significant milestone for TVA, GE Vernova Hitachi and the U.S. nuclear industry"
+  },
+  "sweden": {
+   "source": "T",
+   "text": "We also won a 1.2GW tech select for our SMR in Sweden in 3Q, building momentum in Europe."
+  },
+  "ontario": {
+   "source": "T",
+   "text": "as evidenced by our continued progress on the existing project underway in Ontario."
+  },
+  "mvups": {
+   "source": "T",
+   "text": "We recently signed our first MV-UPS order with a hyperscaler, as well as several EMS orders this year. We are also making good progress developing SSTs with hyperscalers"
+  },
+  "rdcap": {
+   "source": "T",
+   "text": "We have spent $2.4 billion in R&D and CapEx so far in 2026, reinvesting nearly as much back in the business as in all of 2025."
+  },
   "btb": {
    "calc": "29.3/12.6",
    "of": [
@@ -81,6 +179,62 @@
     "wc"
    ],
    "text": "98% of free cash flow"
+  },
+  "r44": {
+   "calc": "44",
+   "of": [
+    "g4"
+   ],
+   "text": "$44 billion"
+  },
+  "r445": {
+   "calc": "44.5",
+   "of": [
+    "g1"
+   ],
+   "text": "$44.5 billion"
+  },
+  "m145": {
+   "calc": "14.5",
+   "of": [
+    "g3"
+   ],
+   "text": "14.5%"
+  },
+  "f16": {
+   "calc": "16",
+   "of": [
+    "g3"
+   ],
+   "text": "$16 billion"
+  },
+  "m13": {
+   "calc": "13",
+   "of": [
+    "g4"
+   ],
+   "text": "13%"
+  },
+  "f5": {
+   "calc": "5.0",
+   "of": [
+    "g4"
+   ],
+   "text": "$5.0 billion"
+  },
+  "f55": {
+   "calc": "5.5",
+   "of": [
+    "g4"
+   ],
+   "text": "$5.5 billion"
+  },
+  "wl4": {
+   "calc": "400/100",
+   "of": [
+    "w_loss"
+   ],
+   "text": "4億ドル"
   }
  },
  "copy": {
@@ -342,6 +496,416 @@
      "wc",
      "wc_share",
      "margin"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "通期の見通しは決算のたびに引き上げ",
+     "en": "Guidance raised at every report"
+    },
+    "subtitle": {
+     "ja": "売上と利益率と現金の見通しの動き",
+     "en": "How revenue, margin and cash guidance moved"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "年初の見通し",
+       "en": "At the start of the year"
+      },
+      "value": {
+       "ja": "440億〜450億ドル",
+       "en": "$44B–$45B"
+      },
+      "note": {
+       "ja": "通期の売上",
+       "en": "Full-year revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "調整後EBITDA利益率",
+         "en": "Adjusted EBITDA margin"
+        },
+        "value": {
+         "ja": "11%〜13%",
+         "en": "11%–13%"
+        },
+        "tone": "neutral"
+       },
+       {
+        "label": {
+         "ja": "フリーキャッシュフロー",
+         "en": "Free cash flow"
+        },
+        "value": {
+         "ja": "50億〜55億ドル",
+         "en": "$5.0B–$5.5B"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "出発点",
+       "en": "Starting point"
+      },
+      "tone": "neutral"
+     },
+     {
+      "title": {
+       "ja": "今回の見通し",
+       "en": "Now"
+      },
+      "value": {
+       "ja": "465億〜475億ドル",
+       "en": "$46.5B–$47.5B"
+      },
+      "note": {
+       "ja": "通期の売上",
+       "en": "Full-year revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "調整後EBITDA利益率",
+         "en": "Adjusted EBITDA margin"
+        },
+        "value": {
+         "ja": "13.5%〜14.5%",
+         "en": "13.5%–14.5%"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "フリーキャッシュフロー",
+         "en": "Free cash flow"
+        },
+        "value": {
+         "ja": "160億〜170億ドル",
+         "en": "$16B–$17B"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "すべて引き上げ",
+       "en": "All raised"
+      },
+      "tone": "up"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "売上の見通しは年初の440億〜450億ドルから445億〜455億ドル 455億〜465億ドル 465億〜475億ドルと決算のたびに上がった",
+      "en": "Revenue guidance went from $44B–$45B to $44.5B–$45.5B, $45.5B–$46.5B and $46.5B–$47.5B, one step at every report"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "引き上げの幅は売上よりフリーキャッシュフローで大きく今期のフリーキャッシュフローのほとんどが運転資本の改善によるもので前受け金の厚みが効いていると読める",
+      "en": "Free cash flow guidance rose far more than revenue, and this quarter’s free cash flow came mostly from working capital, reflecting large customer deposits"
+     },
+     {
+      "ja": "通期の実績が見通しの下限を下回れば引き上げの勢いが止まった合図と読む",
+      "en": "If the full year lands below the low end, read it as the run of raises ending"
+     }
+    ],
+    "cite": [
+     "g4",
+     "g1",
+     "g2",
+     "g3",
+     "wc",
+     "r44",
+     "r445",
+     "m145",
+     "f16",
+     "m13",
+     "f5",
+     "f55"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "電化部門の受注と受注残",
+     "en": "Electrification orders and backlog"
+    },
+    "subtitle": {
+     "ja": "受注は減って見えるが受注残は前年同期比+60%",
+     "en": "Orders look lower, but backlog is up 60%"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "受注は54億ドルで売上の約1.4倍 前年同期比で9%減ったのは前年のサウジアラビア向けの同期調相機の大型受注16億ドルの反動",
+      "en": "Orders of $5.4B were about 1.4 times revenue; the 9% drop reflects a $1.6B Saudi synchronous condenser order a year ago"
+     },
+     {
+      "ja": "設備の受注残は422億ドルで前年同期比+60% うちプロレックGEの分が50億ドル",
+      "en": "Equipment backlog reached $42.2B, up 60%, including $5B from Prolec GE"
+     },
+     {
+      "ja": "高電圧機器のトレンチ・グループを90億ドルで買収する 2028年のEBITDAの13倍で完了は2027年後半の見込み",
+      "en": "Trench Group is being bought for $9B, 13 times 2028 EBITDA, closing late 2027"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "前年の大型案件を除けば電化部門の受注の勢いは保たれていると読める",
+      "en": "Excluding last year’s large order, Electrification order momentum holds"
+     },
+     {
+      "ja": "会社は第4四半期を例年どおり受注の最も多い四半期と見ておりその受注が売上を下回れば勢いが一服した合図と読む",
+      "en": "The company expects the fourth quarter to be the biggest for orders, as usual; orders below revenue there would signal a pause"
+     }
+    ],
+    "cite": [
+     "e_ord",
+     "e_bl",
+     "e_q4",
+     "trench"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "受注残の中身",
+     "en": "What is in the backlog"
+    },
+    "subtitle": {
+     "ja": "伸びているのは設備 利益の長い尾を引くのはサービス",
+     "en": "Equipment is growing; services carry the long tail of profit"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "設備の受注残",
+       "en": "Equipment backlog"
+      },
+      "value": {
+       "ja": "1,040億ドル",
+       "en": "$104B"
+      },
+      "note": {
+       "ja": "前期から約160億ドル増 前年同期比+92%",
+       "en": "Up about $16B on the quarter, +92% year on year"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "含むもの",
+         "en": "Includes"
+        },
+        "value": {
+         "ja": "プロレックGEの受注残",
+         "en": "Prolec GE backlog"
+        },
+        "tone": "neutral"
+       },
+       {
+        "label": {
+         "ja": "利益率",
+         "en": "Margin"
+        },
+        "value": {
+         "ja": "価格の改善で上昇",
+         "en": "Rising on price"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "伸びが大きい",
+       "en": "Fast growth"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "サービスの受注残",
+       "en": "Services backlog"
+      },
+      "value": {
+       "ja": "930億ドル",
+       "en": "$93B"
+      },
+      "note": {
+       "ja": "約110億ドル増 前年同期比+14%",
+       "en": "Up about $11B, +14% year on year"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "今年のサービスの受注",
+         "en": "Services orders this year"
+        },
+        "value": {
+         "ja": "+17%",
+         "en": "+17%"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "今年の受注残の増加",
+         "en": "Backlog added this year"
+        },
+        "value": {
+         "ja": "70億ドル",
+         "en": "$7B"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "伸びは穏やか",
+       "en": "Steadier growth"
+      },
+      "tone": "neutral"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "設備は出荷の時に売上になりサービスは動き始めた設備から長い期間にわたり売上になるため今の大量の受注は将来のサービスの土台を前もって積んでいる形と読める",
+      "en": "Equipment becomes revenue on shipment while services follow installed units for years, so today’s orders lay a base for future services"
+     },
+     {
+      "ja": "出荷が増えてもサービスの受注の伸びが鈍れば設備を売った後の利益の積み上がりが想定より遅いと読む",
+      "en": "If services orders slow even as shipments rise, profit from the installed base is building more slowly than expected"
+     }
+    ],
+    "cite": [
+     "eq_bl",
+     "sv_yr"
+    ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "風力の赤字の縮小と残る課題",
+     "en": "Wind: smaller losses, open issues"
+    },
+    "subtitle": {
+     "ja": "洋上は片付けの段階 陸上は米国の受注待ち",
+     "en": "Offshore is winding down; onshore awaits U.S. orders"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "今期の係争",
+       "en": "This quarter"
+      },
+      "label": {
+       "ja": "洋上のヴィンヤード・ウィンドの係争を解決し損益への影響はごく小さい",
+       "en": "Vineyard Wind dispute closed with a very modest loss"
+      }
+     },
+     {
+      "when": {
+       "ja": "今期の運営",
+       "en": "Operations"
+      },
+      "label": {
+       "ja": "ドッガーバンクBの据え付けと試運転が進み陸上のサービスが改善",
+       "en": "Dogger Bank B installs progress; onshore services improve"
+      }
+     },
+     {
+      "when": {
+       "ja": "第4四半期",
+       "en": "Fourth quarter"
+      },
+      "label": {
+       "ja": "陸上の保守作業を来年分から前倒し",
+       "en": "Onshore maintenance pulled forward from next year"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "通期の風力のEBITDAの赤字は4億〜5億ドルの見込み",
+      "en": "Wind EBITDA losses are expected at $400M–$500M for the year"
+     },
+     {
+      "ja": "米国の陸上の新しい設備の需要は弱いままで会社は風力に関わる通商拡大法232条の関税の結論を見ている",
+      "en": "U.S. demand for new onshore equipment stays soft as the company awaits the Section 232 tariff outcome"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "黒字は洋上のコスト減や陸上のサービスの改善によるもので新しい設備の受注が戻ったからではないと読める",
+      "en": "The profit came from offshore costs and onshore services, not a return of new equipment orders"
+     },
+     {
+      "ja": "関税の結論が出て米国の陸上の受注が増え始めれば風力が再び伸びる側に傾いたと読む",
+      "en": "If tariffs are settled and U.S. onshore orders start to rise, wind is turning back toward growth"
+     }
+    ],
+    "cite": [
+     "vineyard",
+     "dogger",
+     "maint",
+     "w_loss",
+     "wl4",
+     "w232",
+     "wind"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "新しい製品と原子力",
+     "en": "New products and nuclear"
+    },
+    "subtitle": {
+     "ja": "ガスタービン以外の次の柱の芽",
+     "en": "Seeds of the next pillar beyond gas turbines"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "原子力では米国のクリンチリバーの小型炉の建設許可が出てカナダのオンタリオの案件も進み今期はスウェーデンで1.2ギガワットの技術選定を受けた",
+      "en": "In nuclear, the Clinch River small reactor won its construction permit, Ontario is progressing and Sweden picked the design for 1.2GW"
+     },
+     {
+      "ja": "大手クラウド企業から中電圧の無停電電源の初めての受注を得て固体変圧器も大手クラウドと開発している",
+      "en": "A first medium-voltage UPS order came from a hyperscaler, and solid-state transformers are in development with hyperscalers"
+     },
+     {
+      "ja": "今年の研究開発と設備投資は24億ドルで昨年一年分に近い",
+      "en": "$2.4B has gone into R&D and capital spending this year, nearly as much as all of last year"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "どれも大きな売上にはまだなっていないが無停電電源や固体変圧器はデータセンターの電力を安定させる設備で送配電の設備と同じ顧客に売れる製品と読める",
+      "en": "None is large revenue yet, but UPS and solid-state transformers stabilize data center power and go to the same customers as grid equipment"
+     },
+     {
+      "ja": "小型炉の受注や新製品の受注額が決算で示され始めたら次の柱が数字になり始めた合図と読む",
+      "en": "When small-reactor or new-product order values start appearing in results, the next pillar is turning into numbers"
+     }
+    ],
+    "cite": [
+     "smr",
+     "sweden",
+     "ontario",
+     "mvups",
+     "rdcap"
     ]
    }
   ],

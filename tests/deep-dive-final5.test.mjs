@@ -200,3 +200,16 @@ test('the automatic draft\'s hold button: owner accounts only, on the automatic 
   assert.match(route, /RESEARCH_EDITOR_TOKEN/);
   assert.match(route, /typeof input\.release !== "boolean"/);
 });
+
+test('more theme cards (owner, Dec 18): up to eight themes reach the page in order, and a figure card keeps its bullets', () => {
+  const raw = read('lib/research/deep-dive/authored/GEV.json');
+  assert.equal(raw.copy.themes.length, 8);
+  const view = company('GEV', parseDeepCopy(raw.copy));
+  assert.deepEqual(view.themes.map(t => t.title), raw.copy.themes.map(t => t.title.ja));
+  const nvda = parseDeepCopy(read('lib/research/deep-dive/authored/NVDA.json').copy);
+  const china = company('NVDA', nvda).themes.find(t => t.kind === 'stats3' && t.bullets.length);
+  assert.ok(china, 'a figure card with bullets');
+  const page = fs.readFileSync(new URL('../app/research/companies/deep-dive.tsx', import.meta.url), 'utf8');
+  assert.match(page, /th\.kind === "stats3" && <Bullets items=\{th\.bullets\} \/>/);
+  assert.match(page, /order\.length - 1 && order\.length % 2 === 1/, 'an odd last card takes the whole width');
+});

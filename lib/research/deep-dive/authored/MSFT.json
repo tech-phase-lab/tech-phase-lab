@@ -15,6 +15,12 @@
    "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323632/msft-ex99_1.htm",
    "title": "Microsoft Q4 FY2026 results release (SEC 8-K Exhibit 99.1)",
    "fixture": "tests/fixtures/deep-dive-sources/MSFT/000119312526323632-msft-ex99_1.txt.gz"
+  },
+  {
+   "key": "Q",
+   "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436133/msft-20260930.htm",
+   "title": "Microsoft Q1 FY2027 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/MSFT/msft-20260930.txt.gz"
   }
  ],
  "quotes": {
@@ -49,6 +55,46 @@
   "capex": {
    "source": "R",
    "text": "Additions to property and equipment (39,367) (19,394)"
+  },
+  "seg": {
+   "source": "Q",
+   "text": "Agents and Infra Revenue $ 76,795 $ 61,672 25% Cost of revenue 23,887 17,701 35% Operating expenses 12,350 11,253 10% Operating income $ 40,558 $ 32,718 24% Devices and Consumer Revenue $ 15,484 $ 16,001 (3% ) Cost of revenue 5,833 6,342 (8% ) Operating expenses 4,294 4,416 (3% ) Operating income $ 5,357 $ 5,243 2%"
+  },
+  "dc": {
+   "source": "R",
+   "text": "Search and advertising revenue excluding traffic acquisition costs increased 12% • XBOX content and services revenue decreased 2%"
+  },
+  "oai": {
+   "source": "Q",
+   "text": "We have an investment accounted for under the equity method that represents an approximate 24 % interest on an as-converted basis."
+  },
+  "oai_rev": {
+   "source": "Q",
+   "text": "we recorded revenue from commercial arrangements with OpenAI, inclusive of revenue-sharing payments, of $ 10.0 billion. Accounts receivable from OpenAI as of September 30, 2026 and June 30, 2026 was $ 7.2 billion and $ 6.0 billion, respectively. We have made total funding commitments of $ 13.0 billion related to our investment, of which $ 12.0 billion has been funded as of September 30, 2026."
+  },
+  "oai_pl": {
+   "source": "Q",
+   "text": "Other income (expense), net included $ 272 million of net gains and $ 4.1 billion of net losses for the three months ended September 30, 2026 and 2025, respectively, from investments in OpenAI."
+  },
+  "rpoq": {
+   "source": "Q",
+   "text": "was $ 683 billion as of September 30, 2026. Revenue allocated to remaining performance obligations related to the commercial portion of revenue was $ 677 billion as of September 30, 2026, with a weighted average duration of approximately 2.3 years. We expect to recognize approximately 30 % of both our total company remaining performance obligation revenue and commercial remaining performance obligation revenue over the next 12 months"
+  },
+  "season": {
+   "source": "Q",
+   "text": "Our revenue fluctuates quarterly and is generally higher in the fourth quarter of our fiscal year. Fourth quarter revenue is driven by a higher volume of multi-year contracts executed during the period."
+  },
+  "lease_ns": {
+   "source": "Q",
+   "text": "we had additional leases, primarily for datacenters, that had not yet commenced of $ 364.6 billion, with some arrangements subject to certain contractual conditions being met. These leases will commence between fiscal year 2027 and fiscal year 2034"
+  },
+  "lease_fl": {
+   "source": "Q",
+   "text": "Total lease payments 33,012 95,246 Less imputed interest ( 5,535 ) ( 24,273 ) Total $ 27,477 $ 70,973"
+  },
+  "rou": {
+   "source": "Q",
+   "text": "Right-of-use assets obtained in exchange for lease obligations: Operating leases 6,523 1,417 Finance leases 5,192 9,147"
   },
   "az_share": {
    "calc": "(33165-22384)/(92279-77673)*100",
@@ -130,6 +176,156 @@
     "cf"
    ],
    "text": "580.0億ドル"
+  },
+  "gm": {
+   "calc": "62559/92279*100",
+   "of": [
+    "is"
+   ],
+   "text": "67.8%"
+  },
+  "gm_ya": {
+   "calc": "53630/77673*100",
+   "of": [
+    "is"
+   ],
+   "text": "69.0%"
+  },
+  "opex_b": {
+   "calc": "(9047+5716+1881)/100",
+   "of": [
+    "is"
+   ],
+   "text": "166.4億ドル"
+  },
+  "opex_ya_b": {
+   "calc": "(8146+5717+1806)/100",
+   "of": [
+    "is"
+   ],
+   "text": "156.7億ドル"
+  },
+  "opex_g": {
+   "calc": "(9047+5716+1881)/(8146+5717+1806)*100-100",
+   "of": [
+    "is"
+   ],
+   "text": "+6.2%"
+  },
+  "ai_b": {
+   "calc": "76795/100",
+   "of": [
+    "seg"
+   ],
+   "text": "768.0億ドル"
+  },
+  "ai_oi_b": {
+   "calc": "40558/100",
+   "of": [
+    "seg"
+   ],
+   "text": "405.6億ドル"
+  },
+  "ai_m": {
+   "calc": "40558/76795*100",
+   "of": [
+    "seg"
+   ],
+   "text": "52.8%"
+  },
+  "ai_m_ya": {
+   "calc": "32718/61672*100",
+   "of": [
+    "seg"
+   ],
+   "text": "53.1%"
+  },
+  "ai_oi_g": {
+   "calc": "40558/32718*100-100",
+   "of": [
+    "seg"
+   ],
+   "text": "+24.0%"
+  },
+  "ai_share": {
+   "calc": "40558/45915*100",
+   "of": [
+    "seg",
+    "is"
+   ],
+   "text": "88.3% of operating income"
+  },
+  "dc_b": {
+   "calc": "15484/100",
+   "of": [
+    "seg"
+   ],
+   "text": "154.8億ドル"
+  },
+  "dc_oi_b": {
+   "calc": "5357/100",
+   "of": [
+    "seg"
+   ],
+   "text": "53.6億ドル"
+  },
+  "dc_m": {
+   "calc": "5357/15484*100",
+   "of": [
+    "seg"
+   ],
+   "text": "34.6%"
+  },
+  "dc_m_ya": {
+   "calc": "5243/16001*100",
+   "of": [
+    "seg"
+   ],
+   "text": "32.8%"
+  },
+  "oai_s": {
+   "calc": "10.0*1000/92279*100",
+   "of": [
+    "oai_rev",
+    "is"
+   ],
+   "text": "10.8% of revenue"
+  },
+  "rpo12": {
+   "calc": "677*1000/100*30/100",
+   "of": [
+    "rpoq"
+   ],
+   "text": "約2,031億ドル"
+  },
+  "fl_b": {
+   "calc": "70973/100",
+   "of": [
+    "lease_fl"
+   ],
+   "text": "709.7億ドル"
+  },
+  "rou_b": {
+   "calc": "(6523+5192)/100",
+   "of": [
+    "rou"
+   ],
+   "text": "117.2億ドル"
+  },
+  "rou_ya_b": {
+   "calc": "(1417+9147)/100",
+   "of": [
+    "rou"
+   ],
+   "text": "105.6億ドル"
+  },
+  "ns_x": {
+   "calc": "364.6*1000/39367",
+   "of": [
+    "lease_ns",
+    "capex"
+   ],
+   "text": "about 9.3 times this quarter’s equipment purchases"
   }
  },
  "copy": {
@@ -320,6 +516,370 @@
     "cite": [
      "high",
      "rpo_prev"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "設備の購入と粗利益率と営業利益率",
+     "en": "Equipment, gross margin and operating margin"
+    },
+    "subtitle": {
+     "ja": "設備の購入は売上の42.7%",
+     "en": "Equipment purchases reached 42.7% of revenue"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "設備の購入",
+       "en": "Additions to property and equipment"
+      },
+      "value": {
+       "ja": "393.7億ドル",
+       "en": "$39.37B"
+      },
+      "note": {
+       "ja": "売上の42.7%",
+       "en": "42.7% of revenue"
+      }
+     },
+     {
+      "label": {
+       "ja": "粗利益率",
+       "en": "Gross margin"
+      },
+      "value": {
+       "ja": "67.8%",
+       "en": "67.8%"
+      },
+      "note": {
+       "ja": "前年同期は69.0%",
+       "en": "69.0% a year ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "営業利益率",
+       "en": "Operating margin"
+      },
+      "value": {
+       "ja": "49.8%",
+       "en": "49.8%"
+      },
+      "note": {
+       "ja": "前年同期は48.9%",
+       "en": "48.9% a year ago"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "営業費用は166.4億ドルで前年同期の156.7億ドルから+6.2%にとどまり売上の+18.8%との差で粗利益率の低下を補って営業利益率が上がったと読める",
+      "en": "Operating expenses rose only 6.2% to $16.64B against revenue growth of 18.8%, offsetting the lower gross margin"
+     },
+     {
+      "ja": "粗利益率がさらに下がり営業費用の伸びが売上の伸びに近づけば営業利益率は下がる側に傾いたと読む",
+      "en": "If gross margin falls further and expense growth approaches revenue growth, operating margin turns down"
+     }
+    ],
+    "cite": [
+     "capex",
+     "capex_b",
+     "capex_share",
+     "is",
+     "gm",
+     "gm_ya",
+     "om",
+     "om_ya",
+     "opex_b",
+     "opex_ya_b",
+     "opex_g",
+     "yoy"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "新しい区分で見る利益",
+     "en": "Profit by the new segments"
+    },
+    "subtitle": {
+     "ja": "利益の大半はエージェントとインフラ",
+     "en": "Most profit comes from Agents and Infra"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "エージェントとインフラは売上768.0億ドルで+25% 営業利益405.6億ドルで+24.0% 利益率は52.8%で前年同期は53.1%",
+      "en": "Agents and Infra: revenue $76.80B, +25%; operating income $40.56B, +24.0%; margin 52.8% against 53.1%"
+     },
+     {
+      "ja": "デバイスと消費者は売上154.8億ドルで3%減 営業利益53.6億ドルで利益率は34.6% 前年同期は32.8%",
+      "en": "Devices and Consumer: revenue $15.48B, down 3%; operating income $5.36B; margin 34.6% against 32.8%"
+     },
+     {
+      "ja": "検索と広告は広告の取得費用を除いて12%増え ゲームのコンテンツとサービスは2%減った",
+      "en": "Search and advertising excluding traffic acquisition costs rose 12%; Xbox content and services fell 2%"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "会社の営業利益の88.3%をエージェントとインフラが稼ぎ売上が減るデバイスと消費者は費用を減らして利益率を上げており伸びる部分と守る部分で役割が分かれていると読める",
+      "en": "Agents and Infra earn 88.3% of operating income, while shrinking Devices and Consumer cut costs to lift margin: one segment grows, the other defends"
+     },
+     {
+      "ja": "エージェントとインフラの利益率の低下が続けば設備の費用が売上の伸びに先行していると読む",
+      "en": "If the Agents and Infra margin keeps slipping, equipment costs are running ahead of revenue"
+     }
+    ],
+    "cite": [
+     "seg",
+     "ai_b",
+     "ai_oi_b",
+     "ai_m",
+     "ai_m_ya",
+     "ai_oi_g",
+     "ai_share",
+     "dc_b",
+     "dc_oi_b",
+     "dc_m",
+     "dc_m_ya",
+     "dc",
+     "is"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "オープンAIとの取引",
+     "en": "Dealings with OpenAI"
+    },
+    "subtitle": {
+     "ja": "売上の10.8%がオープンAIから",
+     "en": "10.8% of revenue comes from OpenAI"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "オープンAIからの売上",
+       "en": "Revenue from OpenAI"
+      },
+      "value": {
+       "ja": "100億ドル",
+       "en": "$10.0B"
+      },
+      "note": {
+       "ja": "収益の分配を含む 売上の10.8%",
+       "en": "Including revenue sharing; 10.8% of revenue"
+      }
+     },
+     {
+      "label": {
+       "ja": "オープンAIへの売掛金",
+       "en": "Receivables from OpenAI"
+      },
+      "value": {
+       "ja": "72億ドル",
+       "en": "$7.2B"
+      },
+      "note": {
+       "ja": "前期末は60億ドル",
+       "en": "$6.0B a quarter ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "出資の持ち分",
+       "en": "Ownership"
+      },
+      "value": {
+       "ja": "約24%",
+       "en": "about 24%"
+      },
+      "note": {
+       "ja": "転換後の基準 持分法の関連会社",
+       "en": "As converted; an equity-method investee"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "投資からの損益は今期2.72億ドルの純益で前年同期は41億ドルの純損失 出資の約束130億ドルのうち120億ドルを払い込んでいる",
+      "en": "The investment produced $272M of net gains against a $4.1B loss a year ago; $12.0B of $13.0B committed has been funded"
+     },
+     {
+      "ja": "オープンAIからの売上の比率が10.8%から大きく上がるか売掛金が売上より速く増え続ければ一社への依存が強まったと読む",
+      "en": "If OpenAI’s share rises well above 10.8% or receivables outgrow revenue, dependence on one customer is rising"
+     }
+    ],
+    "cite": [
+     "oai",
+     "oai_rev",
+     "oai_s",
+     "oai_pl",
+     "is"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "受注残はいつ売上になるか",
+     "en": "When the backlog becomes revenue"
+    },
+    "subtitle": {
+     "ja": "今後12か月で売上になるのは約30%",
+     "en": "About 30% turns into revenue in the next 12 months"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "法人向けの受注残",
+       "en": "Commercial backlog"
+      },
+      "value": {
+       "ja": "6,770億ドル",
+       "en": "$677B"
+      },
+      "note": {
+       "ja": "前期末は6,780億ドル 会社全体では6,830億ドル",
+       "en": "$678B a quarter ago; $683B company-wide"
+      }
+     },
+     {
+      "label": {
+       "ja": "平均の残り期間",
+       "en": "Weighted average duration"
+      },
+      "value": {
+       "ja": "約2.3年",
+       "en": "about 2.3 years"
+      },
+      "note": {
+       "ja": "法人向けの受注残",
+       "en": "Commercial backlog"
+      }
+     },
+     {
+      "label": {
+       "ja": "今後12か月で売上になる分",
+       "en": "Due in the next 12 months"
+      },
+      "value": {
+       "ja": "約30%",
+       "en": "about 30%"
+      },
+      "note": {
+       "ja": "約2,031億ドル",
+       "en": "about $203.1B"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "売上は例年年度末の第4四半期に多くその期間に結ばれる複数年契約が多いためで受注残は年度末にまとめて増えほかの四半期は横ばいになりやすいと読める",
+      "en": "Revenue peaks in the fiscal fourth quarter on multi-year signings, so backlog jumps at year-end and stays flat otherwise"
+     },
+     {
+      "ja": "年度末の受注残が前の年度末の6,780億ドルを上回らなければ複数年契約の積み上がりが一巡したと読む",
+      "en": "If year-end backlog fails to top the prior year-end’s $678B, the multi-year build has run its course"
+     }
+    ],
+    "cite": [
+     "rpoq",
+     "rpo12",
+     "rpo_prev",
+     "season",
+     "high"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "まだ始まっていないデータセンターのリース",
+     "en": "Data center leases not yet started"
+    },
+    "subtitle": {
+     "ja": "将来のリースの約束は3,646億ドル",
+     "en": "$364.6B of leases still to start"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "まだ始まっていないリース",
+       "en": "Leases not yet commenced"
+      },
+      "value": {
+       "ja": "3,646億ドル",
+       "en": "$364.6B"
+      },
+      "note": {
+       "ja": "主にデータセンター 2027年度から2034年度に開始",
+       "en": "Mainly data centers; start in fiscal 2027 to 2034"
+      }
+     },
+     {
+      "label": {
+       "ja": "ファイナンスリースの負債",
+       "en": "Finance lease liabilities"
+      },
+      "value": {
+       "ja": "709.7億ドル",
+       "en": "$70.97B"
+      },
+      "note": {
+       "ja": "支払いの総額から利息を引いた額",
+       "en": "Payments less imputed interest"
+      }
+     },
+     {
+      "label": {
+       "ja": "今期に始まったリースの使用権資産",
+       "en": "Right-of-use assets added this quarter"
+      },
+      "value": {
+       "ja": "117.2億ドル",
+       "en": "$11.72B"
+      },
+      "note": {
+       "ja": "前年同期は105.6億ドル",
+       "en": "$10.56B a year ago"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "まだ始まっていないリースは今期の設備の購入393.7億ドルの約9.3倍で能力の増強は他社が建てるデータセンターを長く借りる形にも大きく頼っていると読める",
+      "en": "Leases still to start are about 9.3 times this quarter’s $39.37B of equipment purchases, so capacity also relies heavily on leasing others’ buildings"
+     },
+     {
+      "ja": "リースが始まるたびに負債と費用が増えるため開始が進めば粗利益率に下押しが効き始め開始が遅れ続ければ建物の完成の遅れと読む",
+      "en": "Each start adds debt and expense, so faster starts weigh on gross margin; persistent delays would point to late buildings"
+     }
+    ],
+    "cite": [
+     "lease_ns",
+     "lease_fl",
+     "fl_b",
+     "rou",
+     "rou_b",
+     "rou_ya_b",
+     "capex",
+     "capex_b",
+     "ns_x"
     ]
    }
   ],

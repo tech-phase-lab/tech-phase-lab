@@ -21,6 +21,12 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000175/anet-20260630.htm",
    "title": "Arista Q2 2026 quarterly report (SEC 10-Q)",
    "fixture": "tests/fixtures/deep-dive-sources/ANET/anet-20260630.txt.gz"
+  },
+  {
+   "key": "K",
+   "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000013/anet-20251231.htm",
+   "title": "Arista fiscal 2025 annual report (SEC 10-K)",
+   "fixture": "tests/fixtures/deep-dive-sources/ANET/anet-20251231.txt.gz"
   }
  ],
  "quotes": {
@@ -75,6 +81,46 @@
   "rev": {
    "source": "R",
    "text": "Revenue: Product $ 3,190.0 $ 1,911.7 $ 8,106.5 $ 5,481.2 Service 467.6 396.6 1,295.8 1,036.7 Total revenue 3,657.6 2,308.3"
+  },
+  "cust2": {
+   "source": "K",
+   "text": "sales to one end customer represented 16%, 15%, and 21% of our total revenue, and sales to the other end customer represented 26%, 20%, and 18% of our total revenue for the years ended December 31, 2025, 2024, and 2023, respectively."
+  },
+  "timing": {
+   "source": "K",
+   "text": "We have experienced unpredictability in t he timing of orders from our large customers"
+  },
+  "mixK": {
+   "source": "K",
+   "text": "approximately 48% from Cloud and AI Titans, 32% from Enterprise and 20% from AI and Specialty Providers."
+  },
+  "design": {
+   "source": "K",
+   "text": "The Arista 7800R AI Spine, 7060 AI Leaf, and the 7700R4 Distributed Etherlink Switch (\"DES\") are designed to address the demanding scale and performance requirements of AI Scale Out, Scale Up and Scale Across networking."
+  },
+  "su144": {
+   "source": "R",
+   "text": "The new liquid-cooled portfolio leverages Ethernet for Scale-Up Networks (ESUN) and introduces the Etherlink™ SU-144 architecture, supporting up to 144 accelerators per rack in a single hop and scaling up to 1,024 XPUs via cross-rack topologies."
+  },
+  "broadcom": {
+   "source": "K",
+   "text": "we are primarily reliant upon our predominant merchant silicon vendor, Broadcom, for our switching chips. Generally, neither we nor our contract manufacturers have a written agreement with these component providers to guarantee the supply of the key components used in our products"
+  },
+  "ib": {
+   "source": "K",
+   "text": "Ethernet, faces competition from both InfiniBand (\"IB\") and NVLink interconnects for back-end AI networking clusters."
+  },
+  "rd": {
+   "source": "Q",
+   "text": "Research and development 486.9 326.0 1,178.8 888.9"
+  },
+  "rd_why": {
+   "source": "Q",
+   "text": "increased personnel costs of $18.5 million and $77.9 million, as well as an in crease in new product introduction costs of $137.0 million"
+  },
+  "opinc": {
+   "source": "Q",
+   "text": "Income from operations 1,642.4 978.2"
   },
   "dr_b": {
    "calc": "6839.5/100",
@@ -145,6 +191,64 @@
     "inv"
    ],
    "text": "143.59億ドル"
+  },
+  "two": {
+   "calc": "26+16",
+   "of": [
+    "cust2"
+   ],
+   "text": "42% of revenue"
+  },
+  "rd_b": {
+   "calc": "486.9/100",
+   "of": [
+    "rd"
+   ],
+   "text": "4.87億ドル"
+  },
+  "rd_ya_b": {
+   "calc": "326.0/100",
+   "of": [
+    "rd"
+   ],
+   "text": "3.26億ドル"
+  },
+  "rd_yoy": {
+   "calc": "486.9/326.0*100-100",
+   "of": [
+    "rd"
+   ],
+   "text": "+49.4%"
+  },
+  "npi_b": {
+   "calc": "137.0/100",
+   "of": [
+    "rd_why"
+   ],
+   "text": "1.37億ドル"
+  },
+  "pers_m": {
+   "calc": "18.5*100",
+   "of": [
+    "rd_why"
+   ],
+   "text": "1,850万ドル"
+  },
+  "om": {
+   "calc": "1642.4/3657.6*100",
+   "of": [
+    "opinc",
+    "rev"
+   ],
+   "text": "44.9%"
+  },
+  "om_ya": {
+   "calc": "978.2/2308.3*100",
+   "of": [
+    "opinc",
+    "rev"
+   ],
+   "text": "42.4%"
   }
  },
  "copy": {
@@ -352,6 +456,232 @@
      "tight",
      "inv",
      "inv_b"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "大口の最終顧客で売上の42%",
+     "en": "Two end customers, 42% of revenue"
+    },
+    "subtitle": {
+     "ja": "最大の顧客の比率は年々上がっている",
+     "en": "The largest customer’s share keeps rising"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "最大の最終顧客",
+       "en": "Largest end customer"
+      },
+      "value": {
+       "ja": "売上の26%",
+       "en": "26% of revenue"
+      },
+      "note": {
+       "ja": "2024年は20% 2023年は18%",
+       "en": "20% in 2024, 18% in 2023"
+      }
+     },
+     {
+      "label": {
+       "ja": "次に大きい最終顧客",
+       "en": "Second end customer"
+      },
+      "value": {
+       "ja": "売上の16%",
+       "en": "16% of revenue"
+      },
+      "note": {
+       "ja": "2024年は15% 2023年は21%",
+       "en": "15% in 2024, 21% in 2023"
+      }
+     },
+     {
+      "label": {
+       "ja": "大手クラウドとAI企業",
+       "en": "Cloud and AI Titans"
+      },
+      "value": {
+       "ja": "約48%",
+       "en": "about 48%"
+      },
+      "note": {
+       "ja": "企業は32% AIと特定用途の事業者は20%",
+       "en": "Enterprise 32%; AI and Specialty Providers 20%"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "大口の最終顧客で売上の42%を占め会社も大口の注文の時期は読みにくいとしており上振れと下振れは少数の大手の設備投資の時期に左右されやすいと読める",
+      "en": "Two end customers make up 42% of revenue and the company says large orders are hard to time, so beats and misses hinge on a few large spenders"
+     },
+     {
+      "ja": "次の年次報告でAIと特定用途の事業者の比率が20%から上がれば大手以外へ伸びが広がっていると読む",
+      "en": "If AI and Specialty Providers rise above 20% in the next annual report, read it as growth spreading beyond the largest buyers"
+     }
+    ],
+    "cite": [
+     "cust2",
+     "two",
+     "mixK",
+     "timing"
+    ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "ラック内の接続への進出",
+     "en": "Moving into scale-up inside the rack"
+    },
+    "subtitle": {
+     "ja": "新しい市場を開く一方で主要な半導体は一社に頼る",
+     "en": "A new market, while key chips come from one supplier"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "前年度",
+       "en": "Last fiscal year"
+      },
+      "label": {
+       "ja": "スケールアウトとスケールアップとデータセンター間の要件に合わせた製品を設計",
+       "en": "Products designed for scale-out, scale-up and scale-across needs"
+      }
+     },
+     {
+      "when": {
+       "ja": "今期",
+       "en": "This quarter"
+      },
+      "label": {
+       "ja": "液体冷却のラック単位の構成でラックごとに144個のアクセラレーターを一段でつなぐ",
+       "en": "A liquid-cooled rack design linking 144 accelerators per rack in a single hop"
+      }
+     },
+     {
+      "when": {
+       "ja": "次の段階",
+       "en": "Next step"
+      },
+      "label": {
+       "ja": "ラックをまたいで1,024個までつなぐ構成",
+       "en": "Up to 1,024 accelerators across racks"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "スイッチの半導体は主にブロードコムに頼り会社も受託製造会社も供給を保証する書面の契約を持っていない",
+      "en": "Switching chips come mainly from Broadcom, and neither Arista nor its contract manufacturers has a written supply guarantee"
+     },
+     {
+      "ja": "AI向けのイーサネットはインフィニバンドやエヌビディアの独自の接続方式と競っている",
+      "en": "Ethernet for AI competes with InfiniBand and NVIDIA’s own interconnect"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "ラック内の接続にイーサネットで入れれば一つのラックあたりのスイッチが増える新しい市場になる一方で中心の半導体は一社に頼る構造が続くと読める",
+      "en": "Winning scale-up with Ethernet would add switches per rack, a new market, while the core chip still comes from one supplier"
+     },
+     {
+      "ja": "ラック内の構成の売上や受注が決算資料に出始めれば新しい市場が数字になり始めたと読み部材の不足への言及が増えれば供給の制約が効き始めたと読む",
+      "en": "If scale-up revenue or orders appear in results, the new market is turning into numbers; more mentions of shortages would mean supply limits are biting"
+     }
+    ],
+    "cite": [
+     "design",
+     "su144",
+     "broadcom",
+     "ib"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "研究開発費が前年同期比+49.4%",
+     "en": "R&D up 49.4% year on year"
+    },
+    "subtitle": {
+     "ja": "増えた分の大半は新製品の立ち上げの費用",
+     "en": "Most of the increase is new product introduction costs"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "研究開発費",
+       "en": "R&D"
+      },
+      "value": {
+       "ja": "4.87億ドル",
+       "en": "$487M"
+      },
+      "note": {
+       "ja": "前年同期は3.26億ドルで+49.4%",
+       "en": "$326M a year ago, +49.4%"
+      }
+     },
+     {
+      "label": {
+       "ja": "新製品の立ち上げの費用の増加",
+       "en": "Increase in new product introduction costs"
+      },
+      "value": {
+       "ja": "1.37億ドル",
+       "en": "$137M"
+      },
+      "note": {
+       "ja": "人件費の増加は1,850万ドル",
+       "en": "Personnel costs rose $18.5M"
+      }
+     },
+     {
+      "label": {
+       "ja": "営業利益率",
+       "en": "Operating margin"
+      },
+      "value": {
+       "ja": "44.9%",
+       "en": "44.9%"
+      },
+      "note": {
+       "ja": "前年同期は42.4%",
+       "en": "42.4% a year ago"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "研究開発費の増加のほとんどは人員ではなく試作や認定などの新製品の立ち上げの費用でAI向けの新製品を一度に立ち上げている局面と読める",
+      "en": "Most of the increase is not headcount but new product introduction costs such as prototypes and qualification, as AI products launch at once"
+     },
+     {
+      "ja": "売上の伸びで営業利益率は前年同期を上回っており新製品の売上が数字に出ないまま利益率が下がり始めたら立ち上げの費用が先行している合図と読む",
+      "en": "Revenue growth kept operating margin above last year; if margin starts falling before new products show up in revenue, launch costs are running ahead"
+     }
+    ],
+    "cite": [
+     "rd",
+     "rd_b",
+     "rd_ya_b",
+     "rd_yoy",
+     "rd_why",
+     "npi_b",
+     "pers_m",
+     "opinc",
+     "rev",
+     "om",
+     "om_ya"
     ]
    }
   ],

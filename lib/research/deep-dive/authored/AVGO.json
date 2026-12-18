@@ -16,6 +16,18 @@
    "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
    "title": "Broadcom Q3 FY2026 results release (SEC 8-K Exhibit 99.1)",
    "fixture": "tests/fixtures/deep-dive-sources/AVGO/avgo-08022026x8kxex99.txt.gz"
+  },
+  {
+   "key": "K",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm",
+   "title": "Broadcom fiscal 2026 annual report (SEC 10-K)",
+   "fixture": "tests/fixtures/deep-dive-sources/AVGO/avgo-20261101.txt.gz"
+  },
+  {
+   "key": "R2",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000051/avgo-05032026x8kxex99.htm",
+   "title": "Broadcom Q2 FY2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/AVGO/avgo-05032026x8kxex99.txt.gz"
   }
  ],
  "quotes": {
@@ -90,6 +102,62 @@
   "auth": {
    "source": "R",
    "text": "authorized aggregate share repurchases of up to $20 billion of its common stock through December 31, 2027"
+  },
+  "rpo": {
+   "source": "K",
+   "text": "Certain non-cancelable multi-year contracts contain firmly committed amounts, and the remaining performance obligations under these contracts as of November 1, 2026 were approximately $ 186.0 billion. These commitments include obligations under a long-term contract for custom AI accelerators executed in the fiscal quarter ended May 3, 2026. We expect approximately 35 % of this amount to be recognized as revenue over the next 12 months."
+  },
+  "purch": {
+   "source": "K",
+   "text": "2027 $ 27,318 $ 819 2028 96,499 789 2029 5,789 873 2030 276 305 2031 272 285 Thereafter 317 589 Total $ 130,471 $ 3,660"
+  },
+  "purch_def": {
+   "source": "K",
+   "text": "unconditional purchase commitments to purchase goods, primarily inventory"
+  },
+  "cust": {
+   "source": "K",
+   "text": "direct sales to one semiconductor solutions customer, which is a distributor, accounted for 49 %, 32 % and 28 % of our revenue, respectively. One customer accounted for 68 % and 44 % of our net accounts receivable balance"
+  },
+  "top5": {
+   "source": "K",
+   "text": "accounted for approximately 50% and 40% of our revenue for fiscal years 2026 and 2025"
+  },
+  "lease": {
+   "source": "K",
+   "text": "seeking to lease rather than purchase our custom AI accelerators or XPUs or full AI racks or systems based on our XPUs, as well as seeking alternative financing arrangements for such leases or other deferred payment models"
+  },
+  "ar_k": {
+   "source": "K",
+   "text": "Trade accounts receivable, net increased to $19,910 million at November 1, 2026 from $7,145 million at November 2, 2025"
+  },
+  "segK": {
+   "source": "K",
+   "text": "Semiconductor solutions $ 74,897 $ 36,858 $ 38,039 103 % Infrastructure software 31,634 27,029 4,605 17 %"
+  },
+  "segmix": {
+   "source": "K",
+   "text": "Semiconductor solutions 70 % 58 % Infrastructure software 30 42"
+  },
+  "segmargin": {
+   "source": "K",
+   "text": "Semiconductor solutions 61 % 58 % Infrastructure software 81 % 77 %"
+  },
+  "noterm": {
+   "source": "K",
+   "text": "As of the fiscal quarter ended August 2, 2026, we no longer have termination for convenience provisions for the majority of new software contracts."
+  },
+  "vcf": {
+   "source": "K",
+   "text": "strong demand for our VCF product, including additional license revenue recognized on contracts where customers do not have the right to terminate"
+  },
+  "compress": {
+   "source": "K",
+   "text": "our gross margin may continue to be compressed"
+  },
+  "sw_q2": {
+   "source": "R2",
+   "text": "Infrastructure software 7,178 32 6,596 44 +9 %"
   },
   "ai_share": {
    "calc": "(22.3-16.7)*1000/(35442-29591)*100",
@@ -252,6 +320,85 @@
     "seg"
    ],
    "text": "+9.2%"
+  },
+  "rpo12": {
+   "calc": "186.0*1000/100*35/100",
+   "of": [
+    "rpo"
+   ],
+   "text": "約651億ドル"
+  },
+  "purch_b": {
+   "calc": "130471/100",
+   "of": [
+    "purch"
+   ],
+   "text": "1,304.7億ドル"
+  },
+  "purch28": {
+   "calc": "96499/100",
+   "of": [
+    "purch"
+   ],
+   "text": "965.0億ドル"
+  },
+  "purch27": {
+   "calc": "27318/100",
+   "of": [
+    "purch"
+   ],
+   "text": "273.2億ドル"
+  },
+  "ar_now": {
+   "calc": "19910/100",
+   "of": [
+    "ar_k"
+   ],
+   "text": "199.1億ドル"
+  },
+  "ar_prev": {
+   "calc": "7145/100",
+   "of": [
+    "ar_k"
+   ],
+   "text": "71.5億ドル"
+  },
+  "semi_b": {
+   "calc": "74897/100",
+   "of": [
+    "segK"
+   ],
+   "text": "749.0億ドル"
+  },
+  "sw_b": {
+   "calc": "31634/100",
+   "of": [
+    "segK"
+   ],
+   "text": "316.3億ドル"
+  },
+  "swmix": {
+   "calc": "30",
+   "of": [
+    "segmix"
+   ],
+   "text": "30%"
+  },
+  "sw_jump": {
+   "calc": "8752/7178*100-100",
+   "of": [
+    "seg_prev",
+    "sw_q2"
+   ],
+   "text": "+21.9%"
+  },
+  "sw_last": {
+   "calc": "8908/8752*100-100",
+   "of": [
+    "seg",
+    "seg_prev"
+   ],
+   "text": "+1.8%"
   }
  },
  "copy": {
@@ -516,6 +663,266 @@
      "outlook",
      "om"
     ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "AIの受注残と部材の先買いの約束",
+     "en": "AI backlog and buying components ahead"
+    },
+    "subtitle": {
+     "ja": "顧客の約束と部材の約束が積み上がった",
+     "en": "Customer commitments and component commitments both piled up"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "解約できない複数年契約の受注残",
+       "en": "Backlog on non-cancelable multi-year contracts"
+      },
+      "value": {
+       "ja": "約1,860億ドル",
+       "en": "about $186.0B"
+      },
+      "note": {
+       "ja": "約35%の約651億ドルが今後12か月で売上になる見込み",
+       "en": "About 35%, about $65.1B, expected as revenue over the next 12 months"
+      }
+     },
+     {
+      "label": {
+       "ja": "部材などの購入の約束",
+       "en": "Purchase commitments"
+      },
+      "value": {
+       "ja": "1,304.7億ドル",
+       "en": "$130.47B"
+      },
+      "note": {
+       "ja": "うち2028年度分が965.0億ドル 2027年度分が273.2億ドル",
+       "en": "$96.50B for fiscal 2028 and $27.32B for fiscal 2027"
+      }
+     },
+     {
+      "label": {
+       "ja": "長期のカスタムAI半導体の契約",
+       "en": "Long-term custom AI accelerator contract"
+      },
+      "value": {
+       "ja": "受注残に含む",
+       "en": "In the backlog"
+      },
+      "note": {
+       "ja": "今年度の半ばに締結",
+       "en": "Signed mid-year"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "部材の約束の大半は2028年度分で受注残のうち12か月より先の分と見合うかが焦点と読める",
+      "en": "Most purchase commitments fall in fiscal 2028; the question is whether they match the backlog beyond 12 months"
+     },
+     {
+      "ja": "受注残が減るのに購入の約束が減らなければ部材の確保が需要より先行した側に傾いたと読む",
+      "en": "If the backlog shrinks while purchase commitments do not, read it as component buying running ahead of demand"
+     }
+    ],
+    "cite": [
+     "rpo",
+     "rpo12",
+     "purch",
+     "purch_def",
+     "purch_b",
+     "purch28",
+     "purch27"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "顧客の集中とリースを求める動き",
+     "en": "Customer concentration and requests to lease"
+    },
+    "subtitle": {
+     "ja": "売上の約半分が上位の最終顧客",
+     "en": "About half of revenue comes from the top end customers"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "ある販売代理店への直接販売が売上の49%を占めた 前年度は32%",
+      "en": "Direct sales to one distributor were 49% of revenue, against 32% the year before"
+     },
+     {
+      "ja": "全ての販売経路を合わせた上位の最終顧客は売上の約50%で前年度の約40%から上がった",
+      "en": "The top end customers across all channels made up about 50% of revenue, up from about 40%"
+     },
+     {
+      "ja": "売掛金は71.5億ドルから199.1億ドルに増えその68%がある顧客に集中している 前年度末は44%",
+      "en": "Receivables rose from $7.15B to $19.91B, with 68% from one customer, against 44% a year earlier"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "会社は顧客がカスタムAI半導体やラックの購入ではなくリースや後払いを求めていると書いており売上と現金の時期がずれやすくなると読める",
+      "en": "The company writes that customers seek to lease rather than purchase custom accelerators and racks, or to defer payment, so revenue and cash can drift apart"
+     },
+     {
+      "ja": "次の報告で売掛金の集中が68%から下がれば回収の偏りが和らいだと読み上がれば現金化の遅れを警戒する",
+      "en": "If the 68% receivables concentration falls in the next report, the collection risk has eased; if it rises, watch for slower cash"
+     }
+    ],
+    "cite": [
+     "cust",
+     "top5",
+     "lease",
+     "ar_k",
+     "ar_now",
+     "ar_prev"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "半導体とソフトウェア",
+     "en": "Semiconductors and software"
+    },
+    "subtitle": {
+     "ja": "ソフトウェアは利益率で下支え",
+     "en": "Software supports profit through margin"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "半導体",
+       "en": "Semiconductors"
+      },
+      "value": {
+       "ja": "61%",
+       "en": "61%"
+      },
+      "note": {
+       "ja": "部門の営業利益率 前年度は58% 売上は+103%",
+       "en": "Segment operating margin; 58% a year earlier; revenue +103%"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "年度の売上",
+         "en": "Fiscal-year revenue"
+        },
+        "value": {
+         "ja": "749.0億ドル",
+         "en": "$74.9B"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "売上の構成比",
+         "en": "Share of revenue"
+        },
+        "value": {
+         "ja": "70%",
+         "en": "70%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "量で伸びる",
+       "en": "Grows on volume"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "インフラ・ソフトウェア",
+       "en": "Infrastructure software"
+      },
+      "value": {
+       "ja": "81%",
+       "en": "81%"
+      },
+      "note": {
+       "ja": "部門の営業利益率 前年度は77% 売上は+17%",
+       "en": "Segment operating margin; 77% a year earlier; revenue +17%"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "年度の売上",
+         "en": "Fiscal-year revenue"
+        },
+        "value": {
+         "ja": "316.3億ドル",
+         "en": "$31.63B"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "売上の構成比",
+         "en": "Share of revenue"
+        },
+        "value": {
+         "ja": "30%",
+         "en": "30%"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "利益率で支える",
+       "en": "Supports through margin"
+      },
+      "tone": "up"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "新しいソフトウェア契約の大半で顧客の都合による解約ができなくなりその分のライセンスの売上を先に計上している",
+      "en": "Most new software contracts no longer allow termination for convenience, and license revenue on them is recognized up front"
+     },
+     {
+      "ja": "ソフトウェアの売上は前期比で+21.9%と急に伸びた後 直近は+1.8%だった",
+      "en": "Software revenue jumped +21.9% quarter on quarter, then grew +1.8% in the latest quarter"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "急な伸びの一部は需要の変化ではなく契約の形の変更によると読め半導体の比率が上がるほど会社全体の粗利益率は下がりやすい",
+      "en": "Part of the jump reads as a change in contract form rather than demand, and a higher semiconductor mix tends to compress overall gross margin"
+     },
+     {
+      "ja": "ソフトウェアの前期比がマイナスに転じ部門の利益率も下がればVMwareの顧客の更新に変化が出始めた合図と読む",
+      "en": "If software turns negative quarter on quarter and its margin falls too, read it as a change starting in VMware renewals"
+     }
+    ],
+    "cite": [
+     "segK",
+     "segmix",
+     "swmix",
+     "segmargin",
+     "semi_b",
+     "sw_b",
+     "noterm",
+     "vcf",
+     "compress",
+     "sw_q2",
+     "seg",
+     "seg_prev",
+     "sw_jump",
+     "sw_last"
+    ]
    }
   ],
   "mix": {
@@ -527,31 +934,6 @@
    ],
    "cite": [
     "sw_qoq"
-   ]
-  },
-  "cycle": {
-   "title": {
-    "ja": "2027年度のシクリカル",
-    "en": "The fiscal 2027 cycle"
-   },
-   "subtitle": {
-    "ja": "伸びの鈍化と設備投資と在庫を見る",
-    "en": "Watch slowing growth, capital spending and inventory"
-   },
-   "readings": [
-    {
-     "ja": "次期の見通しは前期比+9.2%で伸び率は今期の+19.8%から下がるが増える金額はなお大きいと読める",
-     "en": "The outlook is +9.2%, down from +19.8%, though the dollar increase stays large"
-    },
-    {
-     "ja": "在庫日数が今期から上がり始めたら出荷が需要に先行し始めた合図と読める",
-     "en": "If days of inventory start rising, shipments have begun to run ahead of demand"
-    }
-   ],
-   "cite": [
-    "next_qoq",
-    "rev_qoq",
-    "fy27"
    ]
   },
   "cash": {

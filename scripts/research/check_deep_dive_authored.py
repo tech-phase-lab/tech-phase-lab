@@ -14,7 +14,7 @@ Fails (exit 1, one line per problem) unless:
     figures (cite "calc": dive_evidence.evidence_lines of the committed facts);
   - the words follow the site's rules: no 今回比 / 見通しの上限を…上回る, no ▲▼, no 「…」 or line break, no advice or target, Japanese money
     units in Japanese (no $), no English words in Japanese except tickers and acronyms, headline at most 20 Japanese characters and no figure,
-    three branches (base, upside, reassessment), 2-4 theme cards of the kinds compare2 / timeline / stats3 / bullets.
+    three branches (base, upside, reassessment), 2-8 theme cards of the kinds compare2 / timeline / stats3 / bullets.
 """
 import json
 import re
@@ -33,6 +33,7 @@ AUTHORED = ROOT / 'lib/research/deep-dive/authored'
 FACTS = ROOT / 'lib/research/deep-dive/facts'
 ADVICE = check_dives.FORBIDDEN
 CASH_TILES = ('held', 'buybackAdded', 'dividendPerShare', 'capex')
+MAX_THEMES = 8  # lib/research/deep-dive.ts MAX_THEMES
 WORDS = {1: 'one', 2: 'two', 3: 'three', 4: 'four', 5: 'five', 6: 'six', 7: 'seven', 8: 'eight', 9: 'nine', 10: 'ten'}
 FRACTIONS = {('4', '3'): r'three[- ]quarters', ('2', '1'): r'\bhalf\b', ('3', '1'): r'one[- ]third', ('4', '1'): r'one[- ]quarter'}
 
@@ -190,8 +191,8 @@ def check_detail(ticker, data=None, docs=None, facts=None):
     if not 2 <= len(copy.get('bullets') or []) <= 3:
         err(f'{ticker}: two or three bullets')
     themes = copy.get('themes') or []
-    if not 2 <= len(themes) <= 4:
-        err(f'{ticker}: 2-4 theme cards of the kinds {", ".join(deep_dive_copy.THEME_KINDS)}')
+    if not 2 <= len(themes) <= MAX_THEMES:
+        err(f'{ticker}: 2-{MAX_THEMES} theme cards of the kinds {", ".join(deep_dive_copy.THEME_KINDS)}')
     for i, theme in enumerate(themes):
         if not isinstance(theme, dict) or theme.get('kind') not in deep_dive_copy.THEME_KINDS:
             err(f'{ticker}: theme {i} is not of the kinds {", ".join(deep_dive_copy.THEME_KINDS)}', f'themes[{i}]')

@@ -15,6 +15,12 @@
    "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000121/q22026991.htm",
    "title": "AMD Q2 2026 results release (SEC 8-K Exhibit 99.1)",
    "fixture": "tests/fixtures/deep-dive-sources/AMD/q22026991.txt.gz"
+  },
+  {
+   "key": "Q",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000191/amd-20260926.htm",
+   "title": "AMD Q3 2026 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/AMD/amd-20260926.txt.gz"
   }
  ],
  "quotes": {
@@ -69,6 +75,58 @@
   "ocf_prev": {
    "source": "R2",
    "text": "Net cash provided by operating activities 2,366"
+  },
+  "w_terms": {
+   "source": "Q",
+   "text": "The Company issued warrants to two customers in October 2025 and February 2026, each entitling the holder the right to purchase up to 160 million shares of the Company's common stock at an exercise price of $ 0.01 per share. The warrants vest in tranches as the customers reach specified purchase milestones and the Company's stock price meets specified targets"
+  },
+  "w_unrec": {
+   "source": "Q",
+   "text": "The unrecognized grant-date fair value of the unvested warrants was $4.5 billion, representing the remaining value that would be recorded as a reduction of revenue proportionally as qualifying customer revenue is recognized."
+  },
+  "w_fv": {
+   "source": "Q",
+   "text": "Change in fair value of warrant liability ( 1,097 ) — ( 1,097 ) —"
+  },
+  "w_none": {
+   "source": "Q",
+   "text": "no warrant shares had vested or become exercisable, or been exercised"
+  },
+  "shares": {
+   "source": "Q",
+   "text": "Indicate the number of shares outstanding of the registrant's common stock, $0.01 par value per share, as of October 28, 2026: 1,640,087,251"
+  },
+  "h_nosell": {
+   "source": "Q",
+   "text": "Although we supply certain products used in Helios rack-scale solutions, we do not manufacture or sell the completed Helios rack-scale solutions."
+  },
+  "h_parts": {
+   "source": "Q",
+   "text": "including networking, memory, power, cooling, mechanical and other components, which our customers and their manufacturing partners source from third-party suppliers."
+  },
+  "h_commit": {
+   "source": "Q",
+   "text": "we have elected and may in the future elect to support or commit to the procurement of certain third-party components to help secure supply for Helios rack-scale solutions, which could expose us to additional costs, inventory risk and other financial obligations if demand does not materialize as expected or if deployments are delayed."
+  },
+  "purch": {
+   "source": "Q",
+   "text": "Fiscal Year Remainder of 2026 2027 2028 2029 2030 2031 and thereafter Total Purchase commitments $ 11,218 $ 22,206 $ 4,959 $ 3,786 $ 4,231 $ 2,361 $ 48,761"
+  },
+  "prepay": {
+   "source": "Q",
+   "text": "a $2.1 billion increase in prepaid expenses and other assets primarily due to prepayments of supply agreements"
+  },
+  "memshort": {
+   "source": "Q",
+   "text": "there is currently an industry-wide memory shortage as the demand for such components has outpaced supply. The price of memory has also increased as a result of the shortage."
+  },
+  "client": {
+   "source": "Q",
+   "text": "Client net revenue of $2.9 billion for the three months ended September 26, 2026 increased by 7% compared to net revenue of $2.8 billion for the prior year period, primarily driven by a 6% increase in unit shipments of client processors and a 1% increase in average selling price of client processors."
+  },
+  "gaming": {
+   "source": "Q",
+   "text": "Gaming net revenue of $0.8 billion for the three months ended September 26, 2026 decreased by 40% compared to net revenue of $1.3 billion for the prior year period."
   },
   "dc_share": {
    "calc": "(8546-6718)/(13377-11536)*100",
@@ -193,6 +251,73 @@
     "seg"
    ],
    "text": "36億ドル"
+  },
+  "w_total": {
+   "calc": "160*2",
+   "of": [
+    "w_terms"
+   ],
+   "text": "320 million shares"
+  },
+  "w_ratio": {
+   "calc": "160*2/1640.087251*100",
+   "of": [
+    "w_terms",
+    "shares"
+   ],
+   "given": {
+    "1640.087251": "the 1,640,087,251 shares outstanding in the quote, in millions"
+   },
+   "text": "19.5% of shares outstanding"
+  },
+  "w_fv_b": {
+   "calc": "1097/100",
+   "of": [
+    "w_fv"
+   ],
+   "text": "11.0億ドル"
+  },
+  "purch_b": {
+   "calc": "48761/100",
+   "of": [
+    "purch"
+   ],
+   "text": "487.6億ドル"
+  },
+  "purch27_b": {
+   "calc": "22206/100",
+   "of": [
+    "purch"
+   ],
+   "text": "222.1億ドル"
+  },
+  "client_b": {
+   "calc": "2949/100",
+   "of": [
+    "seg"
+   ],
+   "text": "29.5億ドル"
+  },
+  "gaming_b": {
+   "calc": "773/100",
+   "of": [
+    "seg"
+   ],
+   "text": "7.7億ドル"
+  },
+  "client_qoq": {
+   "calc": "2949/3062*100-100",
+   "of": [
+    "seg"
+   ],
+   "text": "-3.7%"
+  },
+  "gaming_qoq": {
+   "calc": "773/779*100-100",
+   "of": [
+    "seg"
+   ],
+   "text": "-0.8%"
   }
  },
  "copy": {
@@ -469,6 +594,232 @@
      "summary",
      "helios"
     ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "大口顧客へのワラント",
+     "en": "Warrants for large customers"
+    },
+    "subtitle": {
+     "ja": "売上の値引きと株数の増加につながる",
+     "en": "They reduce revenue and can add shares"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "ワラントの対象株数",
+       "en": "Warrant shares"
+      },
+      "value": {
+       "ja": "最大3.2億株",
+       "en": "up to 320 million"
+      },
+      "note": {
+       "ja": "顧客ごとに最大1.6億株 行使価格は0.01ドル",
+       "en": "Up to 160 million per customer at $0.01 a share"
+      }
+     },
+     {
+      "label": {
+       "ja": "これから売上から差し引く額",
+       "en": "Still to be deducted from revenue"
+      },
+      "value": {
+       "ja": "45億ドル",
+       "en": "$4.5B"
+      },
+      "note": {
+       "ja": "対象顧客の売上の計上に応じて差し引く",
+       "en": "Deducted as qualifying customer revenue is recognized"
+      }
+     },
+     {
+      "label": {
+       "ja": "今期の評価替えの損失",
+       "en": "Remeasurement loss this quarter"
+      },
+      "value": {
+       "ja": "11.0億ドル",
+       "en": "$1.10B"
+      },
+      "note": {
+       "ja": "ワラントの負債の公正価値の変化",
+       "en": "Change in fair value of the warrant liability"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "権利は顧客の購入が節目に達し株価が目標に達するごとに確定する仕組みで最大3.2億株は発行済み株数の約19.5%にあたる",
+      "en": "The warrants vest as customers reach purchase milestones and the share price reaches set levels; the 320 million shares equal about 19.5% of shares outstanding"
+     },
+     {
+      "ja": "まだ確定した株はないため確定が始まったと開示されたら大口顧客の購入が計画どおり進んでいる証拠と読む",
+      "en": "No shares have vested yet; a disclosure that vesting has begun would show large customers’ purchases are on plan"
+     }
+    ],
+    "cite": [
+     "w_terms",
+     "w_total",
+     "w_ratio",
+     "shares",
+     "w_unrec",
+     "w_fv",
+     "w_fv_b",
+     "w_none"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "ヘリオスは自分では組み立てない",
+     "en": "AMD does not build Helios itself"
+    },
+    "subtitle": {
+     "ja": "部材の不足と調達の約束が新しいリスク",
+     "en": "Component shortages and supply commitments are a new risk"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "会社はヘリオスに使う製品の一部を供給するが完成したラックは製造も販売もしない",
+      "en": "AMD supplies some products used in Helios but does not manufacture or supply the finished racks"
+     },
+     {
+      "ja": "ネットワークやメモリーや電源や冷却などの部材は顧客とその製造委託先が外部から調達する",
+      "en": "Networking, memory, power, cooling and other parts are sourced by customers and their manufacturing partners"
+     },
+     {
+      "ja": "購入の約束は487.6億ドルでうち2027年分が222.1億ドル 供給契約の前払いなどで前払費用が21億ドル増えた",
+      "en": "Purchase commitments total $48.76B, $22.21B of it in 2027; prepaid expenses rose $2.1B, mainly supply-agreement prepayments"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "会社は部材の調達を支援し約束したこともあり需要が想定どおりに出なければ追加のコストや在庫のリスクを負い得ると書いておりヘリオスの売上は顧客側の部材の確保にも左右されると読める",
+      "en": "The company has committed to some third-party components and could bear extra cost and inventory risk if demand falls short, so Helios revenue also depends on customers securing parts"
+     },
+     {
+      "ja": "次期の売上が見通しを下回り理由に顧客側の部材や導入の時期を挙げたらメモリーの不足が売上に及び始めた合図と読む",
+      "en": "If next quarter misses the outlook and the company cites customer-side parts or deployment timing, read it as the memory shortage reaching revenue"
+     }
+    ],
+    "cite": [
+     "h_nosell",
+     "h_parts",
+     "h_commit",
+     "purch",
+     "purch_b",
+     "purch27_b",
+     "prepay",
+     "memshort"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "パソコンとゲーム",
+     "en": "PCs and gaming"
+    },
+    "subtitle": {
+     "ja": "数量で伸びたパソコンと大きく減ったゲーム",
+     "en": "PCs grew on volume; gaming fell sharply"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "パソコン向け",
+       "en": "Client"
+      },
+      "value": {
+       "ja": "29.5億ドル",
+       "en": "$2.95B"
+      },
+      "note": {
+       "ja": "前年同期比+7% 出荷数が6%増え平均単価が1%上がった",
+       "en": "+7% year on year: unit shipments +6%, average selling price +1%"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期比",
+         "en": "Quarter on quarter"
+        },
+        "value": {
+         "ja": "-3.7%",
+         "en": "-3.7%"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "数量で伸びたが前期から減少",
+       "en": "Volume growth, but down on the quarter"
+      },
+      "tone": "neutral"
+     },
+     {
+      "title": {
+       "ja": "ゲーム",
+       "en": "Gaming"
+      },
+      "value": {
+       "ja": "7.7億ドル",
+       "en": "$0.77B"
+      },
+      "note": {
+       "ja": "前年同期比で40%減",
+       "en": "Down 40% year on year"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期比",
+         "en": "Quarter on quarter"
+        },
+        "value": {
+         "ja": "-0.8%",
+         "en": "-0.8%"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "大きく減少",
+       "en": "Sharply lower"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社は業界全体のメモリーの不足と値上がりを挙げておりパソコンやゲーム機の完成品の値上がりが出荷台数の伸びを抑える方向に働き得ると読める",
+      "en": "The company cites an industry-wide memory shortage and higher prices, which can lift finished PC and console prices and hold back unit growth"
+     },
+     {
+      "ja": "パソコン向けの前年同期比がマイナスに転じ理由に出荷数の減少を挙げたらメモリーの値上がりがパソコンの需要に及んだ合図と読む",
+      "en": "If client revenue turns negative year on year on lower unit shipments, read it as memory prices reaching PC demand"
+     }
+    ],
+    "cite": [
+     "seg",
+     "client",
+     "gaming",
+     "client_b",
+     "gaming_b",
+     "client_qoq",
+     "gaming_qoq",
+     "memshort"
+    ]
    }
   ],
   "mix": {
@@ -485,8 +836,8 @@
   },
   "cycle": {
    "title": {
-    "ja": "第4四半期のシクリカル",
-    "en": "The fourth-quarter cycle"
+    "ja": "次期の加速と在庫と設備",
+    "en": "Next quarter’s acceleration, inventory and capital spending"
    },
    "subtitle": {
     "ja": "伸びの加速と設備投資と在庫を見る",
