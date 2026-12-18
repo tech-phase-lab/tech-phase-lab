@@ -13,7 +13,7 @@ import React, { act } from 'react';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { pretendToBeVisual: true, url: 'https://example.test/research/notes' });
-for (const key of ['window', 'document', 'navigator', 'Node', 'Element', 'HTMLElement', 'MutationObserver', 'DOMParser']) Object.defineProperty(globalThis, key, { configurable: true, value: dom.window[key] });
+for (const key of ['window', 'document', 'navigator', 'Node', 'Element', 'HTMLElement', 'MutationObserver', 'DOMParser', 'requestAnimationFrame', 'cancelAnimationFrame']) Object.defineProperty(globalThis, key, { configurable: true, value: dom.window[key] });
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const { createRoot } = await import('react-dom/client');
 const tick = () => new Promise(resolve => setTimeout(resolve, 25));
@@ -118,4 +118,52 @@ test('the membership display reports when its own check has answered', () => {
   assert.match(provider, /retries = 0; signedOutAnswers = 0;\n\s+setVerified\(true\);/, 'set only by a real answer');
   assert.match(provider, /setSettled\(false\); setVerified\(false\); \}/, 'cleared with the display when the membership changes');
   assert.match(provider, /export function useMemberVerified\(\) \{ return useContext\(MemberVerified\); \}/);
+});
+
+// The same out-of-date memory also showed 「RESEARCH · Owner」 in the header for a moment before 「FREE」 or 「PRO」.
+const headerStubs = { name: 'header-stubs', setup(b) {
+  b.onResolve({ filter: /^react$|^react-dom$/, namespace: 'header-stub' }, args => ({ path: args.path, external: true }));
+  b.onResolve({ filter: /^next\/(link|navigation)$|\/(identity-provider|member-display-provider|header-pro)$/ }, args => ({ path: args.path, namespace: 'header-stub' }));
+  b.onLoad({ filter: /.*/, namespace: 'header-stub' }, args => ({ loader: 'js', contents:
+    args.path === 'next/link' ? `import React from 'react';export default function Link(p){return React.createElement('a',{href:p.href,className:p.className},p.children)}`
+    : args.path === 'next/navigation' ? `export const usePathname=()=>'/research/notes',useRouter=()=>({push(){},replace(){},prefetch(){}});`
+    : args.path.endsWith('identity-provider') ? `export const useIdentitySignedIn=()=>true,useIdentityRefresh=()=>async()=>{};`
+    : args.path.endsWith('header-pro') ? `export const useProIntroduction=()=>({toggle(){}});`
+    : `export const useMemberDisplay=()=>globalThis.__desk.plan,useMemberSettled=()=>true,useMemberVerified=()=>globalThis.__desk.verified,useOwnerAccount=()=>globalThis.__desk.ownerAccount;` }));
+  b.onLoad({ filter: /\.css$/ }, () => ({ contents: 'export default new Proxy({}, {get: (_, key) => key})', loader: 'js' }));
+} };
+async function loadHeader() {
+  const dir = await mkdtemp(new URL('../.desk-no-flash-', import.meta.url));
+  try {
+    const outfile = `${dir}/header.mjs`;
+    await build({ entryPoints: [new URL('../app/research/site-header.tsx', import.meta.url).pathname], bundle: true, platform: 'node', format: 'esm', packages: 'external', jsx: 'automatic', outfile, plugins: [headerStubs], alias: { '@': new URL('..', import.meta.url).pathname } });
+    return (await import(pathToFileURL(outfile).href)).default;
+  } finally { await rm(dir, { recursive: true, force: true }); }
+}
+const label = host => host.querySelector('.planName');
+
+test('header: a remembered owner view keeps the 「運営者」 label hidden (same place) until the check confirms it', async () => {
+  const SiteHeader = await loadHeader();
+  const page = await mount(SiteHeader, { lang: 'ja', setLang() {} }, { plan: 'pro', ownerAccount: true, verified: false }, async () => okJson({}));
+  try {
+    assert.equal(label(page.host).textContent, '運営者', 'the label keeps its width');
+    assert.equal(label(page.host).style.visibility, 'hidden', 'but is not drawn from the memory alone');
+    // Confirmed owner: shown as before.
+    await page.set({ verified: true });
+    assert.equal(label(page.host).textContent, '運営者');
+    assert.equal(label(page.host).style.visibility, '');
+  } finally { await page.unmount(); }
+});
+
+test('header: when the check answers FREE, 「Owner」 was never drawn; PRO members are unchanged', async () => {
+  const SiteHeader = await loadHeader();
+  const page = await mount(SiteHeader, { lang: 'en', setLang() {} }, { plan: 'pro', ownerAccount: true, verified: false }, async () => okJson({}));
+  try {
+    assert.equal(label(page.host).style.visibility, 'hidden');
+    await page.set({ plan: 'free', ownerAccount: false, verified: true });
+    assert.equal(label(page.host).textContent, 'FREE');
+    assert.equal(label(page.host).style.visibility, '');
+  } finally { await page.unmount(); }
+  const pro = await mount(SiteHeader, { lang: 'en', setLang() {} }, { plan: 'pro', ownerAccount: false, verified: false }, async () => okJson({}));
+  try { assert.equal(label(pro.host).textContent, 'PRO'); assert.equal(label(pro.host).style.visibility, '', 'a remembered PRO label is drawn at once, as before'); } finally { await pro.unmount(); }
 });

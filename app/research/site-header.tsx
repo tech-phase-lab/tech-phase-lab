@@ -5,7 +5,7 @@ import { warmWatchlist } from "@/lib/research/watchlist-warm";
 import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useId, useRef, useState, useSyncExternalStore, type MouseEvent, type ReactNode } from "react";
 import type { Language } from "@/lib/research/data";
-import { useMemberDisplay, useMemberSettled, useOwnerAccount } from "./member-display-provider";
+import { useMemberDisplay, useMemberSettled, useMemberVerified, useOwnerAccount } from "./member-display-provider";
 import { useIdentitySignedIn } from "./identity-provider";
 import { valueCheckEnabled } from "@/lib/research/value-check";
 import { whaleMovesEnabled } from "@/lib/research/whale-moves";
@@ -60,6 +60,11 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
   const plan = useMemberDisplay();
   const ownerAccount = useOwnerAccount();
   const settled = useMemberSettled() || ownerAccount || plan !== null;
+  // 「運営者/Owner」 is shown only once this page's check has confirmed it. A device that still remembers the owner view after the account
+  // was switched to the FREE or PRO view read 「Owner」 for a moment before its real plan (owner, Dec 18). Until then the label and its
+  // shield keep their place but are not drawn, so nothing moves when the confirmed label appears.
+  const ownerPending = !useMemberVerified();
+  const hold = { visibility: "hidden" } as const;
   const pathname = usePathname();
   // The menu is drawn from what the device remembers (the pre-paint hint) until the membership check answers, so it never changes shape after opening.
   const hint = useSyncExternalStore(() => () => {}, () => document.documentElement.dataset.memberHint ?? "", () => "");
@@ -97,11 +102,11 @@ export default function SiteHeader({ lang, setLang, nav }: { lang: Language; set
         <span className={styles.markWrap}><span className={`${base.logoMark} ${styles.mark}${home ? "" : ` ${styles.markInline}`}`} aria-hidden="true" /></span>
         <span className={styles.words}><span className={`${base.brandText} ${styles.name}`}>TECH PHASE</span><small className={styles.sub}>
           {tier === "pro" && <svg className={styles.planIcon} viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" /></svg>}
-          {tier === "owner" && <svg className={styles.planIcon} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z" /><path d="M12 8l3.2 3.5L12 16l-3.2-4.5z" /></svg>}
+          {tier === "owner" && <svg className={styles.planIcon} style={ownerPending ? hold : undefined} viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l8 3v6c0 5-3.4 8.6-8 10-4.6-1.4-8-5-8-10v-6z" /><path d="M12 8l3.2 3.5L12 16l-3.2-4.5z" /></svg>}
           {settled
-            ? <><span>RESEARCH ·</span><span className={styles.planName}>{planLabel(lang, plan, ownerAccount)}</span></>
+            ? <><span>RESEARCH ·</span><span className={styles.planName} style={ownerAccount && ownerPending ? hold : undefined}>{planLabel(lang, plan, ownerAccount)}</span></>
             : <><span>RESEARCH</span>
-                <span className={styles.hintOwner}><span>·</span><span className={styles.planName}>{planLabel(lang, null, true)}</span></span>
+                <span className={styles.hintOwner}><span>·</span><span className={styles.planName} style={hold}>{planLabel(lang, null, true)}</span></span>
                 <span className={styles.hintPro}><span>·</span><span className={styles.planName}>PRO</span></span></>}</small></span>
       </Link>
       {nav && <div className={styles.center}>{nav}</div>}
