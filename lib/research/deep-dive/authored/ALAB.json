@@ -78,6 +78,62 @@
    "source": "R1",
    "text": "Accounts receivable, net 192,469 83,202 Inventory 113,781 58,979"
   },
+  "w_q3": {
+   "source": "Q",
+   "text": "Warrants contra revenue — — 18,084 — — 18,084"
+  },
+  "w_new": {
+   "source": "Q",
+   "text": "In February 2026, the Company issued a warrant to the Holder to acquire up to an aggregate of 3,262,299 shares of common stock at an exercise price of $ 142.82 per share"
+  },
+  "w_fv": {
+   "source": "Q",
+   "text": "for maximum total 2026 Warrant fair value of $ 280.0 million."
+  },
+  "w_vest": {
+   "source": "Q",
+   "text": "an aggregate of 1,866,936 shares and 1,165,513 shares, respectively, of the underlying Warrants were vested and exercisable."
+  },
+  "w_none": {
+   "source": "Q",
+   "text": "There were no Warrants exercised by the Holder"
+  },
+  "w_tranche": {
+   "source": "Q",
+   "text": "contingent upon the achievement of performance conditions, comprised of specified tranches of purchases by the Holder and its affiliates to the Company."
+  },
+  "w_amzn": {
+   "source": "R",
+   "text": "our warrant agreement with Amazon"
+  },
+  "geo": {
+   "source": "Q",
+   "text": "Singapore $ 310,237 $ 94,519 $ 510,030 $ 191,175 China 146,724 76,781 382,629 179,858 Taiwan 86,976 37,678"
+  },
+  "geo_prev": {
+   "source": "Q1",
+   "text": "China $ 152,696 $ 59,056 $ 242,267 $ 103,694 Singapore 113,734 66,447 204,872 97,868 Taiwan 105,768 56,644"
+  },
+  "billing": {
+   "source": "Q",
+   "text": "Revenue by location is determined by the billing address of the Company's customers, which includes the Company's end customers' manufacturing partners and the Company's distributors."
+  },
+  "scorpio": {
+   "source": "R",
+   "text": "Scorpio™ fabric switches became the company's largest product family, led by volume production of the Scorpio X-Series 320-lane fabric switch"
+  },
+  "newprod": {
+   "source": "R",
+   "text": "We expanded our portfolio with the introduction of Aries 7 for optical and copper signal conditioning, Leo 2 and Leo X-Series for AI and general-purpose memory expansion, and Orion rack-scale reference architecture."
+  },
+  "rd": {
+   "source": "Q",
+   "text": "Research and development $ 170,957 $ 78,928 $ 92,029 117 %"
+  },
+  "rd_why": {
+   "source": "Q",
+   "text": "The increase was primarily due to a $32.6 million increase in personnel-related costs resulting from an 105% increase in headcount"
+  },
   "a_share": {
    "calc": "(584899*53/100-392400*29/100)/(584899-392400)*100",
    "of": [
@@ -124,6 +180,140 @@
     "rev_range"
    ],
    "text": "$740 million"
+  },
+  "ar_b": {
+   "calc": "284253/1000/100",
+   "of": [
+    "inv"
+   ],
+   "text": "2.84億ドル"
+  },
+  "ar_prev_b": {
+   "calc": "192469/1000/100",
+   "of": [
+    "inv_prev"
+   ],
+   "text": "1.92億ドル"
+  },
+  "w_m": {
+   "calc": "18084*100/1000",
+   "of": [
+    "w_q3"
+   ],
+   "text": "1,808万ドル"
+  },
+  "w_share": {
+   "calc": "18084/584899*100",
+   "of": [
+    "w_q3",
+    "rev"
+   ],
+   "text": "3.1% of revenue"
+  },
+  "w_new_m": {
+   "calc": "3262299/100/100",
+   "of": [
+    "w_new"
+   ],
+   "text": "約326万株"
+  },
+  "w_fv_b": {
+   "calc": "280.0/100",
+   "of": [
+    "w_fv"
+   ],
+   "text": "2.80億ドル"
+  },
+  "w_vest_m": {
+   "calc": "1866936/100/100",
+   "of": [
+    "w_vest"
+   ],
+   "text": "約187万株"
+  },
+  "w_vest_prev": {
+   "calc": "1165513/100/100",
+   "of": [
+    "w_vest"
+   ],
+   "text": "約117万株"
+  },
+  "sg_b": {
+   "calc": "310237/1000/100",
+   "of": [
+    "geo"
+   ],
+   "text": "3.10億ドル"
+  },
+  "sg_share": {
+   "calc": "310237/584899*100",
+   "of": [
+    "geo",
+    "rev"
+   ],
+   "text": "53% of revenue"
+  },
+  "sg_prev_b": {
+   "calc": "113734/1000/100",
+   "of": [
+    "geo_prev"
+   ],
+   "text": "1.14億ドル"
+  },
+  "sg_up": {
+   "calc": "(310237-113734)/1000/100",
+   "of": [
+    "geo",
+    "geo_prev"
+   ],
+   "text": "+1.97億ドル"
+  },
+  "ct_b": {
+   "calc": "(146724+86976)/1000/100",
+   "of": [
+    "geo"
+   ],
+   "text": "2.34億ドル"
+  },
+  "ct_share": {
+   "calc": "(146724+86976)/584899*100",
+   "of": [
+    "geo",
+    "rev"
+   ],
+   "text": "40% of revenue"
+  },
+  "ct_prev_b": {
+   "calc": "(152696+105768)/1000/100",
+   "of": [
+    "geo_prev"
+   ],
+   "text": "2.58億ドル"
+  },
+  "ct_down": {
+   "calc": "(146724+86976-152696-105768)/1000/100",
+   "of": [
+    "geo",
+    "geo_prev"
+   ],
+   "text": "-0.25億ドル"
+  },
+  "a_up": {
+   "calc": "(584899*53/100-392400*29/100)/1000/100",
+   "of": [
+    "cust",
+    "cust_prev",
+    "rev",
+    "rev_prev"
+   ],
+   "text": "1.96億ドル"
+  },
+  "rd_b": {
+   "calc": "170957/1000/100",
+   "of": [
+    "rd"
+   ],
+   "text": "1.71億ドル"
   }
  },
  "copy": {
@@ -277,12 +467,282 @@
      "ceo",
      "head"
     ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "大口顧客へのワラント",
+     "en": "Warrants for the large customer"
+    },
+    "subtitle": {
+     "ja": "購入に応じて株を渡す約束が売上から差し引かれる",
+     "en": "Shares promised against purchases are deducted from revenue"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "今期の売上からの差し引き",
+       "en": "Deducted from revenue this quarter"
+      },
+      "value": {
+       "ja": "1,808万ドル",
+       "en": "$18.08M"
+      },
+      "note": {
+       "ja": "売上の3.1%",
+       "en": "3.1% of revenue"
+      }
+     },
+     {
+      "label": {
+       "ja": "今年発行した新しいワラント",
+       "en": "The new warrant this year"
+      },
+      "value": {
+       "ja": "最大で約326万株",
+       "en": "up to about 3.26M shares"
+      },
+      "note": {
+       "ja": "公正価値は最大2.80億ドル",
+       "en": "Fair value of up to $280.0M"
+      }
+     },
+     {
+      "label": {
+       "ja": "権利が確定した株数",
+       "en": "Vested shares"
+      },
+      "value": {
+       "ja": "約187万株",
+       "en": "about 1.87M"
+      },
+      "note": {
+       "ja": "前年末は約117万株 行使はまだない",
+       "en": "About 1.17M at the end of last year; none exercised"
+      }
+     }
+    ],
+    "bullets": [
+     {
+      "ja": "リリースはワラントの契約の相手をアマゾンとしている",
+      "en": "The release names Amazon as the warrant counterparty"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "ワラントは保有者とその関連会社の購入が決められた段階に達するたびに確定し数量に応じた値引きと同じ働きをすると読める",
+      "en": "The warrant vests as purchases by the holder and its affiliates reach set tranches, working like a volume discount"
+     },
+     {
+      "ja": "差し引きの額が売上より速く増えたら最大顧客への依存が強まり粗利益率がさらに下がる側に傾いたと読む",
+      "en": "If the deduction grows faster than revenue, read it as rising dependence on the largest customer pulling gross margin lower"
+     }
+    ],
+    "cite": [
+     "w_q3",
+     "w_m",
+     "w_share",
+     "w_new",
+     "w_new_m",
+     "w_fv",
+     "w_fv_b",
+     "w_vest",
+     "w_vest_m",
+     "w_vest_prev",
+     "w_none",
+     "w_tranche",
+     "w_amzn",
+     "rev"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "請求先の地図",
+     "en": "Where customers are billed"
+    },
+    "subtitle": {
+     "ja": "シンガポール向けが急増",
+     "en": "Singapore jumped"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "シンガポール",
+       "en": "Singapore"
+      },
+      "value": {
+       "ja": "3.10億ドル",
+       "en": "$310M"
+      },
+      "note": {
+       "ja": "売上の53%",
+       "en": "53% of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期",
+         "en": "Last quarter"
+        },
+        "value": {
+         "ja": "1.14億ドル",
+         "en": "$114M"
+        },
+        "tone": "neutral"
+       },
+       {
+        "label": {
+         "ja": "増減",
+         "en": "Change"
+        },
+        "value": {
+         "ja": "+1.97億ドル",
+         "en": "+$197M"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "急増",
+       "en": "Jumped"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "中国と台湾",
+       "en": "China and Taiwan"
+      },
+      "value": {
+       "ja": "2.34億ドル",
+       "en": "$234M"
+      },
+      "note": {
+       "ja": "売上の40%",
+       "en": "40% of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期",
+         "en": "Last quarter"
+        },
+        "value": {
+         "ja": "2.58億ドル",
+         "en": "$258M"
+        },
+        "tone": "neutral"
+       },
+       {
+        "label": {
+         "ja": "増減",
+         "en": "Change"
+        },
+        "value": {
+         "ja": "-0.25億ドル",
+         "en": "-$25M"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "減少",
+       "en": "Fell"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "地域は顧客の請求先の住所で分けられ最終顧客の製造委託先と販売代理店を含む",
+      "en": "Regions follow customers’ billing addresses, which include end customers’ manufacturing partners and distributors"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "シンガポール向けの増加は最大顧客の増加の1.96億ドルとほぼ同じで最大顧客はシンガポールに請求先を持つ製造委託先と読める 会社は対応を示していない",
+      "en": "The Singapore increase is close to the largest customer’s $196M increase, suggesting that customer is a Singapore-billed manufacturing partner; the company does not say"
+     },
+     {
+      "ja": "次期に中国と台湾向けが再び伸びれば伸びが複数の最終顧客に広がり始めたと読みシンガポール向けだけが伸びれば依存が続いていると読む",
+      "en": "If China and Taiwan grow again next quarter, growth is spreading across end customers; if only Singapore grows, the dependence continues"
+     }
+    ],
+    "cite": [
+     "geo",
+     "geo_prev",
+     "billing",
+     "rev",
+     "sg_b",
+     "sg_share",
+     "sg_prev_b",
+     "sg_up",
+     "ct_b",
+     "ct_share",
+     "ct_prev_b",
+     "ct_down",
+     "a_up",
+     "cust",
+     "cust_prev",
+     "rev_prev"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "製品群の地図と研究開発の倍増",
+     "en": "The product map and doubled R&D"
+    },
+    "subtitle": {
+     "ja": "信号の補正からラック全体の接続へ",
+     "en": "From signal conditioning to whole-rack connectivity"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "スイッチ製品のスコーピオが大量生産に入り最大の製品群になった",
+      "en": "Scorpio fabric switches entered volume production and became the largest product family"
+     },
+     {
+      "ja": "光と銅線の信号補正のアリーズ7とメモリー拡張のレオとラック単位の参照設計のオリオンを発表した",
+      "en": "It introduced Aries 7 for optical and copper signal conditioning, Leo for memory expansion and the Orion rack-scale reference design"
+     },
+     {
+      "ja": "研究開発費は1.71億ドルで前年同期比+117% 人員は105%増えた",
+      "en": "R&D was $171.0M, +117% year on year, with headcount up 105%"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "製品の中心はサーバーの中の小さな信号補正のチップからラックの中をつなぐスイッチやメモリーの拡張やラック全体の設計へ広がり最大顧客への依存を薄める布石と読める",
+      "en": "The center of the portfolio is moving from small signal chips to switches, memory expansion and whole-rack designs, groundwork for depending less on the largest customer"
+     },
+     {
+      "ja": "研究開発費の伸びが売上の伸びを上回り続け営業利益率が今期の44.7%から下がり続ければ開発の先行が利益を押し下げ始めた合図と読む",
+      "en": "If R&D keeps outgrowing revenue and operating margin keeps falling from 44.7%, read it as development spending starting to weigh on profit"
+     }
+    ],
+    "cite": [
+     "scorpio",
+     "newprod",
+     "rd",
+     "rd_b",
+     "rd_why",
+     "ng"
+    ]
    }
   ],
   "cycle": {
    "title": {
-    "ja": "来年に向けたシクリカル",
-    "en": "The cycle into next year"
+    "ja": "伸びの見通しと在庫と設備の釣り合い",
+    "en": "Growth outlook against inventory and capital spending"
    },
    "subtitle": {
     "ja": "伸びと設備投資と在庫を見る",
