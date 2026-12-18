@@ -9,7 +9,7 @@ A card whose figures were not read is simply not built. No sentence recommends b
 from decimal import Decimal, ROUND_HALF_UP
 
 SEGMENT_NAMES = {
-    'cloud': ('クラウド', 'Cloud'),
+    'cloud': ('クラウドメモリー', 'Cloud Memory'),  # Micron's Cloud Memory Business Unit
     'core': ('コア・データセンター', 'Core Data Center'),
     'client': ('モバイル・クライアント', 'Mobile and Client'),
     'auto': ('車載・組み込み', 'Automotive and Embedded'),
@@ -38,6 +38,14 @@ def numbers(metrics):
     if 'guidanceLowMillionUSD' in metrics and 'guidanceHighMillionUSD' in metrics:
         result['guidance'] = {'low': metrics['guidanceLowMillionUSD'], 'high': metrics['guidanceHighMillionUSD'],
                               'grossMarginPercent': metrics.get('guidanceAdjustedGrossMarginPercent')}
+        if metrics.get('guidanceGrossMarginBothBases'):
+            result['guidance']['grossMarginBothBases'] = True  # one outlook printed for GAAP and non-GAAP alike (FQ1 FY27)
+    if 'adjustedFreeCashFlowMillionUSD' in metrics and 'cashFlowOperatingMillionUSD' in metrics:
+        result['cash'] = {'operating': metrics['cashFlowOperatingMillionUSD'], 'netCapex': metrics['netCapexMillionUSD'],
+                          'freeCashFlow': metrics['adjustedFreeCashFlowMillionUSD'], 'held': metrics.get('cashAndInvestmentsMillionUSD')}
+    if result['guidance'] and metrics.get('guidanceAdjustedEPS') is not None:
+        result['guidance']['adjustedEPS'] = metrics['guidanceAdjustedEPS']
+        result['guidance']['adjustedEPSRange'] = metrics.get('guidanceAdjustedEPSRange')
     segments = metrics.get('segments')
     if segments:
         result['segments'] = [{'key': key, 'nameJa': SEGMENT_NAMES.get(key, (key, key))[0], 'nameEn': SEGMENT_NAMES.get(key, (key, key))[1],
@@ -57,6 +65,11 @@ def _norm(value, places=2):
 
 def oku(million):  # 11524 -> '115.24'
     return _norm(_d(million) / 100)
+
+
+def oku_comma(million):  # 119150 -> '1,191.5'
+    whole, _, frac = oku(million).partition('.')
+    return f"{int(whole):,}" + (f".{frac}" if frac else '')
 
 
 def billions(million, places=2):  # 54229 -> '54.23'
@@ -104,6 +117,19 @@ def _biggest_segment(n):
     return best, (delta / total * 100 if total != 0 and delta * total > 0 else None)
 
 
+def _second_segment(n, big):
+    """The next-largest contributor to a revenue increase when it adds at least a quarter of it: (segment, share %), else None."""
+    total = _d(n['revenue']['current']) - _d(n['revenue']['previous'])
+    if not n['segments'] or total <= 0:
+        return None
+    rest = [s for s in n['segments'] if s is not big and _d(s['revenue']) - _d(s['previous']) > 0]
+    if not rest:
+        return None
+    best = max(rest, key=lambda s: _d(s['revenue']) - _d(s['previous']))
+    share = (_d(best['revenue']) - _d(best['previous'])) / total * 100
+    return (best, share) if share >= 25 else None
+
+
 def _gm_outlook(n):
     """-1 outlook below this quarter, 1 above, 0 same, None when either is unknown."""
     guide = (n['guidance'] or {}).get('grossMarginPercent')
@@ -139,6 +165,9 @@ def summary(n):
     else:
         first_ja += '。'; first_en += '.'
     paragraphs = [c(first_ja, first_en)]
+    if outlook == 0:
+        paragraphs.append(c(f"次期の粗利益率の見通しは約{_norm(guide['grossMarginPercent'])}%で、今回の実績と同じ水準です。",
+                            f"The gross margin outlook for next quarter, about {_norm(guide['grossMarginPercent'])}%, is level with this quarter's result."))
     if outlook is not None and outlook != 0:
         lead_ja, lead_en = ('一方で、', 'Meanwhile, ') if up else ('また、', 'Also, ')
         below = outlook < 0
@@ -172,7 +201,13 @@ def summary(n):
                 good_ja += '売上が増えながら利益率も上がっているので、増えた売上が利益として残りやすくなっています。'
                 good_en += ' Because revenue grew while the margin also improved, more of the added revenue can stay as profit.'
             sections.append({'key': 'good', 'text': c(good_ja, good_en)})
-        if share is not None and share >= 40:
+        second = _second_segment(n, big)
+        if share is not None and second is not None and d_rev > 0:
+            pair = share + second[1]
+            sections.append({'key': 'watch', 'text': c(
+                f"伸びは{big['nameJa']}と{second[0]['nameJa']}の2部門に集まっています（増加分の約{int(pair.quantize(Decimal(1), ROUND_HALF_UP))}%）。この2部門の需要が落ちたときは、会社全体への影響も大きくなります。",
+                f"Growth is concentrated in two segments, {big['nameEn']} and {second[0]['nameEn']} (about {int(pair.quantize(Decimal(1), ROUND_HALF_UP))}% of the increase). If demand there weakens, the impact on the whole company would be large.")})
+        elif share is not None and share >= 40:
             sections.append({'key': 'watch', 'text': c('伸びが1つの部門に偏っています。この部門の需要が落ちたときは、会社全体への影響も大きくなります。',
                                                      'Growth is concentrated in one segment. If demand there weakens, the impact on the whole company would be large.')})
         cards['growth'] = {'headline': c(f"{big['nameJa']}部門が最大の伸び" if d_rev >= 0 else f"{big['nameJa']}部門の売上が最も減少",
@@ -193,24 +228,46 @@ def summary(n):
         title_en += (', gross margin also higher' if g_state > 0 else ', gross margin lower' if g_state < 0 else '')
         chips.append({'tone': 'up' if g_state > 0 else 'down' if g_state < 0 else 'gold',
                       'text': c(f"調整後粗利益率 {_norm(gm['previous'])}% → {_norm(gm['current'])}%", f"Adj. gross margin {_norm(gm['previous'])}% → {_norm(gm['current'])}%")})
-        happened_ja += f"調整後粗利益率も{_norm(gm['previous'])}%から{_norm(gm['current'])}%に{'上がっています' if g_state > 0 else '下がっています' if g_state < 0 else 'ほぼ変わっていません'}。"
-        happened_en += f" Adjusted gross margin {'also rose' if g_state > 0 else 'fell' if g_state < 0 else 'was about the same'}, from {_norm(gm['previous'])}% to {_norm(gm['current'])}%."
+        if g_state == 0:
+            title_ja += '、粗利益率は横ばい'; title_en += ', gross margin flat'
+            happened_ja += f"調整後粗利益率は{_norm(gm['current'])}%で、前期の{_norm(gm['previous'])}%と変わっていません。"
+            happened_en += f" Adjusted gross margin was {_norm(gm['current'])}%, level with {_norm(gm['previous'])}% in the previous quarter."
+        else:
+            happened_ja += f"調整後粗利益率も{_norm(gm['previous'])}%から{_norm(gm['current'])}%に{'上がっています' if g_state > 0 else '下がっています'}。"
+            happened_en += f" Adjusted gross margin {'also rose' if g_state > 0 else 'fell'}, from {_norm(gm['previous'])}% to {_norm(gm['current'])}%."
         if g_state > 0:
             sections_good = c('粗利益率が上がると、同じ売上でも手元に残る利益が増えます。' + ('売上の増加と重なるので、利益も伸びやすい状況です。' if up else ''),
                               'A higher gross margin means more of each sales dollar stays as profit, even at the same revenue.' + (' Combined with higher sales, profit can grow faster.' if up else ''))
         elif g_state < 0:
             sections_good = None
+        elif up and _d(gm['current']) >= 50:
+            sections_good = c(f"粗利益率を{_norm(gm['current'])}%の高さに保ったまま売上が増えたので、増えた売上の多くが粗利益として残ります。",
+                              f"Revenue grew while the gross margin held at {_norm(gm['current'])}%, so most of the added revenue stays as gross profit.")
         else:
             sections_good = None
     else:
         sections_good = None
     sections.append({'key': 'happened', 'text': c(happened_ja, happened_en)})
+    cash = n.get('cash')
+    if cash and _d(cash['freeCashFlow']) > 0:
+        held_ja = f"、手元の現金等は{oku_comma(cash['held'])}億ドルです" if cash.get('held') is not None else ''
+        held_en = f" Cash and investments stood at ${billions(cash['held'])}B." if cash.get('held') is not None else ''
+        cash_ja = (f"営業キャッシュフロー{oku(cash['operating'])}億ドルから設備投資（純額）{oku(cash['netCapex'])}億ドルを差し引いた"
+                   f"調整後フリーキャッシュフローは{oku(cash['freeCashFlow'])}億ドルで{held_ja}。" if held_ja else
+                   f"営業キャッシュフロー{oku(cash['operating'])}億ドルから設備投資（純額）{oku(cash['netCapex'])}億ドルを差し引いた調整後フリーキャッシュフローは{oku(cash['freeCashFlow'])}億ドルです。")
+        cash_en = (f"Operating cash flow of ${billions(cash['operating'])}B less net capital expenditures of ${billions(cash['netCapex'])}B left "
+                   f"adjusted free cash flow of ${billions(cash['freeCashFlow'])}B.{held_en}")
+        sections_good = c(sections_good['ja'] + cash_ja, sections_good['en'] + ' ' + cash_en) if sections_good else c(cash_ja, cash_en)
     if sections_good:
         sections.append({'key': 'good', 'text': sections_good})
     if outlook is not None and outlook < 0 and gm and guide:
         sections.append({'key': 'watch', 'text': c(
             f"次期の調整後粗利益率の見通しは約{_norm(guide['grossMarginPercent'])}%で、今回の{_norm(gm['current'])}%を下回ります。上昇が続くかは、次の決算で確かめます。",
             f"The outlook for next quarter's adjusted gross margin is about {_norm(guide['grossMarginPercent'])}%, below this quarter's {_norm(gm['current'])}%. The next report will show whether the rise continues.")})
+    elif outlook == 0 and gm and guide:
+        sections.append({'key': 'watch', 'text': c(
+            f"粗利益率が{_norm(gm['current'])}%の高さを保てるかは、次の決算で確かめます。",
+            f"The next report will show whether the gross margin holds at {_norm(gm['current'])}%.")})
     elif not up:
         sections.append({'key': 'watch', 'text': c('減収が続くかは、次の決算で確かめます。', 'The next report will show whether the decline continues.')})
     if not gm:
@@ -251,26 +308,58 @@ def summary(n):
                 {'key': 'view', 'text': c('見通しは会社の予定で、実績ではありません。次の決算で、実際の粗利益率を確かめます。',
                                           'The outlook is the company\'s plan, not a result. The next report will show the actual gross margin.')}],
             'segment': None}
+    elif outlook == 0 and gm and guide:
+        both = guide.get('grossMarginBothBases')
+        cards['caution'] = {
+            'headline': c(f"粗利益率は{_norm(guide['grossMarginPercent'])}%前後で横ばいの見通し", f"Gross margin guided flat at about {_norm(guide['grossMarginPercent'])}%"),
+            'chips': [{'tone': 'gold', 'text': c(f"粗利益率の見通し 約{_norm(guide['grossMarginPercent'])}%（今回 {_norm(gm['current'])}%）",
+                                                 f"Gross margin outlook ~{_norm(guide['grossMarginPercent'])}% (now {_norm(gm['current'])}%)")}],
+            'sections': [
+                {'key': 'happened', 'text': c(
+                    f"次期の粗利益率の見通しは約{_norm(guide['grossMarginPercent'])}%{'（GAAP・調整後とも同じ）' if both else ''}です。調整後粗利益率は前期{_norm(gm['previous'])}%、今回{_norm(gm['current'])}%で、見通しでも上がりません。",
+                    f"The gross margin outlook for next quarter is about {_norm(guide['grossMarginPercent'])}%{' (the same on GAAP and adjusted bases)' if both else ''}. "
+                    f"Adjusted gross margin was {_norm(gm['previous'])}% last quarter and {_norm(gm['current'])}% this quarter, and the outlook does not rise.")},
+                {'key': 'means', 'text': c('利益率が上がらない分、粗利益の伸びは売上の伸びとほぼ同じ速さにとどまります。',
+                                         'Without a higher margin, gross profit grows only about as fast as revenue.')},
+                {'key': 'view', 'text': c('見通しは会社の予定で、実績ではありません。次の決算で、実際の粗利益率を確かめます。',
+                                          'The outlook is the company\'s plan, not a result. The next report will show the actual gross margin.')}],
+            'segment': None}
 
     # 04 what to watch next
     if guide and _d(guide['low']) > 0 and _d(guide['high']) >= _d(guide['low']):
         low, high = _d(guide['low']), _d(guide['high'])
         low_change = change_percent(low, rev['current'])
         chips = [{'tone': 'gold', 'text': c(f"売上 {oku(low)}〜{oku(high)}億ドル", f"Revenue ${billions(low, 1)}–{billions(high, 1)}B")}]
+        both = guide.get('grossMarginBothBases')
         if guide.get('grossMarginPercent') is not None:
-            chips.append({'tone': 'gold', 'text': c(f"調整後粗利益率 約{_norm(guide['grossMarginPercent'])}%", f"Adj. gross margin ~{_norm(guide['grossMarginPercent'])}%")})
-        gm_text_ja = f"、調整後粗利益率を約{_norm(guide['grossMarginPercent'])}%" if guide.get('grossMarginPercent') is not None else ''
-        gm_text_en = f" and an adjusted gross margin of about {_norm(guide['grossMarginPercent'])}%" if guide.get('grossMarginPercent') is not None else ''
+            chips.append({'tone': 'gold', 'text': c(f"{'粗利益率' if both else '調整後粗利益率'} 約{_norm(guide['grossMarginPercent'])}%",
+                                                    f"{'Gross margin' if both else 'Adj. gross margin'} ~{_norm(guide['grossMarginPercent'])}%")})
+        gm_text_ja = (f"、粗利益率を約{_norm(guide['grossMarginPercent'])}%（GAAP・調整後とも）" if both else f"、調整後粗利益率を約{_norm(guide['grossMarginPercent'])}%") if guide.get('grossMarginPercent') is not None else ''
+        gm_text_en = (f" and a gross margin of about {_norm(guide['grossMarginPercent'])}% on both GAAP and adjusted bases" if both else f" and an adjusted gross margin of about {_norm(guide['grossMarginPercent'])}%") if guide.get('grossMarginPercent') is not None else ''
         if low_change is not None and low_change >= 0:
             tail_ja = f"今回の売上は{oku(rev['current'])}億ドルなので、見通しの下限でも約{_norm(low_change, 1)}%の増加です。"
             tail_en = f"This quarter's revenue was ${billions(rev['current'])}B, so even the low end would be about {_norm(low_change, 1)}% higher."
         else:
             tail_ja = f"今回の売上は{oku(rev['current'])}億ドルで、見通しの下限はこれを下回ります。"
             tail_en = f"This quarter's revenue was ${billions(rev['current'])}B, and the low end is below it."
+        eps_guide, eps_now = guide.get('adjustedEPS'), n.get('adjustedEPS')
+        if eps_guide is not None and len(chips) < 3:
+            spread = guide.get('adjustedEPSRange')
+            chips.append({'tone': 'gold', 'text': c(f"調整後EPS見通し {_d(eps_guide):.2f}ドル" + (f"（±{_d(spread):.2f}）" if spread is not None else ''),
+                                                    f"Adj. EPS outlook ${_d(eps_guide):.2f}" + (f" (±{_d(spread):.2f})" if spread is not None else ''))})
+        if eps_guide is not None and eps_now is not None and _d(eps_now) > 0:
+            eps_change = change_percent(eps_guide, eps_now)
+            tail_ja += (f"調整後EPSの見通しは{_d(eps_guide):.2f}ドルで、今回の{_d(eps_now):.2f}ドルから約{_norm(abs(eps_change), 1)}%の"
+                        f"{'増加' if eps_change >= 0 else '減少'}です。")
+            tail_en += (f" The adjusted EPS outlook of ${_d(eps_guide):.2f} is about {_norm(abs(eps_change), 1)}% "
+                        f"{'above' if eps_change >= 0 else 'below'} this quarter's ${_d(eps_now):.2f}.")
         sections = [
             {'key': 'happened', 'text': c(f"会社は、次期の売上を{oku(low)}億〜{oku(high)}億ドル{gm_text_ja}と見込んでいます。{tail_ja}",
                                           f"The company expects next quarter revenue of ${billions(low, 1)}B to ${billions(high, 1)}B{gm_text_en}. {tail_en}")},
             {'key': 'view', 'text': c('次の決算で、実績がこの幅のどこに入るかを見ます。', 'What matters is where actual results land within this range in the next report.')}]
+        if outlook == 0:
+            sections.append({'key': 'watch', 'text': c('粗利益率の見通しが横ばいなので、利益を押し上げるのは売上の伸びです。',
+                                                      'With the margin guided flat, profit growth has to come from revenue growth.')})
         if outlook is not None and outlook < 0:
             sections.append({'key': 'watch', 'text': c('粗利益率の見通しは今回より低くなっています。売上が伸びても利益率が下がると、利益の伸びは小さくなります。',
                                                       'The margin outlook is below this quarter\'s result. If revenue grows but the margin falls, profit growth will be smaller.')})
