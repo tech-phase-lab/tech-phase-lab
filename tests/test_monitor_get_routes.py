@@ -32,7 +32,7 @@ GET_READS = {
 }
 # Addresses the site only writes to (POST), and the two event streams, which the stream gateway serves (scripts/research/stream_gateway.py).
 WRITES_AND_STREAMS = {
-    '/admin/event-results/withdraw', '/value-check/want', '/member/erase', '/twelve/lease', '/twelve/copies/get', '/twelve/copies/put',
+    '/admin/event-results/withdraw', '/admin/auto-dive/hold', '/value-check/want', '/member/erase', '/twelve/lease', '/twelve/copies/get', '/twelve/copies/put',
     '/logos/wanted', '/logos/wanted/list',
     '/price-targets/events', '/news/events',
 }
