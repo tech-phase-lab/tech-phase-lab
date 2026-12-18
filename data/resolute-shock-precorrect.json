@@ -6,7 +6,9 @@
    "stars": 2,
    "url": "https://finance.yahoo.com/markets/live/stock-market-today-friday-december-18-dow-sp-500-nasdaq-micron-141321197.html",
    "publisher": "Yahoo Finance",
-   "market": {"index": "nas100"},
+   "market": {
+    "index": "nas100"
+   },
    "ja": {
     "title": "米国株3日続伸、ナスダック1.9%高",
     "summary": "米国株は3日続けて上昇し、ナスダック総合指数は1.9%、S&P500は1.5%、ダウ平均は1.2%上がりました。前日の急伸の勢いが続いた形で、ナスダックは12月の騰落がプラスに戻りました。アンソロピックの時価総額は初めて2兆ドルを超えました。"
@@ -18,16 +20,19 @@
   },
   {
    "stars": 3,
-   "url": "https://finance.yahoo.com/markets/live/stock-market-today-friday-december-18-dow-sp-500-nasdaq-micron-141321197.html",
+   "url": "https://finance.yahoo.com/markets/stocks/article/micron-stock-slumps-as-wall-street-says-some-guidance-was-underwhelming-171536827.html",
    "publisher": "Yahoo Finance",
-   "market": {"company": "MU", "basket": "sox"},
+   "market": {
+    "company": "MU",
+    "basket": "sox"
+   },
    "ja": {
-    "title": "マイクロン決算で6%安、次期見通しに失望",
-    "summary": "マイクロンは四半期決算で予想を上回りましたが、株価は6%下げました。次の四半期の売上見通し680億ドルは市場予想を上回ったものの、一部のアナリストは700億ドル超を期待していました。メロートラCEOが決算説明会でNANDメモリーの逆風に触れ、サンディスクも下げました。"
+    "title": "マイクロン決算に失望売り、一時8%近く下落",
+    "summary": "マイクロン株は金曜日に8%近く下げ、約793ドルとなりました。決算は売上・利益とも予想を上回り、見通しもやや強気でしたが、一部のアナリストは第2四半期の見通しとHBM市場の見通しを「物足りない」と評価しました。ウェドブッシュは、会社が足元のやや弱い状況を認めたことを下落の理由に挙げています。"
    },
    "en": {
-    "title": "Micron falls 6% after earnings as outlook disappoints",
-    "summary": "Micron beat on quarterly results, but its shares fell 6%. Its fiscal second-quarter revenue forecast of $68 billion beat the consensus estimate, but some analysts had hoped for more than $70 billion. Sandisk also fell after CEO Sanjay Mehrotra called out headwinds for NAND memory on the earnings call."
+    "title": "Micron slides nearly 8% as analysts call guidance underwhelming",
+    "summary": "Micron shares sank nearly 8% on Friday to around $793. The company delivered a solid revenue and earnings beat and moderately bullish guidance, but some analysts called its fiscal second-quarter estimates and HBM market projections underwhelming. Wedbush credited the drop to the company's acknowledgment of certain weaker near-term conditions."
    }
   }
  ]
