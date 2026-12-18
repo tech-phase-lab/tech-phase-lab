@@ -1,13 +1,16 @@
 .page { max-width:1180px; margin:auto; padding-bottom:28px; color:#edf1f7; --line:#26313f; --muted:#9daabc; }
-.heading { margin:18px 0 24px; }
-.titleRow { display:flex; align-items:center; gap:48px; margin:7px 0 10px; }
-.titleRow h1 { margin:0; white-space:nowrap; }
+/* The English heading keeps its look; its spacing is the common page heading's (page-heading.module.css: 6px above, 2px under the
+ * small line, 8px over the description, 20px before the content). The shell's `.main h1` (margin 22px 0 10px) had outranked the margin
+ * here and, on top of the row's own 7px/10px, left wide gaps above and below the title (owner, Dec 18). */
+.heading { margin:6px 0 20px; }
+.titleRow { display:flex; align-items:center; gap:48px; margin:2px 0 8px; }
+.heading .titleRow h1 { margin:0; line-height:1.25; white-space:nowrap; }
 .navigationRow { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px 28px; border-bottom:1px solid var(--line); }
 .tools { display:flex; gap:10px; margin-left:auto; padding:5px 0; }
 .tools button { min-height:38px; padding:7px 14px; border:1px solid #51466e; border-radius:6px; background:#1b1930; color:#d3c4ff; font-size:.8rem; white-space:nowrap; }
 .tools button[aria-pressed=true] { background:#3a2a59; border-color:#ac8bff; }
 .eyebrow { font-size:.65rem; letter-spacing:.2em; color:#a89aff; margin:0; }
-.heading h1 { font-size:clamp(1.65rem,4vw,2.35rem); letter-spacing:.04em; margin:7px 0; }
+.heading h1 { font-size:clamp(1.65rem,4vw,2.35rem); letter-spacing:.04em; }
 .heading p:not(.eyebrow) { margin:0; color:var(--muted); font-size:.85rem; }
 .edition { font-size:.7rem; color:#baaaff; border:1px solid #574775; border-radius:4px; padding:3px 7px; margin-left:12px; }
 .notice { color:#c9c4a5; border-left:2px solid #9b9a73; padding:8px 14px; font-size:.78rem; line-height:1.6; }
@@ -152,7 +155,6 @@
   .identity { gap:16px; }
 }
 @media(max-width:600px) {
-  .heading { margin:12px 0 18px; }
   .heading h1 { font-size:1.6rem; }
   .titleRow { gap:14px; }
   .navigationRow { gap:4px 14px; }
