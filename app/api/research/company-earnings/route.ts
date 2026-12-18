@@ -2,7 +2,7 @@ import { DIVE_TICKERS } from "@/lib/research/company-dive";
 import { loadEffectiveDive, recentBriefs } from "@/lib/research/company-earnings-live.server";
 import { diveDepth, liveRelease, oldShape, sectionReport } from "@/lib/research/company-earnings-live";
 import { loadCompanyDive } from "@/lib/research/company-dive-loader";
-import { DEEP_DIVE_PRO_VISIBLE } from "@/lib/research/deep-dive-access";
+import { proVisibleFor } from "@/lib/research/deep-dive-access";
 import { deepDiveContent, freshShape } from "@/lib/research/deep-dive.server";
 import { watchEarningsPayload } from "@/lib/research/watch-earnings";
 
@@ -25,8 +25,8 @@ export async function GET() {
     const file = loadCompanyDive(ticker), previous = file && file.period !== dive.period ? file : null;
     let depth: boolean | null = null;
     try {
-      if (DEEP_DIVE_PRO_VISIBLE) {
-        const [now_, before] = await Promise.all([deepDiveContent(ticker, dive), previous ? deepDiveContent(ticker, previous) : null]);
+      if (proVisibleFor(ticker)) {
+        const [now_, before] = await Promise.all([deepDiveContent(ticker, dive, false), previous ? deepDiveContent(ticker, previous, false) : null]);
         depth = now_ ? diveDepth(freshShape(now_, ticker), before ? freshShape(before, ticker) : null) : false;
       } else depth = diveDepth(oldShape(dive), previous ? oldShape(previous) : null);
     } catch { depth = null; }
@@ -40,8 +40,8 @@ export async function GET() {
 /** MU's dive (the monitor's live snapshot, read as a PRO reader would on the server) against the same rule; only the answer leaves. */
 async function micronDepth(): Promise<boolean | null> {
   try {
-    if (DEEP_DIVE_PRO_VISIBLE) {
-      const content = await deepDiveContent("MU", null);
+    if (proVisibleFor("MU")) {
+      const content = await deepDiveContent("MU", null, false);
       return content ? diveDepth(freshShape(content, "MU"), null) : false;
     }
     const base = process.env.RESEARCH_MONITOR_URL, token = process.env.RESEARCH_MONITOR_TOKEN;

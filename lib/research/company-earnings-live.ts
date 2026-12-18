@@ -185,7 +185,7 @@ export type DepthShape = {
 };
 const CARD_NAMES = ["growth", "change", "caution", "next"] as const;
 /** Thick enough, or not (dive-thin). Old format: 1-3 conclusion paragraphs, all four cards, each with 1-3 chips and 3-4 sections. New design
- * (shown to members once lib/research/deep-dive/release.json is on): a conclusion headline and 2-3 points, the six numbers (at least as
+ * (shown to members once lib/research/deep-dive/release.json lists the company): a conclusion headline and 2-3 points, the six numbers (at least as
  * many as the previous quarter showed, and at least three), 2-4 theme cards and at least two of the three branches. Both: no item the
  * previous quarter had (segment count, outlook, gross margin, cash / free cash flow, adjusted EPS) is missing. No previous version: the
  * shape rules alone. */

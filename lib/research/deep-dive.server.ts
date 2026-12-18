@@ -1,5 +1,5 @@
 import "server-only";
-import { deepDiveAllowed } from "./deep-dive-access";
+import { deepDiveAllowed, ownerViewer } from "./deep-dive-access";
 import { deepDiveView, factsFromDive, mergeFacts, parseDeepCopy, parseDeepFacts, type DeepBand, type DeepCopyBlock, type DeepDiveInput, type DeepFacts } from "./deep-dive";
 import { STORED_DRAFTS, STORED_FACTS } from "./deep-dive-stored";
 import { recentBriefs } from "./company-earnings-live.server";
@@ -70,15 +70,16 @@ function afterHours(card: FirstCard | null, ticker: string, releasedOn: string):
 
 /** The facts and words of a company's new deep dive, without the viewer check: for yes/no checks on the server only (the patrol's depth
  * check), never sent to a browser. */
-export async function deepDiveContent(ticker: string, dive: CompanyDive | null): Promise<{ facts: DeepFacts; copy: DeepCopyBlock | null } | null> {
+export async function deepDiveContent(ticker: string, dive: CompanyDive | null, owner = true): Promise<{ facts: DeepFacts; copy: DeepCopyBlock | null } | null> {
   const stored = parseDeepFacts(STORED_FACTS[ticker]);
   const base = dive ? factsFromDive(dive) : stored;
   if (!base) return null;
   const fromMonitor = await monitorDive(ticker);
-  if (fromMonitor?.facts && fromMonitor.facts.period === base.period && Math.abs(fromMonitor.facts.revenue.current - base.revenue.current) <= 0.5)
-    return { facts: mergeFacts(base, fromMonitor.facts), copy: fromMonitor.copy };
-  const facts = mergeFacts(base, stored), draft = STORED_DRAFTS[ticker];
-  return { facts, copy: draft && draft.period === facts.period ? parseDeepCopy(draft.copy) : null };
+  const same = !!fromMonitor?.facts && fromMonitor.facts.period === base.period && Math.abs(fromMonitor.facts.revenue.current - base.revenue.current) <= 0.5;
+  const facts = same ? mergeFacts(base, fromMonitor!.facts!) : mergeFacts(base, stored), draft = STORED_DRAFTS[ticker];
+  // the owner-approved words of the quarter first (Micron: the sample); a model's words only for the owner
+  const approved = draft && draft.period === facts.period ? parseDeepCopy(draft.copy) : null;
+  return { facts, copy: approved ?? (owner && same ? fromMonitor!.copy : null) };
 }
 
 /** The new design's depth shape (lib/research/company-earnings-live.ts diveDepth). */
@@ -97,7 +98,8 @@ export async function loadDeepDive({ ticker, name, member, dive, card, labels, n
   ticker: string; name: string; member: PageMember; dive: CompanyDive | null; card: FirstCard | null;
   labels: DeepDiveInput["labels"]; now?: number;
 }): Promise<DeepDiveInput | null> {
-  if (!deepDiveAllowed(member, now)) return null;
+  if (!deepDiveAllowed(member, ticker, now)) return null;
+  const owner = ownerViewer(member);
   const stored = parseDeepFacts(STORED_FACTS[ticker]);
   const base = dive ? factsFromDive(dive) : stored;
   if (!base) return null;
@@ -109,8 +111,11 @@ export async function loadDeepDive({ ticker, name, member, dive, card, labels, n
   } else if (fromMonitor?.facts && !dive && fromMonitor.facts.period !== base.period && (fromMonitor.facts.releasedOn ?? "") > (base.releasedOn ?? "")) {
     facts = fromMonitor.facts; copy = fromMonitor.copy;  // Micron: a newer quarter the monitor has written
   }
+  // Owner, Dec 18: members read only words the owner approved. The approved words of this quarter (Micron FQ1 FY27: the owner's sample,
+  // lib/research/deep-dive/drafts/MU.json) come first for everyone; a model's words, not yet approved, reach the owner accounts only.
   const draft = STORED_DRAFTS[ticker];
-  if (!copy && draft && draft.period === facts.period) copy = parseDeepCopy(draft.copy);
+  const approved = draft && draft.period === facts.period ? parseDeepCopy(draft.copy) : null;
+  copy = approved ?? (owner ? copy : null);
   const releasedOn = facts.releasedOn ?? dive?.releasedOn ?? "";
   const [cons] = await Promise.all([releasedOn ? consensus(ticker, releasedOn, now).catch(() => null) : null]);
   const price = releasedOn ? afterHours(card, ticker, releasedOn) : null;
