@@ -14,9 +14,8 @@ import { servedFree, useFullAnswerReread } from "./use-full-answer-reread";
 import NewsStory from "../news/news-story";
 import styles from "./stock-notebook.module.css";
 
-type Kind = "earnings" | "targets" | "news";
+type Kind = "targets" | "news";
 type Entry =
-  | { id: string; kind: "earnings"; at: string; ticker: string; title: string; facts: string[] }
   | { id: string; kind: "targets"; at: string; ticker: string; firm: string; previous: number; latest: number }
   | { id: string; kind: "news"; at: string; ticker: string; title: string; detail?: string }
   | { id: string; kind: "institutional"; at: string; items: NotebookNews[] };
@@ -30,10 +29,11 @@ const clock = (value: string, lang: Language) => displayClock(value, lang);
 /** On a computer each entry is one line with its date and time on the left (owner pack pc-3pages-1129, section 3). */
 const monthDay = (value: string, lang: Language) => formatDisplay(value, lang, { month: "numeric", day: "numeric" }, "en-US");
 
-/** The entries of the notebook, newest first. News from investment firms buying or selling shares are folded into one line per day. */
+/** The entries of the notebook, newest first. News from investment firms buying or selling shares are folded into one line per day.
+ * Earnings results are not listed (owner, Dec 18: a result with its twenty figures made the list long and got in the way); they stay on
+ * ハイテク速報 and the earnings pages. */
 export function notebookEntries(notebook: Notebook, lang: Language): Entry[] {
   const entries: Entry[] = [
-    ...notebook.earnings.map((item): Entry => ({ id: `e-${item.ticker}`, kind: "earnings", at: item.at, ticker: item.ticker, title: item.title, facts: item.facts })),
     ...notebook.targets.map((item, index): Entry => ({ id: `t-${item.ticker}-${index}`, kind: "targets", at: item.at, ticker: item.ticker, firm: item.firm, previous: item.previous, latest: item.latest })),
   ];
   const folded = new Map<string, NotebookNews[]>();
@@ -89,16 +89,15 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
     tickers, now: now - weeksBack * 7 * 86_400_000, clock: now, lang, rows: flashRows(feed, wire, lang), targets: targets ?? [], events: calendarEvents,
   }) : null, [state, now, weeksBack, tickers, lang, feed, wire, targets]);
   const entries = useMemo(() => notebook ? notebookEntries(notebook, lang) : [], [notebook, lang]);
-  const counts = { earnings: notebook?.earnings.length ?? 0, targets: notebook?.targets.length ?? 0, news: notebook?.news.length ?? 0 };
+  const counts = { targets: notebook?.targets.length ?? 0, news: notebook?.news.length ?? 0 };
   const chips: { key: "all" | Kind; label: string; count: number }[] = [
-    { key: "all", label: t("すべて", "All"), count: counts.earnings + counts.targets + counts.news },
-    { key: "earnings", label: t("決算", "Earnings"), count: counts.earnings },
+    { key: "all", label: t("すべて", "All"), count: counts.targets + counts.news },
     { key: "targets", label: t("目標株価", "Targets"), count: counts.targets },
     { key: "news", label: t("ニュース", "News"), count: counts.news },
   ];
   const shown = entries.filter(entry => filter === "all" || (filter === "news" ? entry.kind === "news" || entry.kind === "institutional" : entry.kind === filter));
   const days = [...new Set(shown.map(entry => dayKey(entry.at, lang)))];
-  const label = (kind: Kind) => kind === "earnings" ? t("決算", "Earnings") : kind === "targets" ? t("目標株価", "Target") : t("ニュース", "News");
+  const label = (kind: Kind) => kind === "targets" ? t("目標株価", "Target") : t("ニュース", "News");
 
   return <section className={styles.notebook} aria-label={t("ニュース・決算・目標株価", "News, earnings and targets")}>
     {state === "loading" && <p role="status" className={styles.note}>{t("今週の動きを集計中…", "Loading this week's updates…")}</p>}
@@ -131,7 +130,6 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
               </> : <>
                 {/* Owner, Dec 15: a headline cut with 「…」 opens its story text, as on ハイテク速報 (NewsStory); every other line is unchanged. */}
                 {entry.kind === "news" && entry.detail ? <NewsStory lang={lang} label="" title={entry.title} body={entry.detail} publication="" capDetail /> : <p>{entry.title}</p>}
-                {entry.kind === "earnings" && entry.facts.length > 0 && <div className={styles.facts}>{entry.facts.map(fact => <span key={fact}>{fact}</span>)}</div>}
               </>}
             </li>;
           })}</ul>
@@ -139,7 +137,6 @@ export default function StockNotebook({ tickers, lang, weeksBack }: { tickers: s
         {/* The empty line follows the chip (Dec 1 review): with 決算 chosen, prices and news may still have moved that week. */}
         {/* audit-fixes-1208 B14: signed out, the empty line asks to sign in instead of saying nothing moved; 「動きなし」 only for a real empty week. */}
         {!shown.length && <p className={styles.note}>{signedIn === false ? t("ログインすると、ウォッチ銘柄の週ごとの動きを確認できます。", "Sign in to see your watchlist’s weekly moves.")
-          : filter === "earnings" ? t("この週は、登録銘柄の決算はありませんでした。", "No earnings updates this week.")
           : filter === "targets" ? t("この週は、登録銘柄の目標株価の変更はありませんでした。", "No price target changes this week.")
           : filter === "news" ? t("この週は、登録銘柄のニュースはありませんでした。", "No news for your stocks this week.")
           : t("この条件に当てはまるニュース・決算・目標株価の更新はありません。", "No news, earnings or target updates for this selection.")}</p>}
