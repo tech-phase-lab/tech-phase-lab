@@ -20,13 +20,14 @@ Preserve its facts, names, tickers, numbers, units, dates, negation, uncertainty
 A rating or label tag after a colon or in brackets at the end of the title (": Buy", ": Strong Sell", ": Hold", "(Rating Upgrade)") is a separate label, not part of the sentence: never join it to the sentence (no ので/から/だから/ため, e.g. not 「〜ので買いだ」); translate the sentence on its own and, if the tag is kept, write it after a full-width colon (「〜：買い」).
 If previousRejection is supplied, an earlier translation of this exact title was rejected for that reason; fix that problem. previousRejectionDetail says exactly what to fix: unsupported-number:<kind>:<values> lists quantities your translation used that are not in the title (use only the title's own figures, with the same units and signs); changed-negation:<rule>:<cue words> means the negation of the title was dropped (source-negated) or one was added that the title does not have (copy-negated); changed-direction:<kind>:<yours>><title's> means your translation states a rise/fall (or other direction) the title states only the other way: keep the title's direction; changed-names:<name> names a Latin-script name, ticker or $cashtag in your translation that the title does not have, or a $cashtag of the title your translation dropped (changed-names:Barclays=バークレイズ means the title's Barclays must be written バークレイズ; changed-names:not バンク・オブ・アメリカ means that name is not in the title; changed-names:財務省債>米国債 means write 米国債): write every name exactly as the title does, and keep @handles, #hashtags and $cashtags as written or write out only the name they spell.
 If rejectedAttempts is supplied, that many earlier translations of this title were all rejected: translate it literally, sentence by sentence, keeping every name, @handle, #hashtag, $cashtag, number and unit exactly as written, and fix the problem named in previousRejectionDetail.
-""" + japanese_names.policy_line() + factual_validation.MEANING_POLICY
+""" + japanese_names.policy_line() + factual_validation.MEANING_POLICY + '\n' + factual_validation.HEADLINE_ORDER_POLICY
 FAST_RETRY_ATTEMPTS = 3
 # Deterministic copy rejections. These are not provider outages: the next
 # attempt is told why the previous copy was rejected.
 VALIDATION_FAILURES = frozenset({
     'output-token-limit', 'incomplete', 'invalid-translation', 'unsupported-number',
     'changed-amount-relation', 'changed-execution-period', 'changed-action-capacity', 'invalid-copy',
+    'unnatural-order',
 }) | factual_validation.MEANING_FAILURES
 
 # Rejected copy is usually fixed by the next attempt, which is told why the
@@ -513,6 +514,7 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
         factual_validation.validate_acquisition(title_ja, row['translation_title'], 'ja', require_status=True)
         factual_validation.validate_names(title_ja, row['translation_title'])
         factual_validation.validate_entities_kept(title_ja, row['translation_title'], lane='signal-headline')
+        factual_validation.validate_headline_order(title_ja)  # Dec 18: new translations only, not the stored ones claim() rechecks
         compact = compact_headlines.validated(result, title_ja, row['translation_title'])
         raw_usage = response.get("usage") or {}
         usage = {key: value for key, value in raw_usage.items()
