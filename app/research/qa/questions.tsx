@@ -15,6 +15,12 @@ const nextId = () => `q-${crypto.randomUUID().replaceAll("-", "")}`;
 type QuestionState = "loading" | "ready" | "signed-out" | "pro-required" | "error";
 const MIN = 10, MAX = 1200;
 
+/** Unsent text stays on this device until it is posted (owner, Dec 18: a long answer was lost when the board's refresh failed while
+ * the monitor redeployed). One draft per question's answer editor, one for the new question. Storage can be missing or blocked. */
+const draftKey = (id?: string) => id ? `tech-phase:qa-draft:answer:${id}` : "tech-phase:qa-draft:question";
+const readDraft = (id?: string) => { try { return window.localStorage.getItem(draftKey(id)) ?? ""; } catch { return ""; } };
+const writeDraft = (value: string, id?: string) => { try { if (value) window.localStorage.setItem(draftKey(id), value); else window.localStorage.removeItem(draftKey(id)); } catch {} };
+
 /** Japan time in Japanese, U.S. Eastern in English (owner, Nov 17). */
 const when = (iso: string, ja: boolean, short = false) => {
   const parts = displayParts(iso, ja ? "ja" : "en", { ...(short ? {} : { year: "numeric" }), month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
@@ -47,10 +53,19 @@ export default function Questions({ initial, standby = false }: { initial?: Ques
   const [state, setState] = useState<QuestionState>(initial ? "ready" : "loading");
   // The server's first page stands as it is; the regular refresh (every minute, on focus, after posting) takes over from there.
   const seeded = useRef(initial !== undefined);
+  // Once the board has been shown, a failed background refresh leaves it (and any open editor) exactly as it is and retries on schedule.
+  const loaded = useRef(initial !== undefined);
   const [open, setOpen] = useState(false), [body, setBody] = useState(""), [requestId, setRequestId] = useState(""), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const reload = () => setRevision(value => value + 1);
   // The owner posts sample questions from the same bar (owner, Nov 16) without the daily limit, so no day count is shown to them.
   const quota = ownerMode ? null : left;
+
+  // An unsent question comes back after a reload, with its panel open.
+  useEffect(() => {
+    if (standby) return;
+    const draft = readDraft();
+    if (draft) { setBody(draft); setOpen(true); }
+  }, [standby]);
 
   useEffect(() => {
     // The route's loading screen draws this page in its waiting state only; the page itself asks.
@@ -72,10 +87,10 @@ export default function Questions({ initial, standby = false }: { initial?: Ques
         if (responses.some(response => !response.ok) || data.some(page => !page.ok || page.audience !== "pro-board" || !Array.isArray(page.items))) throw Error();
         setItems(data.flatMap(page => page.items)); setHasNext(data.at(-1).hasNext === true);
         setLimit(Number.isInteger(data[0].limit) ? data[0].limit : null); setLeft(Number.isInteger(data[0].left) ? data[0].left : null);
-        setState("ready");
+        setState("ready"); loaded.current = true;
       // While the sign-in library is still starting, the page keeps waiting (it asks again once it is ready) instead of flashing
       // 「接続できませんでした」 before the real answer (measured on techphase.app, Nov 21).
-      } catch (error) { if (active && !(error instanceof Error && (error.name === "AbortError" || error.message === "identity-loading"))) { setItems([]); setState("error"); } }
+      } catch (error) { if (active && !loaded.current && !(error instanceof Error && (error.name === "AbortError" || error.message === "identity-loading"))) { setItems([]); setState("error"); } }
     }
     if (seeded.current && pages === 1 && revision === 0) seeded.current = false; else void refresh();
     const timer = setInterval(refresh, 60_000);
@@ -99,7 +114,7 @@ export default function Questions({ initial, standby = false }: { initial?: Ques
       if (response.status === 401 || response.status === 403) { setItems([]); setState(response.status === 401 ? "signed-out" : "pro-required"); return; }
       if (!response.ok || !data.ok || !data.item) throw Error(data.error || "failed");
       if (Number.isInteger(data.left)) setLeft(data.left);
-      setPages(1); reload(); setBody(""); setOpen(false); setRequestId(nextId());
+      setPages(1); reload(); setBody(""); writeDraft(""); setOpen(false); setRequestId(nextId());
       setMessage(ja ? "投稿しました。" : "Posted.");
     } catch (error) {
       setMessage(error instanceof Error && error.message === "question-daily-limit" ? (ja ? "今日の投稿は、上限に達しました。" : "You’ve reached today’s limit.") : ja ? "送信を完了できませんでした。入力は残っています。通信を確認して、もう一度お試しください。" : "Your question didn’t go through. Your draft is still here. Check your connection and try again.");
@@ -126,7 +141,7 @@ export default function Questions({ initial, standby = false }: { initial?: Ques
       {(open
         ? <section className={styles.askPanel} aria-busy={busy} aria-label={ja ? "リゼルに質問する" : "Ask Rizel"}>
           <header><h2>{ja ? "リゼルに質問する" : "Ask Rizel"}</h2><button type="button" className={styles.askClose} aria-label={ja ? "閉じる" : "Close"} disabled={busy} onClick={() => setOpen(false)}>×</button></header>
-          <textarea autoFocus maxLength={MAX} value={body} aria-label={ja ? "質問" : "Question"} onChange={event => setBody(event.target.value)} />
+          <textarea autoFocus maxLength={MAX} value={body} aria-label={ja ? "質問" : "Question"} onChange={event => { setBody(event.target.value); writeDraft(event.target.value); }} />
           <p className={styles.askChips}><span>{ja ? "全員に公開" : "Visible to all PRO members"}</span><span>{ja ? "個人情報は書かない" : "Don't include personal information"}</span>{quota !== null && <span>{ja ? `今日あと ${quota} 件` : `${quota} left today`}</span>}</p>
           <div className={styles.askFoot}><span className={styles.askCount}>{body.length.toLocaleString()} / {MAX.toLocaleString()}<small>{ja ? `${MIN}文字から` : `${MIN}+ characters`}</small></span>
             <button type="button" className={styles.askSend} disabled={state !== "ready" || busy || body.trim().length < MIN || quota === 0} onClick={() => void submit()}>{busy ? (ja ? "送信中…" : "Posting…") : ja ? "投稿" : "Post question"}</button></div>
@@ -147,6 +162,12 @@ export default function Questions({ initial, standby = false }: { initial?: Ques
 function QuestionCard({ item, ja, ownerMode, onChanged }: { item: Question; ja: boolean; ownerMode: boolean; onChanged: () => void }) {
   const [editing, setEditing] = useState(false), [text, setText] = useState(""), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const held = ownerMode && item.held === true;
+  // An unsent answer comes back after a reload, with its editor open.
+  useEffect(() => {
+    if (!ownerMode || held) return;
+    const draft = readDraft(item.id);
+    if (draft) { setText(draft); setEditing(true); }
+  }, [ownerMode, held, item.id]);
   const tag = held ? { className: styles.tagHeld, label: ja ? "保留" : "Held", icon: null } : item.status === "answered" ? { className: styles.tagDone, label: ja ? "回答済み" : "Answered", icon: icons.check } : { className: styles.tagOpen, label: ja ? "受付中" : "Open", icon: <i aria-hidden="true" /> };
   async function call(url: string, payload: object, failure: string) {
     if (busy) return false;
@@ -165,7 +186,7 @@ function QuestionCard({ item, ja, ownerMode, onChanged }: { item: Question; ja: 
     if (!text.trim()) return;
     const answering = item.status === "answered" && item.answer;
     const ok = await call("/api/research/questions/moderation", answering ? { id: item.id, decision: "edit-reply", body: text, expectedVersion: item.answer!.version } : { id: item.id, decision: "reply", body: text }, ja ? "公開できませんでした。入力は残っています。" : "Could not publish. Your text is still here.");
-    if (ok) setEditing(false);
+    if (ok) { writeDraft("", item.id); setEditing(false); }
   };
   return <article className={styles.q} id={item.id}>
     <header><time dateTime={item.createdAt}>{when(item.createdAt, ja)}</time><span className={`${styles.tag} ${tag.className}`}>{tag.icon}{tag.label}</span></header>
@@ -175,7 +196,7 @@ function QuestionCard({ item, ja, ownerMode, onChanged }: { item: Question; ja: 
       <p>{ja ? item.answer.bodyJa : item.answer.bodyEn || "Translation pending."}</p>
     </div>}
     {editing && <div className={styles.aEdit}>
-      <textarea autoFocus maxLength={6000} value={text} aria-label={ja ? "回答" : "Answer"} onChange={event => setText(event.target.value)} />
+      <textarea autoFocus maxLength={6000} value={text} aria-label={ja ? "回答" : "Answer"} onChange={event => { setText(event.target.value); writeDraft(event.target.value, item.id); }} />
       <div><button type="button" className={styles.btnGold} disabled={busy || !text.trim()} onClick={() => void publish()}>{busy ? (ja ? "公開中…" : "Publishing…") : ja ? "回答を公開" : "Publish"}</button><button type="button" className={styles.btnLine} disabled={busy} onClick={() => setEditing(false)}>{ja ? "閉じる" : "Close"}</button></div>
     </div>}
     {message && <p className={styles.askMessage} role="status">{message}</p>}
@@ -183,8 +204,8 @@ function QuestionCard({ item, ja, ownerMode, onChanged }: { item: Question; ja: 
       {ownerMode ? <>
         {item.isMine && <small>{ja ? "あなたの質問" : "Your question"}</small>}
         {held && <><button type="button" className={styles.btnLine} disabled={busy} onClick={() => void call("/api/research/questions/moderation", { id: item.id, decision: "release" }, ja ? "表示できませんでした。" : "Could not show it.")}>{ja ? "表示する" : "Show"}</button><small>{item.heldReason}</small></>}
-        {!held && item.status === "pending" && !editing && <button type="button" className={styles.btnGold} onClick={() => { setText(""); setEditing(true); }}>{ja ? "回答する" : "Answer"}</button>}
-        {!held && item.status === "answered" && item.answer && !editing && <button type="button" className={styles.btnLine} onClick={() => { setText(item.answer!.bodyJa); setEditing(true); }}>{icons.pen}{ja ? "回答を編集" : "Edit answer"}</button>}
+        {!held && item.status === "pending" && !editing && <button type="button" className={styles.btnGold} onClick={() => { setText(readDraft(item.id)); setEditing(true); }}>{ja ? "回答する" : "Answer"}</button>}
+        {!held && item.status === "answered" && item.answer && !editing && <button type="button" className={styles.btnLine} onClick={() => { setText(readDraft(item.id) || item.answer!.bodyJa); setEditing(true); }}>{icons.pen}{ja ? "回答を編集" : "Edit answer"}</button>}
       </> : item.isMine && <small>{ja ? "あなたの質問" : "Your question"}</small>}
       {(ownerMode || item.isMine) && <button type="button" className={styles.trash} aria-label={ja ? "この質問を削除" : "Delete this question"} disabled={busy} onClick={remove}>{icons.trash}</button>}
     </footer>
