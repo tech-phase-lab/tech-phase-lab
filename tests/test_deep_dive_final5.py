@@ -343,8 +343,8 @@ class BatchFixTests(DiveBatchTests):
         self.assertTrue(source['excerpts'])
 
     def test_the_second_run_is_off_until_approved_and_keeps_the_first_results_parts(self):
-        self.assertEqual(len(self.da.DIVE_BATCH_RETRY), 14)
-        self.assertNotIn('MU', self.da.DIVE_BATCH_RETRY)
+        self.assertEqual(self.da.DIVE_BATCH_RETRY, ())  # owner, Dec 18: stopped
+        self.assertEqual(self.da.dive_batch_retry_once(self.path, self.transport, self.env), 'idle')
         self.assertEqual(self.da.dive_batch_retry_once(self.path, self.transport, self.env, tickers=()), 'idle')
         self.assertEqual(self.calls, [])
         self.run_batch(('MU',))

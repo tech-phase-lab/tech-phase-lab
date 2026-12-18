@@ -1,0 +1,506 @@
+{
+ "ticker": "ASML",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for ASML Q3 2026 (draft of Dec 18, independently number-checked). Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm",
+   "title": "ASML Q3 2026 results release (SEC 6-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/ASML/pressreleasefinancialresul.txt.gz"
+  },
+  {
+   "key": "P",
+   "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/a2026_10x14xpresentation.htm",
+   "title": "ASML Q3 2026 results presentation (SEC 6-K Exhibit 99.2)",
+   "fixture": "tests/fixtures/deep-dive-sources/ASML/a2026_10x14xpresentation.txt.gz"
+  },
+  {
+   "key": "F",
+   "url": "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/financial_statementsxusx.htm",
+   "title": "ASML Q3 2026 US GAAP financial statements (SEC 6-K Exhibit 99.3)",
+   "fixture": "tests/fixtures/deep-dive-sources/ASML/financial_statementsxusx.txt.gz"
+  }
+ ],
+ "quotes": {
+  "table": {
+   "source": "R",
+   "text": "(Figures in millions of euros unless otherwise indicated) Q2 2026 Q3 2026 Total net sales 9,326 11,662 ...of which Installed Base Management sales 1 2,762 3,289 New lithography systems sold (units) 86 113 Used lithography systems sold (units) 5 8 Gross profit 5,035 6,700 Gross margin (%) 54.0 57.5"
+  },
+  "ibm": {
+   "source": "R",
+   "text": "Installed Base Management sales 1 came in above guidance at €3.3 billion as a result of the continued strong demand for productivity upgrades. This drove the gross margin above guidance at 57.5%."
+  },
+  "forecasts": {
+   "source": "R",
+   "text": "Our customers continue to increase their short- and medium-term equipment demand forecasts with us, driven primarily by their views on the size and duration of AI-related investments."
+  },
+  "later": {
+   "source": "R",
+   "text": "some customers are expressing an interest in placing orders with us for 2029 and even 2030."
+  },
+  "short": {
+   "source": "R",
+   "text": "we now expect that our supply as currently planned for both 2027 and 2028 will not fully meet the demand of our customers"
+  },
+  "more": {
+   "source": "R",
+   "text": "we are investigating ways to increase capacity for 2028 beyond the 30% increase we previously communicated. In addition, we continue to provide significant wafer capacity to our customers through our productivity upgrade portfolio."
+  },
+  "outlook": {
+   "source": "R",
+   "text": "ASML expects Q4 2026 total net sales between €14.2 billion and €15.2 billion, and a gross margin around 57%"
+  },
+  "cl": {
+   "source": "F",
+   "text": "Contract liabilities 3,572.3 3,366.3 3,585.7 3,570.3 9,300.6 Accrued and other liabilities 414.5 432.2 416.3 440.0 460.2 Total non-current liabilities"
+  },
+  "ocf": {
+   "source": "P",
+   "text": "Net cash provided by (used in) operating activities 559 11,410 (2,186) 1,703 11,798"
+  },
+  "buyback": {
+   "source": "R",
+   "text": "we purchased around €4.1 billion worth of shares under the current 2026–2028 share buyback program."
+  },
+  "div": {
+   "source": "P",
+   "text": "The second quarterly interim dividend over 2026 will be €1.88 per ordinary share"
+  },
+  "return": {
+   "source": "R",
+   "text": "continue to return significant amounts of cash to shareholders through growing dividends and share buybacks"
+  },
+  "sys_share": {
+   "calc": "((11662-3289)-(9326-2762))/(11662-9326)*100",
+   "of": [
+    "table"
+   ],
+   "text": "77% of the increase from systems"
+  },
+  "sys_b": {
+   "calc": "(11662-3289)/100",
+   "of": [
+    "table"
+   ],
+   "text": "83.7億ユーロ"
+  },
+  "sys_prev_b": {
+   "calc": "(9326-2762)/100",
+   "of": [
+    "table"
+   ],
+   "text": "65.6億ユーロ"
+  },
+  "ibm_b": {
+   "calc": "3289/100",
+   "of": [
+    "table"
+   ],
+   "text": "32.9億ユーロ"
+  },
+  "ibm_prev_b": {
+   "calc": "2762/100",
+   "of": [
+    "table"
+   ],
+   "text": "27.6億ユーロ"
+  },
+  "cl_b": {
+   "calc": "9300.6/100",
+   "of": [
+    "cl"
+   ],
+   "text": "93.0億ユーロ"
+  },
+  "cl_prev_b": {
+   "calc": "3570.3/100",
+   "of": [
+    "cl"
+   ],
+   "text": "35.7億ユーロ"
+  },
+  "cl_x": {
+   "calc": "9300.6/3570.3",
+   "of": [
+    "cl"
+   ],
+   "text": "2.6 times"
+  },
+  "ocf_b": {
+   "calc": "11798/100",
+   "of": [
+    "ocf"
+   ],
+   "text": "118.0億ユーロ"
+  },
+  "ocf_prev_b": {
+   "calc": "1703/100",
+   "of": [
+    "ocf"
+   ],
+   "text": "17.0億ユーロ"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上と利益率は予想超え 供給が足りない",
+   "en": "Sales and margin beat; supply falls short"
+  },
+  "bullets": [
+   {
+    "ja": "会社は2027年と2028年の計画中の供給では顧客の需要を満たせないと述べ2028年の能力をさらに増やす方法を検討し始めた",
+    "en": "The company says planned supply for 2027 and 2028 will not fully meet demand and is studying more capacity for 2028",
+    "cite": [
+     "short",
+     "more"
+    ]
+   },
+   {
+    "ja": "長期の前受け金が35.7億ユーロから93.0億ユーロに増え先の注文の強さを数字で示した",
+    "en": "Contract liabilities beyond a year rose from €3.57B to €9.30B, putting a number on the strength of future orders",
+    "cite": [
+     "cl_b",
+     "cl_prev_b",
+     "cl"
+    ]
+   },
+   {
+    "ja": "粗利益率の上振れは保守と改造の売上が予想を超えたため",
+    "en": "The margin beat came from installed-base sales coming in above guidance",
+    "cite": [
+     "ibm"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "生産能力の拡大と足りないという宣言",
+     "en": "More capacity, and a statement of shortage"
+    },
+    "subtitle": {
+     "ja": "2027年も2028年も需要を満たせない",
+     "en": "Demand not fully met in 2027 or 2028"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "2027年",
+       "en": "2027"
+      },
+      "label": {
+       "ja": "計画中の供給では需要を満たせない",
+       "en": "Planned supply short of demand"
+      }
+     },
+     {
+      "when": {
+       "ja": "2028年",
+       "en": "2028"
+      },
+      "label": {
+       "ja": "30%増を超える能力の追加を検討",
+       "en": "Studying capacity beyond the 30% increase"
+      }
+     },
+     {
+      "when": {
+       "ja": "2029年〜2030年",
+       "en": "2029–2030"
+      },
+      "label": {
+       "ja": "一部の顧客がこの年の分の注文に関心",
+       "en": "Some customers interested in ordering for these years"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "顧客はAI関連投資の規模と期間の見方から装置の需要予測を引き上げ続けている",
+      "en": "Customers keep raising equipment forecasts on their view of the size and duration of AI investment"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "装置メーカーが足りないと言うのは顧客が工場を建てる計画を実際に持っているということで投資は少なくとも2028年まで続くと読める",
+      "en": "An equipment maker saying supply is short means customers have real fab plans; investment reads as running at least through 2028"
+     },
+     {
+      "ja": "会社がこの表現を弱めるか2028年の追加の検討をやめたら顧客の投資計画が鈍った合図",
+      "en": "If the company softens this wording or drops the 2028 study, customers’ investment plans have slowed"
+     }
+    ],
+    "cite": [
+     "short",
+     "more",
+     "later",
+     "forecasts"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "顧客の前受け金が四半期で約2.6倍",
+     "en": "Customer prepayments up about 2.6 times"
+    },
+    "subtitle": {
+     "ja": "先の注文に伴う前受け金と営業キャッシュフロー",
+     "en": "Prepayments for future orders, and operating cash flow"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "長期の契約負債",
+       "en": "Non-current contract liabilities"
+      },
+      "value": {
+       "ja": "93.0億ユーロ",
+       "en": "€9.30B"
+      },
+      "note": {
+       "ja": "前期末は35.7億ユーロ",
+       "en": "€3.57B a quarter ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "営業キャッシュフロー",
+       "en": "Operating cash flow"
+      },
+      "value": {
+       "ja": "118.0億ユーロ",
+       "en": "€11.80B"
+      },
+      "note": {
+       "ja": "前期は17.0億ユーロ",
+       "en": "€1.70B last quarter"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "顧客が先の年の装置の注文に伴って前払いしたと読め今期の現金の強さは先の注文の強さを表す",
+      "en": "Customers appear to have prepaid for tools more than a year out; this quarter’s cash strength reflects future orders"
+     },
+     {
+      "ja": "長期の契約負債が減り始め会社が受注の勢いに触れなくなったら先の注文の勢いが落ちた合図",
+      "en": "If these liabilities start falling and the company stops citing order momentum, future orders have slowed"
+     }
+    ],
+    "cite": [
+     "cl_b",
+     "cl_prev_b",
+     "cl_x",
+     "ocf_b",
+     "ocf_prev_b",
+     "later"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "装置と保守・改造",
+     "en": "Systems and installed base"
+    },
+    "subtitle": {
+     "ja": "新品が足りないほど改造が伸びる",
+     "en": "The scarcer new tools are, the more upgrades grow"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "装置の売上",
+       "en": "System sales"
+      },
+      "value": {
+       "ja": "83.7億ユーロ",
+       "en": "€8.37B"
+      },
+      "note": {
+       "ja": "前期は65.6億ユーロ",
+       "en": "€6.56B last quarter"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "増加分に占める割合",
+         "en": "Share of the increase"
+        },
+        "value": {
+         "ja": "約77%",
+         "en": "about 77%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "出荷台数で伸びた",
+       "en": "Grew by units shipped"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "保守・改造の売上",
+       "en": "Installed base sales"
+      },
+      "value": {
+       "ja": "32.9億ユーロ",
+       "en": "€3.29B"
+      },
+      "note": {
+       "ja": "前期は27.6億ユーロ",
+       "en": "€2.76B last quarter"
+      },
+      "rows": [],
+      "verdict": {
+       "ja": "利益率を押し上げた",
+       "en": "Lifted the margin"
+      },
+      "tone": "up"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "顧客は新しい装置を待つ間に既存の装置を改造して生産量を増やしていると読める",
+      "en": "Customers are upgrading installed tools to add output while they wait for new ones"
+     }
+    ],
+    "cite": [
+     "sys_b",
+     "sys_prev_b",
+     "ibm_b",
+     "ibm_prev_b",
+     "sys_share",
+     "more"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "2027年のシクリカル",
+    "en": "The 2027 cycle"
+   },
+   "subtitle": {
+    "ja": "伸びと設備投資と在庫を見る",
+    "en": "Watch growth, capital spending and inventory"
+   },
+   "readings": [
+    {
+     "ja": "次期の見通しは前期比+26.1%で供給の制約が続く限り作った装置はそのまま出荷される状態と読める",
+     "en": "The outlook is +26.1%; while supply stays tight, tools ship as soon as they are built"
+    },
+    {
+     "ja": "在庫の伸びが売上の伸びを上回り始めたら出荷の遅れか需要の鈍化の合図と読める",
+     "en": "If inventory starts growing faster than sales, it signals delayed shipments or slowing demand"
+    }
+   ],
+   "cite": [
+    "calc",
+    "short"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "前受け金で現金が増えた四半期に自社株買い",
+    "en": "Buybacks in a quarter swelled by prepayments"
+   },
+   "notes": [],
+   "readings": [
+    {
+     "ja": "今期の自社株買いは約41億ユーロだが前受け金は将来の出荷に充てる現金で今期の現金の流れが続くとは限らないと読める",
+     "en": "Buybacks were about €4.1B, but prepayments fund future shipments, so this quarter’s cash flow may not repeat"
+    },
+    {
+     "ja": "会社は配当の増額と自社株買いで現金を返し続ける方針で中間配当は株あたり1.88ユーロ",
+     "en": "The company plans to keep returning cash through growing dividends and buybacks; the interim dividend is €1.88"
+    }
+   ],
+   "cite": [
+    "buyback",
+    "return",
+    "div"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が見通しの範囲142億ユーロ〜152億ユーロに入る",
+      "en": "Next quarter’s sales land within €14.2B–€15.2B"
+     },
+     {
+      "ja": "粗利益率が57%前後",
+      "en": "Gross margin lands around 57%"
+     }
+    ],
+    "reading": {
+     "ja": "出荷の増加で売上を伸ばし利益率は高止まりする会社の説明どおりと読める",
+     "en": "Shipments lift sales and margin stays high, as the company describes"
+    },
+    "cite": [
+     "outlook"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が152億ユーロを超える",
+      "en": "Sales top €15.2B"
+     },
+     {
+      "ja": "会社が2028年の能力の追加の幅を示す",
+      "en": "The company sizes its 2028 capacity addition"
+     }
+    ],
+    "reading": {
+     "ja": "供給の制約を少しずつ解きながら需要に追いついていく局面と読める",
+     "en": "Supply constraints ease step by step as it catches up with demand"
+    },
+    "cite": [
+     "outlook",
+     "more"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "長期の契約負債が93.0億ユーロから減る",
+      "en": "Non-current contract liabilities fall from €9.30B"
+     },
+     {
+      "ja": "粗利益率が57%を大きく下回る",
+      "en": "Gross margin falls well below 57%"
+     },
+     {
+      "ja": "2027年と2028年は需要を満たせないという表現が弱まる",
+      "en": "The 2027–2028 shortage wording softens"
+     }
+    ],
+    "reading": {
+     "ja": "先の注文の勢いが落ちたという見方に切り替える",
+     "en": "Switch to the reading that future orders have slowed"
+    },
+    "cite": [
+     "cl_b",
+     "outlook",
+     "short"
+    ]
+   }
+  ]
+ }
+}

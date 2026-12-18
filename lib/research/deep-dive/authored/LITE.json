@@ -1,0 +1,486 @@
+{
+ "ticker": "LITE",
+ "period": "Q1 FY2027",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Lumentum Q1 FY2027 (draft of Dec 18, independently number-checked). Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1633978/000162828026068655/lite_ex991xq1fy27.htm",
+   "title": "Lumentum Q1 FY2027 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/LITE/lite_ex991xq1fy27.txt.gz"
+  },
+  {
+   "key": "Q",
+   "url": "https://www.sec.gov/Archives/edgar/data/1633978/000162828026069615/lite-20260926.htm",
+   "title": "Lumentum Q1 FY2027 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/LITE/lite-20260926.txt.gz"
+  },
+  {
+   "key": "M",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000119312526442714/d81187dex991.htm",
+   "title": "Marvell and Lumentum combination announcement (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/LITE/d81187dex991.txt.gz"
+  }
+ ],
+ "quotes": {
+  "mix": {
+   "source": "R",
+   "text": "Components $ 754.2 59.7 % $ 649.4 $ 379.2 16.1% 98.9% Systems 508.4 40.3 % 356.9 154.6 42.4% 228.8% Total $ 1,262.6 100.0 % $ 1,006.3 $ 533.8 25.5% 136.5%"
+  },
+  "gm": {
+   "source": "R",
+   "text": "AAP gross margin 53.2 % 50.4 % 39.4 % 280 bps 1,380 bps"
+  },
+  "ceo": {
+   "source": "R",
+   "text": "delivering growth across all our businesses, with pump lasers and optical circuit switches (OCS) being the leading contributors. During the quarter, we secured our second major NPO/CPO win, backed by purchase commitments exceeding $5 billion. Additionally, our OCS demand visibility has expanded significantly in recent months, positioning optical switching to become a multi-billion-dollar annual revenue stream. Finally, we continue to see strength in our cloud modules business which is showing improvement on the gross margin line"
+  },
+  "outlook": {
+   "source": "R",
+   "text": "Forecasting second quarter of fiscal year 2027 revenue of $1.575 billion to $1.625 billion; non-GAAP operating margin of 45.0% to 46.0%"
+  },
+  "cust": {
+   "source": "Q",
+   "text": "During the three months ended September 26, 2026, two end customers individually accounted for 37 % and 11 % of our total net revenue, respectively. During the three months ended September 27, 2025, two end customers individually accounted for 22 % and 21 % of our total net revenue, respectively."
+  },
+  "cf": {
+   "source": "Q",
+   "text": "Net cash provided by operating activities 267.7 57.9 INVESTING ACTIVITIES: Payments for acquisition of property, plant and equipment ( 229.8 ) ( 76.2 )"
+  },
+  "ppe": {
+   "source": "R",
+   "text": "Inventories 807.7 691.6 Prepayments and other current assets 340.0 211.6 Total current assets 3,853.0 4,161.9 Property, plant and equipment, net 1,410.4 1,159.1"
+  },
+  "deal": {
+   "source": "M",
+   "text": "Lumentum stockholders will receive a fixed exchange ratio of 4.500 shares of Marvell common stock for each share of Lumentum common stock they own. The transaction has an implied enterprise value of $115 billion for Lumentum"
+  },
+  "own": {
+   "source": "M",
+   "text": "implying pro forma ownership of approximately 33% of the combined company for Lumentum stockholders"
+  },
+  "sys_share": {
+   "calc": "(508.4-356.9)/(1262.6-1006.3)*100",
+   "of": [
+    "mix"
+   ],
+   "text": "59% of the revenue increase"
+  },
+  "comp_b": {
+   "calc": "754.2/100",
+   "of": [
+    "mix"
+   ],
+   "text": "7.54億ドル"
+  },
+  "sys_b": {
+   "calc": "508.4/100",
+   "of": [
+    "mix"
+   ],
+   "text": "5.08億ドル"
+  },
+  "capex_share": {
+   "calc": "229.8/1262.6*100",
+   "of": [
+    "cf",
+    "mix"
+   ],
+   "text": "18.2% of revenue"
+  },
+  "fcf": {
+   "calc": "(267.7-229.8)/100",
+   "of": [
+    "cf"
+   ],
+   "text": "0.38億ドル"
+  },
+  "ocf_b": {
+   "calc": "267.7/100",
+   "of": [
+    "cf"
+   ],
+   "text": "2.68億ドル"
+  },
+  "capex_b": {
+   "calc": "229.8/100",
+   "of": [
+    "cf"
+   ],
+   "text": "2.30億ドル"
+  },
+  "ppe_b": {
+   "calc": "1410.4/100",
+   "of": [
+    "ppe"
+   ],
+   "text": "14.10億ドル"
+  },
+  "ppe_prev_b": {
+   "calc": "1159.1/100",
+   "of": [
+    "ppe"
+   ],
+   "text": "11.59億ドル"
+  },
+  "mid": {
+   "calc": "(1.575+1.625)/2",
+   "of": [
+    "outlook"
+   ],
+   "text": "$1.6 billion"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上と利益は予想超え 次期も大きく伸びる",
+   "en": "A beat, with strong growth ahead"
+  },
+  "bullets": [
+   {
+    "ja": "伸びの約59%は光トランシーバーなどのシステム製品で部品も伸び粗利益率は53.2%に上がった",
+    "en": "About 59% of the growth came from systems such as optical transceivers; components grew too, and gross margin rose to 53.2%",
+    "cite": [
+     "sys_share",
+     "gm"
+    ]
+   },
+   {
+    "ja": "会社は新たな大型の光実装の受注で50億ドル超の購入の約束を得たとした",
+    "en": "The company won its second major co-packaged optics deal, backed by purchase commitments over $5B",
+    "cite": [
+     "ceo"
+    ]
+   },
+   {
+    "ja": "設備投資が売上の18.2%に達しフリーキャッシュフローは0.38億ドルにとどまった",
+    "en": "Capital spending reached 18.2% of revenue, leaving free cash flow of only $38M",
+    "cite": [
+     "capex_share",
+     "fcf"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "部品とシステム",
+     "en": "Components and systems"
+    },
+    "subtitle": {
+     "ja": "システムの比率が上がっても粗利益率は上がった",
+     "en": "Gross margin rose even as systems grew"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "部品",
+       "en": "Components"
+      },
+      "value": {
+       "ja": "7.54億ドル",
+       "en": "$754M"
+      },
+      "note": {
+       "ja": "売上の59.7%",
+       "en": "59.7% of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期比",
+         "en": "From last quarter"
+        },
+        "value": {
+         "ja": "+16.1%",
+         "en": "+16.1%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "幅広く伸びる",
+       "en": "Broad growth"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "システム",
+       "en": "Systems"
+      },
+      "value": {
+       "ja": "5.08億ドル",
+       "en": "$508M"
+      },
+      "note": {
+       "ja": "売上の40.3%",
+       "en": "40.3% of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期比",
+         "en": "From last quarter"
+        },
+        "value": {
+         "ja": "+42.4%",
+         "en": "+42.4%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "伸びの中心",
+       "en": "The growth centre"
+      },
+      "tone": "up"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "組み立てた製品の比率が上がると粗利益率は下がりがちだが50.4%から53.2%に上がったのは自社部品の組み込みが効いていると読める",
+      "en": "A rising systems share usually lowers margin; the rise from 50.4% to 53.2% reads as in-house parts paying off"
+     },
+     {
+      "ja": "粗利益率が下がり始めたらシステム製品の価格競争か立ち上げ中の製品の費用が表に出た合図",
+      "en": "If gross margin starts falling, price competition or ramp costs in systems are showing"
+     }
+    ],
+    "cite": [
+     "mix",
+     "comp_b",
+     "sys_b",
+     "gm",
+     "ceo"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "先の売上の手がかり",
+     "en": "Clues to future revenue"
+    },
+    "subtitle": {
+     "ja": "長期の購入の約束と顧客の集中",
+     "en": "Long purchase commitments and concentration"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "光実装の新たな大型受注",
+       "en": "New co-packaged optics win"
+      },
+      "value": {
+       "ja": "50億ドル超",
+       "en": "over $5B"
+      },
+      "note": {
+       "ja": "購入の約束",
+       "en": "purchase commitments"
+      }
+     },
+     {
+      "label": {
+       "ja": "最大の最終顧客の比率",
+       "en": "Largest end customer"
+      },
+      "value": {
+       "ja": "37%",
+       "en": "37%"
+      },
+      "note": {
+       "ja": "前年同期は22%",
+       "en": "22% a year ago"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社は光回路スイッチの需要の見通しがここ数か月で大きく広がったとしている",
+      "en": "The company says demand visibility for optical circuit switches has expanded sharply in recent months"
+     },
+     {
+      "ja": "最大顧客の比率が上がるほど需要の強さと同時に依存も強まると読める",
+      "en": "The higher the largest customer’s share, the more strength and dependence rise together"
+     }
+    ],
+    "cite": [
+     "ceo",
+     "cust"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "マーベルとの統合",
+     "en": "Combining with Marvell"
+    },
+    "subtitle": {
+     "ja": "株式交換でマーベルの一部になる",
+     "en": "An all-stock deal into Marvell"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "交換比率",
+       "en": "Exchange ratio"
+      },
+      "value": {
+       "ja": "株あたりマーベル4.5株",
+       "en": "4.5 Marvell shares per share"
+      },
+      "note": {
+       "ja": "株式のみ",
+       "en": "all stock"
+      }
+     },
+     {
+      "label": {
+       "ja": "統合後の持分",
+       "en": "Ownership after closing"
+      },
+      "value": {
+       "ja": "約33%",
+       "en": "about 33%"
+      },
+      "note": {
+       "ja": "企業価値 約1,150億ドル",
+       "en": "enterprise value about $115B"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "交換比率が固定なので株主にとっての価値は今後マーベルの株価とともに動くと読める",
+      "en": "With a fixed ratio, value for holders now moves with Marvell’s share price"
+     }
+    ],
+    "cite": [
+     "deal",
+     "own"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "今年度のシクリカル",
+    "en": "This year’s cycle"
+   },
+   "subtitle": {
+    "ja": "伸びと設備投資と在庫を見る",
+    "en": "Watch growth, capital spending and inventory"
+   },
+   "readings": [
+    {
+     "ja": "有形固定資産は11.59億ドルから14.10億ドルに増え需要の強さに合わせて能力を急いで増やしている形と読める",
+     "en": "Property and equipment rose from $1.159B to $1.410B: capacity is being added fast to meet demand"
+    },
+    {
+     "ja": "売上の伸びが見通しを下回るのに設備投資の比率が高いままなら能力が需要に先行し始めた合図と読める",
+     "en": "If growth misses the outlook while capital spending stays high, capacity has started to run ahead of demand"
+    }
+   ],
+   "cite": [
+    "ppe_b",
+    "ppe_prev_b"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "設備投資で現金はほとんど残らない",
+    "en": "Capital spending leaves little cash"
+   },
+   "notes": [],
+   "readings": [
+    {
+     "ja": "営業キャッシュフロー2.68億ドルのうち2.30億ドルを設備投資に使った",
+     "en": "Of $268M operating cash flow, $230M went to capital spending"
+    },
+    {
+     "ja": "設備投資の売上比が下がりフリーキャッシュフローが増え始めれば能力増強の山を越えたと読める",
+     "en": "If capital spending falls as a share of revenue and free cash flow rises, the build-out has peaked"
+    }
+   ],
+   "cite": [
+    "ocf_b",
+    "capex_b"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が15.75億ドル〜16.25億ドル",
+      "en": "Next quarter’s revenue lands within $1.575B–$1.625B"
+     },
+     {
+      "ja": "調整後営業利益率が45.0%〜46.0%",
+      "en": "Adjusted operating margin lands within 45.0%–46.0%"
+     }
+    ],
+    "reading": {
+     "ja": "光の需要の強さという統合の前提が保たれていると読める",
+     "en": "The strong optical demand behind the deal holds"
+    },
+    "cite": [
+     "outlook"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が16.25億ドルを超える",
+      "en": "Revenue tops $1.625B"
+     },
+     {
+      "ja": "粗利益率が53.2%から上がる",
+      "en": "Gross margin rises above 53.2%"
+     }
+    ],
+    "reading": {
+     "ja": "自社部品の組み込みによる利益率の改善が続いていると読める",
+     "en": "In-house parts keep lifting margin"
+    },
+    "cite": [
+     "outlook",
+     "gm"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "売上が中央値の16億ドルを下回る",
+      "en": "Revenue falls short of the $1.6B midpoint"
+     },
+     {
+      "ja": "粗利益率が下がり始める",
+      "en": "Gross margin starts falling"
+     }
+    ],
+    "reading": {
+     "ja": "能力が需要に先行し始めたという見方に切り替える",
+     "en": "Switch to the reading that capacity is running ahead of demand"
+    },
+    "cite": [
+     "mid",
+     "gm"
+    ]
+   }
+  ]
+ }
+}

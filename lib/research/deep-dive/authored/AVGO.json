@@ -1,0 +1,663 @@
+{
+ "ticker": "AVGO",
+ "period": "Q4 FY2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Broadcom Q4 FY2026 (draft of Dec 18, independently number-checked). Written for the quarter after the committed facts: shown once the page's figures reach Q4 FY2026.",
+ "newerThanFacts": true,
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm",
+   "title": "Broadcom Q4 FY2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/AVGO/avgo-11012026x8kxex99.txt.gz"
+  },
+  {
+   "key": "R1",
+   "url": "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm",
+   "title": "Broadcom Q3 FY2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/AVGO/avgo-08022026x8kxex99.txt.gz"
+  }
+ ],
+ "quotes": {
+  "seg": {
+   "source": "R",
+   "text": "Revenue by segment (Dollars in millions) Q4 26 Q4 25 Change Semiconductor solutions $ 26,534 75 % $ 11,072 61 % +140 % Infrastructure software 8,908 25 6,943 39 +28 % Total revenue $ 35,442 100 %"
+  },
+  "seg_prev": {
+   "source": "R1",
+   "text": "Semiconductor solutions $ 20,839 70 % $ 9,166 57 % +127 % Infrastructure software 8,752 30 6,786 43 +29 % Total net revenue $ 29,591 100 %"
+  },
+  "ai": {
+   "source": "R",
+   "text": "The fundamentals of our AI business continue to be strong. In Q4, AI semiconductor revenue of $22.3 billion increased 245% year-over-year"
+  },
+  "ai_next": {
+   "source": "R",
+   "text": "we expect AI semiconductor revenue of $26.0 billion."
+  },
+  "ai_prev": {
+   "source": "R1",
+   "text": "Q3 AI semiconductor revenue of $16.7 billion"
+  },
+  "ai_guided": {
+   "source": "R1",
+   "text": "we expect AI semiconductor revenue to accelerate to $21.7 billion"
+  },
+  "outlook": {
+   "source": "R",
+   "text": "First quarter revenue guidance of approximately $38.7 billion; • First quarter non-GAAP operating income guidance of approximately 66 percent of projected revenue."
+  },
+  "guided": {
+   "source": "R1",
+   "text": "Fourth quarter revenue guidance of approximately $34.8 billion; • Fourth quarter non-GAAP operating income guidance of approximately 66 percent of projected revenue."
+  },
+  "gp": {
+   "source": "R",
+   "text": "Gross profit on non-GAAP basis $ 25,722 $ 22,191 $ 14,039"
+  },
+  "opex": {
+   "source": "R",
+   "text": "Total operating expenses on non-GAAP basis $ 2,171 $ 2,096"
+  },
+  "oi": {
+   "source": "R",
+   "text": "Operating income on GAAP basis $ 19,436 $ 15,955 $ 7,508"
+  },
+  "oi_ng": {
+   "source": "R",
+   "text": "Operating income $ 19,436 $ 7,508 +159 % $ 23,551 $ 11,921 +98 %"
+  },
+  "bs": {
+   "source": "R",
+   "text": "Trade accounts receivable, net 19,910 7,145 Inventory 5,733 2,270"
+  },
+  "bs_prev": {
+   "source": "R1",
+   "text": "Trade accounts receivable, net 13,707 7,145 Inventory 4,523 2,270"
+  },
+  "cf": {
+   "source": "R",
+   "text": "Trade accounts receivable, net (6,199) (2,859) (651) (12,743) (2,717) Inventory (1,210)"
+  },
+  "fcf": {
+   "source": "R",
+   "text": "$13.3 billion of free cash flow, or 38 percent of revenue • Quarterly common stock dividend increased by 11 percent from the prior quarter to $0.72 per share"
+  },
+  "fy27": {
+   "source": "R",
+   "text": "First quarter fiscal year 2027 revenue guidance of approximately $38.7 billion"
+  },
+  "auth": {
+   "source": "R",
+   "text": "authorized aggregate share repurchases of up to $20 billion of its common stock through December 31, 2027"
+  },
+  "ai_share": {
+   "calc": "(22.3-16.7)*1000/(35442-29591)*100",
+   "of": [
+    "ai",
+    "ai_prev",
+    "seg",
+    "seg_prev"
+   ],
+   "text": "96% of the revenue increase"
+  },
+  "rev_qoq": {
+   "calc": "35442/29591*100-100",
+   "of": [
+    "seg",
+    "seg_prev"
+   ],
+   "text": "+19.8% from last quarter"
+  },
+  "gm": {
+   "calc": "25722/35442*100",
+   "of": [
+    "gp",
+    "seg"
+   ],
+   "text": "72.6% adjusted gross margin"
+  },
+  "gm_prev": {
+   "calc": "22191/29591*100",
+   "of": [
+    "gp",
+    "seg_prev"
+   ],
+   "text": "75.0% adjusted gross margin last quarter"
+  },
+  "om": {
+   "calc": "23551/35442*100",
+   "of": [
+    "oi_ng",
+    "seg"
+   ],
+   "text": "66.4% adjusted operating margin"
+  },
+  "opex_up": {
+   "calc": "2171/2096*100-100",
+   "of": [
+    "opex"
+   ],
+   "text": "+3.6% adjusted operating expenses"
+  },
+  "ar_up": {
+   "calc": "6199/100",
+   "of": [
+    "cf"
+   ],
+   "text": "62億ドル"
+  },
+  "ai_mix": {
+   "calc": "22.3*1000/35442*100",
+   "of": [
+    "ai",
+    "seg"
+   ],
+   "text": "62.9% of revenue"
+  },
+  "ai_qoq": {
+   "calc": "22.3/16.7*100-100",
+   "of": [
+    "ai",
+    "ai_prev"
+   ],
+   "text": "+33.5%"
+  },
+  "non_ai": {
+   "calc": "(35442-22.3*1000)/100",
+   "of": [
+    "ai",
+    "seg"
+   ],
+   "text": "131.4億ドル"
+  },
+  "non_ai_mix": {
+   "calc": "(35442-22.3*1000)/35442*100",
+   "of": [
+    "ai",
+    "seg"
+   ],
+   "text": "37.1% of revenue"
+  },
+  "non_ai_next": {
+   "calc": "(38.7-26.0)*1000/100",
+   "of": [
+    "outlook",
+    "ai_next"
+   ],
+   "text": "127億ドル"
+  },
+  "ar_b": {
+   "calc": "19910/100",
+   "of": [
+    "bs"
+   ],
+   "text": "199.1億ドル"
+  },
+  "ar_prev_b": {
+   "calc": "13707/100",
+   "of": [
+    "bs_prev"
+   ],
+   "text": "137.1億ドル"
+  },
+  "dso": {
+   "calc": "19910/35442*91",
+   "of": [
+    "bs",
+    "seg"
+   ],
+   "given": {
+    "91": "days in the quarter (August 3 to November 1, 2026; May 4 to August 2, 2026)"
+   },
+   "text": "51 days"
+  },
+  "dso_prev": {
+   "calc": "13707/29591*91",
+   "of": [
+    "bs_prev",
+    "seg_prev"
+   ],
+   "given": {
+    "91": "days in the quarter (August 3 to November 1, 2026; May 4 to August 2, 2026)"
+   },
+   "text": "42 days"
+  },
+  "inv_b": {
+   "calc": "5733/100",
+   "of": [
+    "bs"
+   ],
+   "text": "57.3億ドル"
+  },
+  "inv_prev_b": {
+   "calc": "4523/100",
+   "of": [
+    "bs_prev"
+   ],
+   "text": "45.2億ドル"
+  },
+  "sw_qoq": {
+   "calc": "8908/8752*100-100",
+   "of": [
+    "seg",
+    "seg_prev"
+   ],
+   "text": "+1.8%"
+  },
+  "next_qoq": {
+   "calc": "38.7*1000/35442*100-100",
+   "of": [
+    "outlook",
+    "seg"
+   ],
+   "text": "+9.2%"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "AI半導体が予想超え 粗利益率は低下",
+   "en": "AI chips beat; gross margin fell"
+  },
+  "bullets": [
+   {
+    "ja": "売上の増加分の約96%をAI半導体が占めAI以外はほぼ横ばいだった",
+    "en": "About 96% of the revenue increase came from AI chips; the rest was nearly flat",
+    "cite": [
+     "ai_share"
+    ]
+   },
+   {
+    "ja": "粗利益率は72.6%に下がったが経費を抑え営業利益率は会社予想の約66%を上回る66.4%",
+    "en": "Gross margin fell to 72.6%, but costs were held and operating margin was 66.4%, above the company’s about 66%",
+    "cite": [
+     "gm",
+     "om",
+     "guided"
+    ]
+   },
+   {
+    "ja": "売掛金が62億ドル増え売上が+19.8%伸びたのに営業キャッシュフローはほぼ横ばい",
+    "en": "Receivables rose $6.2B: revenue grew 19.8% while operating cash flow was nearly flat",
+    "cite": [
+     "ar_up",
+     "rev_qoq"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "AI半導体とAI以外",
+     "en": "AI chips and the rest"
+    },
+    "subtitle": {
+     "ja": "伸びる部分と止まっている部分",
+     "en": "What grows and what has stalled"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "AI半導体",
+       "en": "AI chips"
+      },
+      "value": {
+       "ja": "223億ドル",
+       "en": "$22.3B"
+      },
+      "note": {
+       "ja": "売上の62.9%",
+       "en": "62.9% of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期比",
+         "en": "From last quarter"
+        },
+        "value": {
+         "ja": "+33.5%",
+         "en": "+33.5%"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "次期の見通し",
+         "en": "Next quarter outlook"
+        },
+        "value": {
+         "ja": "260億ドル",
+         "en": "$26.0B"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "量で伸びている",
+       "en": "Growing by volume"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "AI以外",
+       "en": "Everything else"
+      },
+      "value": {
+       "ja": "131.4億ドル",
+       "en": "$13.14B"
+      },
+      "note": {
+       "ja": "売上の37.1%",
+       "en": "37.1% of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "次期の計算上",
+         "en": "Next quarter, by subtraction"
+        },
+        "value": {
+         "ja": "127億ドル",
+         "en": "$12.7B"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "横ばい",
+       "en": "Flat"
+      },
+      "tone": "neutral"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "全体の見通しはAI半導体の数字にほぼ全面的に依存していると読める",
+      "en": "The whole outlook reads as resting almost entirely on the AI chip figure"
+     },
+     {
+      "ja": "次の決算ではAI半導体が260億ドルに届くかが全体の判断をほぼ決める",
+      "en": "Next quarter, whether AI chips reach $26.0B will decide most of the picture"
+     }
+    ],
+    "cite": [
+     "ai",
+     "ai_next",
+     "ai_mix",
+     "ai_qoq",
+     "non_ai",
+     "non_ai_mix",
+     "non_ai_next"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "売上は伸びたが現金は増えなかった",
+     "en": "Revenue grew, cash did not"
+    },
+    "subtitle": {
+     "ja": "売掛金と在庫が膨らんだ",
+     "en": "Receivables and inventory swelled"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "売掛金",
+       "en": "Receivables"
+      },
+      "value": {
+       "ja": "199.1億ドル",
+       "en": "$19.91B"
+      },
+      "note": {
+       "ja": "前期末は137.1億ドル",
+       "en": "$13.71B a quarter ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "売掛金の回転日数",
+       "en": "Days sales outstanding"
+      },
+      "value": {
+       "ja": "約51日",
+       "en": "about 51 days"
+      },
+      "note": {
+       "ja": "前期は約42日",
+       "en": "about 42 days last quarter"
+      }
+     },
+     {
+      "label": {
+       "ja": "在庫",
+       "en": "Inventory"
+      },
+      "value": {
+       "ja": "57.3億ドル",
+       "en": "$5.73B"
+      },
+      "note": {
+       "ja": "前期末は45.2億ドル",
+       "en": "$4.52B a quarter ago"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "次期に売掛金が回収され営業キャッシュフローが売上に追いつけば今期は時期のずれだったと読める",
+      "en": "If receivables are collected next quarter and operating cash flow catches up, this quarter reads as a timing gap"
+     },
+     {
+      "ja": "回転日数が51日からさらに延びれば売上の回収の確かさに注意が必要と読む",
+      "en": "If days sales outstanding lengthen beyond 51, read it as a reason to watch how surely sales turn into cash"
+     }
+    ],
+    "cite": [
+     "ar_b",
+     "ar_prev_b",
+     "dso",
+     "dso_prev",
+     "inv_b",
+     "inv_prev_b"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "粗利益率はAI比率とともに下がる",
+     "en": "Gross margin falls as the AI share rises"
+    },
+    "subtitle": {
+     "ja": "利益率の低下を経費の抑え込みで吸収",
+     "en": "Cost control absorbed the margin decline"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "調整後の粗利益率は前期の75.0%から72.6%へ下がった",
+      "en": "Adjusted gross margin fell from 75.0% to 72.6%"
+     },
+     {
+      "ja": "調整後の営業経費は前期比+3.6%にとどまった",
+      "en": "Adjusted operating expenses rose only 3.6%"
+     },
+     {
+      "ja": "会社は次期も営業利益率を約66%とする見通しで粗利益率の見通しは出していない",
+      "en": "The company again guides operating margin to about 66% and gives no gross margin outlook"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "AI半導体は会社平均より粗利益率が低い製品構成と読めるが会社は製品別の利益率を開示していない",
+      "en": "AI chips read as carrying a lower gross margin than the company average, though product margins are not disclosed"
+     },
+     {
+      "ja": "営業利益率が66%を下回り始めたら経費の抑え込みで吸収しきれなくなった合図と読める",
+      "en": "If operating margin starts falling below 66%, cost control is no longer absorbing it"
+     }
+    ],
+    "cite": [
+     "gm",
+     "gm_prev",
+     "opex_up",
+     "outlook",
+     "om"
+    ]
+   }
+  ],
+  "mix": {
+   "readings": [
+    {
+     "ja": "半導体の伸びはほぼAI半導体でインフラ・ソフトウェアは前期比+1.8%にとどまったと読める",
+     "en": "Semiconductor growth was almost all AI chips; infrastructure software rose only 1.8%"
+    }
+   ],
+   "cite": [
+    "sw_qoq"
+   ]
+  },
+  "cycle": {
+   "title": {
+    "ja": "2027年度のシクリカル",
+    "en": "The fiscal 2027 cycle"
+   },
+   "subtitle": {
+    "ja": "伸びの鈍化と設備投資と在庫を見る",
+    "en": "Watch slowing growth, capital spending and inventory"
+   },
+   "readings": [
+    {
+     "ja": "次期の見通しは前期比+9.2%で伸び率は今期の+19.8%から下がるが増える金額はなお大きいと読める",
+     "en": "The outlook is +9.2%, down from +19.8%, though the dollar increase stays large"
+    },
+    {
+     "ja": "在庫日数が今期から上がり始めたら出荷が需要に先行し始めた合図と読める",
+     "en": "If days of inventory start rising, shipments have begun to run ahead of demand"
+    }
+   ],
+   "cite": [
+    "next_qoq",
+    "rev_qoq",
+    "fy27"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "配当を引き上げ新しい自社株買いの枠を設定",
+    "en": "A higher dividend and a new buyback authorization"
+   },
+   "notes": [
+    {
+     "key": "dividendPerShare",
+     "note": {
+      "ja": "前期比+11%の0.72ドル",
+      "en": "$0.72, up 11%"
+     }
+    },
+    {
+     "key": "freeCashFlow",
+     "note": {
+      "ja": "売上の38%",
+      "en": "38% of revenue"
+     }
+    }
+   ],
+   "readings": [
+    {
+     "ja": "新しい自社株買いの枠200億ドルは2027年12月31日までで消化が進むかは営業キャッシュフローの戻り次第と読める",
+     "en": "The new $20B buyback runs to December 31, 2027; how fast it is used reads as depending on operating cash flow recovering"
+    }
+   ],
+   "cite": [
+    "fcf",
+    "auth"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が約387億ドル前後",
+      "en": "Next quarter’s revenue lands around $38.7B"
+     },
+     {
+      "ja": "AI半導体が260億ドル前後",
+      "en": "AI chips land around $26.0B"
+     },
+     {
+      "ja": "営業利益率が66%前後",
+      "en": "Operating margin lands around 66%"
+     }
+    ],
+    "reading": {
+     "ja": "AI半導体の伸びが会社の説明どおり続きAI以外は横ばいという構図のまま",
+     "en": "AI chips keep growing as described and the rest stays flat"
+    },
+    "cite": [
+     "outlook",
+     "ai_next"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が約387億ドルを上回る",
+      "en": "Revenue tops about $38.7B"
+     },
+     {
+      "ja": "粗利益率が72.6%を下回らない",
+      "en": "Gross margin stays at 72.6% or above"
+     }
+    ],
+    "reading": {
+     "ja": "AIの伸びが利益率を損なわずに続いていると読める",
+     "en": "AI growth continues without hurting margins"
+    },
+    "cite": [
+     "outlook",
+     "gm"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "売上が予想の約387億ドルを下回る",
+      "en": "Revenue falls short of about $38.7B"
+     },
+     {
+      "ja": "営業利益率が66%を下回る",
+      "en": "Operating margin falls below 66%"
+     },
+     {
+      "ja": "売掛金の回転日数が51日からさらに延びる",
+      "en": "Days sales outstanding lengthen beyond 51"
+     }
+    ],
+    "reading": {
+     "ja": "AIの伸びを利益と現金に変える力が弱まり始めたという見方に切り替える",
+     "en": "Switch to the reading that turning AI growth into profit and cash is weakening"
+    },
+    "cite": [
+     "outlook",
+     "dso"
+    ]
+   }
+  ]
+ }
+}

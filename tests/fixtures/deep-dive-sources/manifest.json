@@ -1,0 +1,164 @@
+{
+ "ALAB": {
+  "https://www.sec.gov/Archives/edgar/data/1736297/000173629725000145/q325exhibit991.htm": "tests/fixtures/deep-dive-sources/ALAB/q325exhibit991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000005/q425exhibit991.htm": "tests/fixtures/deep-dive-sources/ALAB/q425exhibit991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000017/q126exhibit991.htm": "tests/fixtures/deep-dive-sources/ALAB/q126exhibit991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000020/alab-20260331.htm": "tests/fixtures/deep-dive-sources/ALAB/alab-20260331.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000033/q226exhibit991.htm": "tests/fixtures/deep-dive-sources/ALAB/q226exhibit991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000035/alab-20260630.htm": "tests/fixtures/deep-dive-sources/ALAB/alab-20260630.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000044/q326exhibit991.htm": "tests/fixtures/deep-dive-sources/ALAB/q326exhibit991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000045/alab-20260930.htm": "tests/fixtures/deep-dive-sources/ALAB/alab-20260930.txt.gz"
+ },
+ "AMD": {
+  "https://www.sec.gov/Archives/edgar/data/2488/000000248826000014/q42025991.htm": "tests/fixtures/deep-dive-sources/AMD/q42025991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/2488/000000248826000072/q12026991.htm": "tests/fixtures/deep-dive-sources/AMD/q12026991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/2488/000000248826000121/q22026991.htm": "tests/fixtures/deep-dive-sources/AMD/q22026991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm": "tests/fixtures/deep-dive-sources/AMD/q32026991.txt.gz"
+ },
+ "ANET": {
+  "https://www.sec.gov/Archives/edgar/data/1596532/000159653225000214/ex991q225-earningsrelease.htm": "tests/fixtures/deep-dive-sources/ANET/ex991q225-earningsrelease.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1596532/000159653225000284/ex991q325-earningsrelease.htm": "tests/fixtures/deep-dive-sources/ANET/ex991q325-earningsrelease.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000010/ex991q425-earningsrelease.htm": "tests/fixtures/deep-dive-sources/ANET/ex991q425-earningsrelease.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000074/ex991q126-earningsrelease.htm": "tests/fixtures/deep-dive-sources/ANET/ex991q126-earningsrelease.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000174/ex991q226-earningsrelease.htm": "tests/fixtures/deep-dive-sources/ANET/ex991q226-earningsrelease.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000175/anet-20260630.htm": "tests/fixtures/deep-dive-sources/ANET/anet-20260630.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000252/ex991q326-earningsrelease.htm": "tests/fixtures/deep-dive-sources/ANET/ex991q326-earningsrelease.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000254/anet-20260930.htm": "tests/fixtures/deep-dive-sources/ANET/anet-20260930.txt.gz"
+ },
+ "ARM": {
+  "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000005/exhibit992fye26q331-decx25.htm": "tests/fixtures/deep-dive-sources/ARM/exhibit992fye26q331-decx25.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000062/exhibit992fye26q431-marx26.htm": "tests/fixtures/deep-dive-sources/ARM/exhibit992fye26q431-marx26.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000113/exhibit992fye27q130-junx26.htm": "tests/fixtures/deep-dive-sources/ARM/exhibit992fye27q130-junx26.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000141/exhibit992fye27q230-sepx26.htm": "tests/fixtures/deep-dive-sources/ARM/exhibit992fye27q230-sepx26.txt.gz"
+ },
+ "ASML": {
+  "https://www.sec.gov/Archives/edgar/data/937966/000162828026048235/pressreleasefinancialresul.htm": "tests/fixtures/deep-dive-sources/ASML/000162828026048235-pressreleasefinancialresul.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/a2026_10x14xpresentation.htm": "tests/fixtures/deep-dive-sources/ASML/a2026_10x14xpresentation.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/financial_statementsxusx.htm": "tests/fixtures/deep-dive-sources/ASML/financial_statementsxusx.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/937966/000162828026065813/pressreleasefinancialresul.htm": "tests/fixtures/deep-dive-sources/ASML/pressreleasefinancialresul.txt.gz"
+ },
+ "AVGO": {
+  "https://www.sec.gov/Archives/edgar/data/1730168/000173016825000116/avgo-11022025x8kxex99.htm": "tests/fixtures/deep-dive-sources/AVGO/avgo-11022025x8kxex99.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000011/avgo-02012026x8kxex99.htm": "tests/fixtures/deep-dive-sources/AVGO/avgo-02012026x8kxex99.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000051/avgo-05032026x8kxex99.htm": "tests/fixtures/deep-dive-sources/AVGO/avgo-05032026x8kxex99.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000076/avgo-08022026x8kxex99.htm": "tests/fixtures/deep-dive-sources/AVGO/avgo-08022026x8kxex99.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1730168/000173016826000089/avgo-11012026x8kxex99.htm": "tests/fixtures/deep-dive-sources/AVGO/avgo-11012026x8kxex99.txt.gz"
+ },
+ "BE": {
+  "https://www.sec.gov/Archives/edgar/data/1664703/000162828026027913/ex991_q126financialresults.htm": "tests/fixtures/deep-dive-sources/BE/ex991_q126financialresults.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1664703/000162828026050150/ex991_q226financialresults.htm": "tests/fixtures/deep-dive-sources/BE/ex991_q226financialresults.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066890/ex991_q326financialresults.htm": "tests/fixtures/deep-dive-sources/BE/ex991_q326financialresults.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066890/ex992_q32026supplemental.htm": "tests/fixtures/deep-dive-sources/BE/ex992_q32026supplemental.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1664703/000162828026066931/be-20260930.htm": "tests/fixtures/deep-dive-sources/BE/be-20260930.txt.gz"
+ },
+ "CRDO": {
+  "https://www.sec.gov/Archives/edgar/data/1807794/000162828026013205/credoq32026ex-9911.htm": "tests/fixtures/deep-dive-sources/CRDO/credoq32026ex-9911.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1807794/000162828026039474/credoq42026ex-991.htm": "tests/fixtures/deep-dive-sources/CRDO/credoq42026ex-991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1807794/000162828026059795/credoq12027ex-991.htm": "tests/fixtures/deep-dive-sources/CRDO/credoq12027ex-991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1807794/000162828026060111/crdo-20260801.htm": "tests/fixtures/deep-dive-sources/CRDO/crdo-20260801.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1807794/000162828026076473/credoq22027ex-991.htm": "tests/fixtures/deep-dive-sources/CRDO/credoq22027ex-991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1807794/000162828026076748/crdo-20261031.htm": "tests/fixtures/deep-dive-sources/CRDO/crdo-20261031.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1807794/000180779425000018/credoq12026ex-991.htm": "tests/fixtures/deep-dive-sources/CRDO/credoq12026ex-991.txt.gz"
+ },
+ "CRWV": {
+  "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000094/coreweave4q25earningspress.htm": "tests/fixtures/deep-dive-sources/CRWV/coreweave4q25earningspress.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000220/coreweave1q26earningspress.htm": "tests/fixtures/deep-dive-sources/CRWV/coreweave1q26earningspress.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000362/coreweave2q26earningspress.htm": "tests/fixtures/deep-dive-sources/CRWV/coreweave2q26earningspress.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000461/coreweave3q26earningspress.htm": "tests/fixtures/deep-dive-sources/CRWV/coreweave3q26earningspress.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1769628/000176962826000465/crwv-20260930.htm": "tests/fixtures/deep-dive-sources/CRWV/crwv-20260930.txt.gz"
+ },
+ "GEV": {
+  "https://www.gevernova.com/sites/default/files/gev_webcast_transcript_10282026.pdf": "tests/fixtures/deep-dive-sources/GEV/gev_webcast_transcript_10282026.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000012/gevpressrelease4q25.htm": "tests/fixtures/deep-dive-sources/GEV/gevpressrelease4q25.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000063/gevpressrelease1q26.htm": "tests/fixtures/deep-dive-sources/GEV/gevpressrelease1q26.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000147/gevpressrelease2q26.htm": "tests/fixtures/deep-dive-sources/GEV/gevpressrelease2q26.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000162/gevpressrelease3q26.htm": "tests/fixtures/deep-dive-sources/GEV/gevpressrelease3q26.txt.gz"
+ },
+ "GOOGL": {
+  "https://s206.q4cdn.com/479360582/files/doc_events/2026/Oct/28/2026_Q3_Earnings_Transcript.pdf": "tests/fixtures/deep-dive-sources/GOOGL/2026_Q3_Earnings_Transcript.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000012/googexhibit991q42025.htm": "tests/fixtures/deep-dive-sources/GOOGL/googexhibit991q42025.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000043/googexhibit991q12026.htm": "tests/fixtures/deep-dive-sources/GOOGL/googexhibit991q12026.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000066/googexhibit991q22026.htm": "tests/fixtures/deep-dive-sources/GOOGL/googexhibit991q22026.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000080/googexhibit991q32026.htm": "tests/fixtures/deep-dive-sources/GOOGL/googexhibit991q32026.txt.gz"
+ },
+ "LITE": {
+  "https://s21.q4cdn.com/377324469/files/doc_financials/2026/q4/Q4-FY26-Earnings-Presentation_final.pdf": "tests/fixtures/deep-dive-sources/LITE/Q4-FY26-Earnings-Presentation_final.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1633978/000162828025048860/lite_ex991xq1fy26.htm": "tests/fixtures/deep-dive-sources/LITE/lite_ex991xq1fy26.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1633978/000162828026005005/lite_ex991xq2fy26.htm": "tests/fixtures/deep-dive-sources/LITE/lite_ex991xq2fy26.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1633978/000162828026030530/lite_ex991xq3fy26.htm": "tests/fixtures/deep-dive-sources/LITE/lite_ex991xq3fy26.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1633978/000162828026055726/lite_ex991xq4fy26.htm": "tests/fixtures/deep-dive-sources/LITE/lite_ex991xq4fy26.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1633978/000162828026068655/lite_ex991xq1fy27.htm": "tests/fixtures/deep-dive-sources/LITE/lite_ex991xq1fy27.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1633978/000162828026069615/lite-20260926.htm": "tests/fixtures/deep-dive-sources/LITE/lite-20260926.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1835632/000110465926133339/tm2630963d1_ex99-1.htm": "tests/fixtures/deep-dive-sources/LITE/tm2630963d1_ex99-1.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1835632/000119312526442714/d81187dex991.htm": "tests/fixtures/deep-dive-sources/LITE/d81187dex991.txt.gz"
+ },
+ "MRVL": {
+  "https://investor.marvell.com/_assets/_933fe8c262e1514f38e78d58e99eb696/marvell/db/3734/35446/additional_earnings_information/MRVL_Q3%2727_Additional_Information_FINAL.pdf": "tests/fixtures/deep-dive-sources/MRVL/MRVL_Q3_2727_Additional_Information_FINAL.txt.gz",
+  "https://investor.marvell.com/_assets/_933fe8c262e1514f38e78d58e99eb696/marvell/db/3734/35446/presentation/2026_12_01_Marvell_Q3_FY27_financial_business_results_FINAL.pdf": "tests/fixtures/deep-dive-sources/MRVL/2026_12_01_Marvell_Q3_FY27_financial_business_results_FINAL.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1835632/000110465926133339/tm2630963d1_ex99-1.htm": "tests/fixtures/deep-dive-sources/MRVL/tm2630963d1_ex99-1.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1835632/000119312526442714/d81187dex991.htm": "tests/fixtures/deep-dive-sources/MRVL/d81187dex991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1835632/000183563225000193/q326_8kx1112025ex-991.htm": "tests/fixtures/deep-dive-sources/MRVL/q326_8kx1112025ex-991.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000022/q227_8kx812026ex-991.htm": "tests/fixtures/deep-dive-sources/MRVL/q227_8kx812026ex-991.txt.gz"
+ },
+ "MSFT": {
+  "https://www.sec.gov/Archives/edgar/data/789019/000119312526027198/msft-ex99_1.htm": "tests/fixtures/deep-dive-sources/MSFT/msft-ex99_1.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/789019/000119312526191457/msft-ex99_1.htm": "tests/fixtures/deep-dive-sources/MSFT/000119312526191457-msft-ex99_1.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/789019/000119312526323632/msft-ex99_1.htm": "tests/fixtures/deep-dive-sources/MSFT/000119312526323632-msft-ex99_1.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/789019/000119312526436122/msft-ex99_1.htm": "tests/fixtures/deep-dive-sources/MSFT/000119312526436122-msft-ex99_1.txt.gz"
+ },
+ "NBIS": {
+  "https://assets.nebius.com/assets/24c6bfb3-c90e-4076-9fe9-c2ab736b51ec/Nebius-SHL-2026-Q3.pdf": "tests/fixtures/deep-dive-sources/NBIS/Nebius-SHL-2026-Q3.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1513845/000110465926013946/tm266173d1_ex99-1.htm": "tests/fixtures/deep-dive-sources/NBIS/tm266173d1_ex99-1.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1513845/000110465926059872/tm2614392d1_ex99-1.htm": "tests/fixtures/deep-dive-sources/NBIS/tm2614392d1_ex99-1.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1513845/000110465926094568/tm2622968d1_ex99-1.htm": "tests/fixtures/deep-dive-sources/NBIS/tm2622968d1_ex99-1.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1513845/000110465926126008/tm2629571d1_ex99-1.htm": "tests/fixtures/deep-dive-sources/NBIS/tm2629571d1_ex99-1.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1513845/000110465926126238/nbis-ex99d1.htm": "tests/fixtures/deep-dive-sources/NBIS/nbis-ex99d1.txt.gz"
+ },
+ "NVDA": {
+  "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000019/q4fy26pr.htm": "tests/fixtures/deep-dive-sources/NVDA/q4fy26pr.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000073/q2fy27cfocommentary.htm": "tests/fixtures/deep-dive-sources/NVDA/q2fy27cfocommentary.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27cfocommentary.htm": "tests/fixtures/deep-dive-sources/NVDA/q3fy27cfocommentary.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm": "tests/fixtures/deep-dive-sources/NVDA/q3fy27pr.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/supplementalfinancialinfor.htm": "tests/fixtures/deep-dive-sources/NVDA/supplementalfinancialinfor.txt.gz"
+ },
+ "PLTR": {
+  "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000004/a2025q4ex991earningsrelease.htm": "tests/fixtures/deep-dive-sources/PLTR/a2025q4ex991earningsrelease.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000026/a2026q1ex991pressrelease.htm": "tests/fixtures/deep-dive-sources/PLTR/a2026q1ex991pressrelease.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000039/a2026q2ex991pressrelease.htm": "tests/fixtures/deep-dive-sources/PLTR/a2026q2ex991pressrelease.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000045/a2026q3ex991pressrelease.htm": "tests/fixtures/deep-dive-sources/PLTR/a2026q3ex991pressrelease.txt.gz"
+ },
+ "SKHY": {
+  "https://news.skhynix.com/en/q1-2026-business-results/": "tests/fixtures/deep-dive-sources/SKHY/q1-2026-business-results.txt.gz",
+  "https://news.skhynix.com/en/q2-2026-business-results/": "tests/fixtures/deep-dive-sources/SKHY/q2-2026-business-results.txt.gz",
+  "https://news.skhynix.com/en/q3-2026-business-results/": "tests/fixtures/deep-dive-sources/SKHY/q3-2026-business-results.txt.gz",
+  "https://news.skhynix.com/en/sk-hynix-announces-fy25-financial-results/": "tests/fixtures/deep-dive-sources/SKHY/sk-hynix-announces-fy25-financial-results.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/2120882/000119312526434994/d162547d6k.htm": "tests/fixtures/deep-dive-sources/SKHY/d162547d6k.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/2120882/000119312526435008/d236990d6k.htm": "tests/fixtures/deep-dive-sources/SKHY/d236990d6k.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/2120882/000119312526435015/d236994d6k.htm": "tests/fixtures/deep-dive-sources/SKHY/d236994d6k.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/2120882/000119312526435019/d165312d6k.htm": "tests/fixtures/deep-dive-sources/SKHY/d165312d6k.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/2120882/000119312526436872/d183583d6k.htm": "tests/fixtures/deep-dive-sources/SKHY/d183583d6k.txt.gz"
+ },
+ "SNDK": {
+  "https://www.sec.gov/Archives/edgar/data/2023554/000162828026028879/sndkq3-26ex991xpressrelease.htm": "tests/fixtures/deep-dive-sources/SNDK/sndkq3-26ex991xpressrelease.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/2023554/000162828026053346/sndkq4-26ex991xpressrelease.htm": "tests/fixtures/deep-dive-sources/SNDK/sndkq4-26ex991xpressrelease.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068243/sndkq1-27ex991xpressrelease.htm": "tests/fixtures/deep-dive-sources/SNDK/sndkq1-27ex991xpressrelease.txt.gz"
+ },
+ "TSM": {
+  "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf": "tests/fixtures/deep-dive-sources/TSM/TSMC_203Q26_20Transcript.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000008/a4q25e_withguidancexfinal.htm": "tests/fixtures/deep-dive-sources/TSM/a4q25e_withguidancexfinal.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000451/a2q26e_withguidancexfinal.htm": "tests/fixtures/deep-dive-sources/TSM/a2q26e_withguidancexfinal.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000451/a2q26presentatione.htm": "tests/fixtures/deep-dive-sources/TSM/a2q26presentatione.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000726/a3q26e_withguidancexfinal.htm": "tests/fixtures/deep-dive-sources/TSM/a3q26e_withguidancexfinal.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000726/a3q26presentatione.htm": "tests/fixtures/deep-dive-sources/TSM/a3q26presentatione.txt.gz"
+ },
+ "VRT": {
+  "https://s205.q4cdn.com/554782763/files/content_files/Vertiv-Third-Quarter-2026-Results-Presentation.pdf": "tests/fixtures/deep-dive-sources/VRT/Vertiv-Third-Quarter-2026-Results-Presentation.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1674101/000162828026026379/q12026exhibit991vrt04222026.htm": "tests/fixtures/deep-dive-sources/VRT/q12026exhibit991vrt04222026.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1674101/000162828026050323/q22026exhibit991vrt07292026.htm": "tests/fixtures/deep-dive-sources/VRT/q22026exhibit991vrt07292026.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1674101/000162828026050609/vrt-20260630.htm": "tests/fixtures/deep-dive-sources/VRT/vrt-20260630.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1674101/000162828026067707/q32026exhibit991vrt10282026.htm": "tests/fixtures/deep-dive-sources/VRT/q32026exhibit991vrt10282026.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1674101/000162828026067893/vrt-20260930.htm": "tests/fixtures/deep-dive-sources/VRT/vrt-20260930.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1674101/000167410125000020/q32025exhibit991vrt10222025.htm": "tests/fixtures/deep-dive-sources/VRT/q32025exhibit991vrt10222025.txt.gz",
+  "https://www.sec.gov/Archives/edgar/data/1674101/000167410126000006/exhibit991vrt02112026.htm": "tests/fixtures/deep-dive-sources/VRT/exhibit991vrt02112026.txt.gz"
+ }
+}

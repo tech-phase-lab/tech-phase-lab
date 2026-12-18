@@ -1,0 +1,553 @@
+{
+ "ticker": "ARM",
+ "period": "Q2 FY2027",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Arm Q2 FYE2027 (draft of Dec 18, independently number-checked). Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "L",
+   "url": "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000141/exhibit992fye27q230-sepx26.htm",
+   "title": "Arm Q2 FYE2027 shareholder letter (SEC 6-K Exhibit 99.2)",
+   "fixture": "tests/fixtures/deep-dive-sources/ARM/exhibit992fye27q230-sepx26.txt.gz"
+  },
+  {
+   "key": "L1",
+   "url": "https://www.sec.gov/Archives/edgar/data/1973239/000197323926000113/exhibit992fye27q130-junx26.htm",
+   "title": "Arm Q1 FYE2027 shareholder letter (SEC 6-K Exhibit 99.2)",
+   "fixture": "tests/fixtures/deep-dive-sources/ARM/exhibit992fye27q130-junx26.txt.gz"
+  }
+ ],
+ "quotes": {
+  "mix": {
+   "source": "L",
+   "text": "License and other revenue grew 50% to $773 million, while royalty revenue grew 8% to $670 million, with data center royalties doubling year over year."
+  },
+  "mix_prev": {
+   "source": "L1",
+   "text": "Royalty revenue grew 22% to $715 million, with data center royalties more than doubling year over year. Licensing revenue reached $574 milli"
+  },
+  "why": {
+   "source": "L",
+   "text": "driven by the c ontinued adoption of Arm technology with higher royalty rates per chip, such as Armv9 architecture and Arm CSS, and increased deployment of Arm-based chips in data centers. This was partially offset by the impact of memory pricing on the sm"
+  },
+  "lead": {
+   "source": "L",
+   "text": "Strong licensing momentum is an important leading indicator of future royalty growth"
+  },
+  "acv": {
+   "source": "L",
+   "text": "Annualized contract value (ACV), a metric for normalized license and other revenue, increased 12% year-over-year to $1,790 million."
+  },
+  "agi": {
+   "source": "L",
+   "text": "Since launching in March, demand has continued to strengthen, with purchase orders secured from multiple customers extending through calendar 2027 and first commercial deliveries on track for fiscal Q4'27. Oracle Cloud Infrastructure plans to offer Arm AGI CPU instances in 2027"
+  },
+  "agi2": {
+   "source": "L",
+   "text": "Our confidence in achieving up to $2 billion in Arm AGI CPU revenue over FY27–28 has increased over the last 90 days, supported by additional supply and customer mix."
+  },
+  "cash": {
+   "source": "L",
+   "text": "Net income (loss) 130 238 (45)% 566 417 36% Diluted earnings (loss) per share ($) $0.12 $0.22 (45)% $0.52 $0.39 33% Net cash provided by (used for) operating activities 207 567 (63)% Non-GAAP free cash flow 110 411 (73)% Non-GAAP free cash flow trailing twelve months (TTM) 1,096 1,073 2%"
+  },
+  "cash_prev": {
+   "source": "L1",
+   "text": "Net cash provided by (used for) operating activities 902 332 172%"
+  },
+  "ca": {
+   "source": "L",
+   "text": "Contract assets, net (including contract assets from related parties) (203)"
+  },
+  "guide": {
+   "source": "L",
+   "text": "Revenue $1.38bn +/- $50m $1.443bn $1.54bn +/- $50m Non-GAAP operating expense (1) ~$780m $774m ~$825m Non-GAAP fully diluted earnings per share (1) $0.47 +/- $0.04 $0.52 $0.56 +/- $0.04"
+  },
+  "lic_qoq": {
+   "calc": "773/574*100-100",
+   "of": [
+    "mix",
+    "mix_prev"
+   ],
+   "text": "+34.7%"
+  },
+  "roy_qoq": {
+   "calc": "670/715*100-100",
+   "of": [
+    "mix",
+    "mix_prev"
+   ],
+   "text": "-6.3%"
+  },
+  "lic_b": {
+   "calc": "773/100",
+   "of": [
+    "mix"
+   ],
+   "text": "7.73億ドル"
+  },
+  "roy_b": {
+   "calc": "670/100",
+   "of": [
+    "mix"
+   ],
+   "text": "6.70億ドル"
+  },
+  "ocf_b": {
+   "calc": "207/100",
+   "of": [
+    "cash"
+   ],
+   "text": "2.07億ドル"
+  },
+  "ocf_prev_b": {
+   "calc": "902/100",
+   "of": [
+    "cash_prev"
+   ],
+   "text": "9.02億ドル"
+  },
+  "ca_b": {
+   "calc": "203/100",
+   "of": [
+    "ca"
+   ],
+   "text": "2.03億ドル"
+  },
+  "ttm_b": {
+   "calc": "1096/100",
+   "of": [
+    "cash"
+   ],
+   "text": "10.96億ドル"
+  },
+  "ttm_prev_b": {
+   "calc": "1073/100",
+   "of": [
+    "cash"
+   ],
+   "text": "10.73億ドル"
+  },
+  "ttm": {
+   "calc": "12",
+   "of": [
+    "cash"
+   ],
+   "given": {
+    "12": "the trailing twelve months (TTM) the letter reports"
+   },
+   "text": "12 months"
+  },
+  "eps_hi": {
+   "calc": "0.56+0.04",
+   "of": [
+    "guide"
+   ],
+   "text": "$0.60"
+  },
+  "ni_b": {
+   "calc": "566/100",
+   "of": [
+    "cash"
+   ],
+   "text": "5.66億ドル"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上とEPSは予想超え 伸びは契約頼み",
+   "en": "Revenue and EPS beat; growth leaned on licenses"
+  },
+  "bullets": [
+   {
+    "ja": "売上の伸びの中心は大型のライセンス契約で使用料の伸びは前年同期比+8%に鈍った",
+    "en": "Growth came mainly from large license deals; royalties grew only 8% from a year ago",
+    "cite": [
+     "mix"
+    ]
+   },
+   {
+    "ja": "会社は使用料の鈍化の一因にメモリー価格の上昇によるスマホ市場への影響を挙げた",
+    "en": "The company named memory pricing’s effect on smartphones as one reason royalties slowed",
+    "cite": [
+     "why"
+    ]
+   },
+   {
+    "ja": "自社設計のチップは複数の顧客から2027年までの注文を得て最初の出荷は第4四半期の予定",
+    "en": "Its own chip has orders from multiple customers through 2027, with first deliveries planned for fiscal Q4",
+    "cite": [
+     "agi"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "ライセンスと使用料",
+     "en": "Licenses and royalties"
+    },
+    "subtitle": {
+     "ja": "入り口は増えているが出口はまだ",
+     "en": "More designs in, royalties not yet out"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "ライセンスなど",
+       "en": "License and other"
+      },
+      "value": {
+       "ja": "7.73億ドル",
+       "en": "$773M"
+      },
+      "note": {
+       "ja": "前年同期比 +50%",
+       "en": "+50% from a year ago"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期比",
+         "en": "From last quarter"
+        },
+        "value": {
+         "ja": "+34.7%",
+         "en": "+34.7%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "大型契約で急増",
+       "en": "Jumped on large deals"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "使用料",
+       "en": "Royalties"
+      },
+      "value": {
+       "ja": "6.70億ドル",
+       "en": "$670M"
+      },
+      "note": {
+       "ja": "前年同期比 +8%",
+       "en": "+8% from a year ago"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期比",
+         "en": "From last quarter"
+        },
+        "value": {
+         "ja": "-6.3%",
+         "en": "-6.3%"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "伸びが鈍化",
+       "en": "Growth slowed"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "データセンター向けの使用料は前年同期から倍増した",
+      "en": "Data center royalties doubled from a year ago"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "スマホ向けの弱さをデータセンター向けの倍増と使用料率の上昇で補いきれなかったと読める",
+      "en": "Doubling data center royalties and higher rates did not fully offset smartphone weakness"
+     },
+     {
+      "ja": "会社はライセンスの勢いを将来の使用料の先行指標としており年換算の契約額が前年同期比+12%から上がり始めれば本物の増加と読める",
+      "en": "The company calls licensing a leading indicator; if contract value growth rises above 12%, the increase reads as real"
+     }
+    ],
+    "cite": [
+     "mix",
+     "lic_b",
+     "roy_b",
+     "lic_qoq",
+     "roy_qoq",
+     "why",
+     "lead",
+     "acv"
+    ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "自社チップの予定",
+     "en": "The plan for Arm’s own chip"
+    },
+    "subtitle": {
+     "ja": "設計の会社からチップも売る会社へ",
+     "en": "From designs to chips too"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "今年3月",
+       "en": "March"
+      },
+      "label": {
+       "ja": "自社チップを発表",
+       "en": "Chip launched"
+      }
+     },
+     {
+      "when": {
+       "ja": "第4四半期",
+       "en": "Fiscal Q4"
+      },
+      "label": {
+       "ja": "最初の商用出荷の予定",
+       "en": "First commercial deliveries planned"
+      }
+     },
+     {
+      "when": {
+       "ja": "2027年",
+       "en": "2027"
+      },
+      "label": {
+       "ja": "オラクルのクラウドで提供予定",
+       "en": "Oracle Cloud plans to offer it"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "会社は今年度と来年度で最大20億ドルの売上への確信がこの90日で高まったとした",
+      "en": "The company says confidence in up to $2B of revenue over FY27–28 has grown in the last 90 days"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "チップの売上は設計の売上と利益率が違うため来年以降は売上が増えても粗利益率は下がる方向と読める",
+      "en": "Chip revenue carries a different margin from design revenue, so gross margin may fall as sales grow"
+     },
+     {
+      "ja": "最初の出荷が予定からずれるか最大20億ドルの表現が弱まったら立ち上がりの見方を後ろにずらす",
+      "en": "If first deliveries slip or the wording of up to $2B softens, push back the view of the ramp"
+     }
+    ],
+    "cite": [
+     "agi",
+     "agi2"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "売上と現金のずれ",
+     "en": "Revenue ahead of cash"
+    },
+    "subtitle": {
+     "ja": "契約で売上は先に計上 現金は後から",
+     "en": "Contracts book revenue first; cash comes later"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "営業キャッシュフロー",
+       "en": "Operating cash flow"
+      },
+      "value": {
+       "ja": "2.07億ドル",
+       "en": "$207M"
+      },
+      "note": {
+       "ja": "前期は9.02億ドル",
+       "en": "$902M last quarter"
+      }
+     },
+     {
+      "label": {
+       "ja": "請求前の売上の増加",
+       "en": "Increase in contract assets"
+      },
+      "value": {
+       "ja": "2.03億ドル",
+       "en": "$203M"
+      },
+      "note": {
+       "ja": "キャッシュフロー計算書の調整項目",
+       "en": "a cash flow adjustment"
+      }
+     },
+     {
+      "label": {
+       "ja": "直近12か月の調整後フリーキャッシュフロー",
+       "en": "Adj. free cash flow, last twelve months"
+      },
+      "value": {
+       "ja": "10.96億ドル",
+       "en": "$1,096M"
+      },
+      "note": {
+       "ja": "前年同期は10.73億ドル",
+       "en": "$1,073M a year earlier"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "大型ライセンスが多い四半期は売上が現金より先に立ち直近12か月で見る方が実態に近いと読める",
+      "en": "In quarters with large licenses revenue runs ahead of cash; the twelve-month figure is closer to reality"
+     },
+     {
+      "ja": "請求前の売上の増加が続き直近12か月のフリーキャッシュフローが減り始めたら売上の質が落ちていると読む",
+      "en": "If contract assets keep rising and twelve-month free cash flow falls, read it as weaker revenue quality"
+     }
+    ],
+    "cite": [
+     "ocf_b",
+     "ocf_prev_b",
+     "ca_b",
+     "ttm_b",
+     "ttm_prev_b",
+     "ni_b",
+     "ttm"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "シクリカル",
+    "en": "The cycle"
+   },
+   "subtitle": {
+    "ja": "伸びの鈍化と使用料と設備投資を見る",
+    "en": "Watch slowing growth, royalties and capital spending"
+   },
+   "readings": [
+    {
+     "ja": "次期の見通しは前期比+6.7%で使用料の伸びも鈍りスマホ向けの減速が使用料に出始めた形と読める",
+     "en": "The outlook is +6.7% and royalties have slowed: the smartphone slowdown is starting to show in royalties"
+    },
+    {
+     "ja": "設備投資の売上比は15.3%から5.0%に下がった",
+     "en": "Capital spending fell from 15.3% to 5.0% of revenue"
+    }
+   ],
+   "cite": [
+    "calc",
+    "mix"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "還元より事業への投資と買収",
+    "en": "Investment and acquisitions over returns"
+   },
+   "notes": [
+    {
+     "key": "capex",
+     "note": {
+      "ja": "売上の5.0%",
+      "en": "5.0% of revenue"
+     }
+    }
+   ],
+   "readings": [
+    {
+     "ja": "配当と自社株買いはなく現金は研究開発と自社チップ事業の立ち上げと買収に向かっていると読める",
+     "en": "No dividend or buyback: cash goes to R&D, the chip business and acquisitions"
+    }
+   ],
+   "cite": [
+    "calc"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が見通しの範囲14.9億ドル〜15.9億ドルに入る",
+      "en": "Next quarter’s revenue lands within $1.49B–$1.59B"
+     },
+     {
+      "ja": "調整後EPSが0.52ドル〜0.60ドルに入る",
+      "en": "Adjusted EPS lands within $0.52–$0.60"
+     }
+    ],
+    "reading": {
+     "ja": "ライセンスの勢いが続き使用料は緩やかに伸びる会社の説明どおりと読める",
+     "en": "License momentum holds and royalties grow slowly, as the company describes"
+    },
+    "cite": [
+     "calc",
+     "guide",
+     "eps_hi"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "使用料の前年同期比が+8%から加速する",
+      "en": "Royalty growth accelerates from 8%"
+     },
+     {
+      "ja": "年換算の契約額の前年同期比が+12%を上回る",
+      "en": "Contract value growth tops 12%"
+     }
+    ],
+    "reading": {
+     "ja": "ライセンスの増加が使用料の伸びに変わり始めたと読める",
+     "en": "License gains are starting to turn into royalty growth"
+    },
+    "cite": [
+     "mix",
+     "acv"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "使用料の前年同期比が次期も+8%前後にとどまる",
+      "en": "Royalty growth stays around 8% next quarter"
+     },
+     {
+      "ja": "自社チップの最初の出荷が予定からずれる",
+      "en": "First chip deliveries slip"
+     },
+     {
+      "ja": "直近12か月のフリーキャッシュフローが10.96億ドルを下回る",
+      "en": "Twelve-month free cash flow falls below $1,096M"
+     }
+    ],
+    "reading": {
+     "ja": "スマホ向けの減速と新事業の遅れが重なっているという見方に切り替える",
+     "en": "Switch to the reading that smartphone weakness and new-business delays are compounding"
+    },
+    "cite": [
+     "mix",
+     "agi",
+     "ttm_b",
+     "ttm"
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,487 @@
+{
+ "ticker": "TSM",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for TSMC Q3 2026 (draft of Dec 18, independently number-checked). Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000726/a3q26e_withguidancexfinal.htm",
+   "title": "TSMC Q3 2026 results release (SEC 6-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/TSM/a3q26e_withguidancexfinal.txt.gz"
+  },
+  {
+   "key": "P",
+   "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000726/a3q26presentatione.htm",
+   "title": "TSMC Q3 2026 earnings presentation (SEC 6-K Exhibit 99.2)",
+   "fixture": "tests/fixtures/deep-dive-sources/TSM/a3q26presentatione.txt.gz"
+  },
+  {
+   "key": "T",
+   "url": "https://investor.tsmc.com/english/encrypt/files/encrypt_file/reports/2026-10/eba4fac72873bf546b669bd2b5d973df5c93215d/TSMC%203Q26%20Transcript.pdf",
+   "title": "TSMC Q3 2026 earnings call transcript (TSMC investor site)",
+   "fixture": "tests/fixtures/deep-dive-sources/TSM/TSMC_203Q26_20Transcript.txt.gz"
+  }
+ ],
+ "quotes": {
+  "usd": {
+   "source": "R",
+   "text": "In US dollars, third quarter revenue was $46.72 billion, which increased 41.2% year-over-year and increased 16.2% from the previous quarter."
+  },
+  "table": {
+   "source": "P",
+   "text": "Net Revenue 1,494.24 1,270.38 989.92 +17.6% +50.9% Gross Margin 66.4% 65.0%-67.0% 67.7% 59.5% -1.3 ppts"
+  },
+  "ship": {
+   "source": "P",
+   "text": "Shipment (Kpcs, 12\"-equiv. Wafer) 4,476 4,336 4,085 +3.2%"
+  },
+  "platform": {
+   "source": "T",
+   "text": "HPC increased 22% quarter-over-quarter to account for 68% of our third quarter revenue. Smartphone increased 10% to account for 21%."
+  },
+  "outlook": {
+   "source": "R",
+   "text": "Revenue is expected to be between US$52.3 billion and US$54.3 billion; And, based on the exchange rate assumption of 1 US dollar to 31.8 NT dollars, • Gross profit margin is expected to be between 65% and 67%;"
+  },
+  "gm_why": {
+   "source": "T",
+   "text": "Gross margin decreased by 1.3 percentage points sequentially to 66.4%, primarily due to margin dilution from 2-nanometer ramp."
+  },
+  "overseas": {
+   "source": "T",
+   "text": "we now expect the gross margin dilution from the ramp-up of our overseas fabs to be closer to 2% for the full year 2026."
+  },
+  "overseas_next": {
+   "source": "T",
+   "text": "we expect the dilution from our overseas fabs to widen to 3% to 4% in the next few years."
+  },
+  "fabs": {
+   "source": "T",
+   "text": "In Taiwan, volume production for our new 3-nanometer fab in Tainan Science Park is well on track to begin the first half of 2027. In addition, driven by the strong demand from our customers, we have decided to add on additional 3-nanometer fab in Tainan, volume production is scheduled for the first half of 2028."
+  },
+  "arizona": {
+   "source": "T",
+   "text": "Volume production will begin in third quarter '27, slightly ahead of our previous schedule. In Japan, we are progressing well to our plan to utilize 3-nanometer in our second fab and volume production is scheduled in 2028."
+  },
+  "n2": {
+   "source": "T",
+   "text": "We expect our N2 family technology's annual capacity to more than double in 2027"
+  },
+  "capex": {
+   "source": "T",
+   "text": "we reiterate our full year 2026 capital budget to be between USD60 billion and USD64 billion."
+  },
+  "demand": {
+   "source": "T",
+   "text": "the demand actually is still far above our capability today to supply. And we are working very hard to narrow the gap."
+  },
+  "prudent": {
+   "source": "T",
+   "text": "consumer and price-sensitive end market segments are being challenged due to the impact of rising component prices and more economic uncertainties. As such, we are being prudent in our business planning going into 2027"
+  },
+  "year": {
+   "source": "P",
+   "text": "2026 revenue to increase by around 44% in US dollar terms"
+  },
+  "invdays": {
+   "source": "T",
+   "text": "Inventory days decreased by 5 days to 82 days, primarily due to the increase in wafer shipment."
+  },
+  "outpace": {
+   "source": "T",
+   "text": "if we do our job right, the increase in revenue will outpace the increase in CapEx"
+  },
+  "dividend": {
+   "source": "T",
+   "text": "We also remain committed to a sustainable and steadily increasing cash dividend per share on both an annual and quarterly basis."
+  },
+  "hpc_share": {
+   "calc": "(1494.24*68/100-1494.24*68/100/(1+22/100))/(1494.24-1270.38)*100",
+   "of": [
+    "table",
+    "platform"
+   ],
+   "given": {
+    "1": "the base of a growth rate"
+   },
+   "text": "82% of the revenue increase (estimated from shares and growth rates)"
+  },
+  "inv_prev": {
+   "calc": "82+5",
+   "of": [
+    "invdays"
+   ],
+   "text": "87 days last quarter"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上は予想超え 利益率は小幅に低下",
+   "en": "Revenue beat; margin dipped slightly"
+  },
+  "bullets": [
+   {
+    "ja": "比率と伸び率から逆算すると売上の増加分の約82%が高性能計算だった",
+    "en": "Estimated from shares and growth rates, about 82% of the revenue increase came from high-performance computing",
+    "cite": [
+     "hpc_share"
+    ]
+   },
+   {
+    "ja": "出荷枚数は+3.2%だったがドル建ての売上は+16.2%伸び先端工程の比率が上がった",
+    "en": "Wafer shipments rose 3.2% while US dollar revenue rose 16.2%: leading-edge processes took a larger share",
+    "cite": [
+     "ship",
+     "usd"
+    ]
+   },
+   {
+    "ja": "会社は消費者向けなど価格に敏感な分野の弱さを挙げ2027年の計画は慎重に立てると述べた",
+    "en": "The company pointed to weakness in consumer and price-sensitive markets and will plan 2027 prudently",
+    "cite": [
+     "prudent"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "2ナノの立ち上げと利益率",
+     "en": "The 2-nanometer ramp and margin"
+    },
+    "subtitle": {
+     "ja": "売上は先端で伸び 利益率は先端で下がる",
+     "en": "Leading-edge lifts revenue and dilutes margin"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "今期の実績",
+       "en": "This quarter"
+      },
+      "value": {
+       "ja": "66.4%",
+       "en": "66.4%"
+      },
+      "note": {
+       "ja": "粗利益率 前期比 -1.3ポイント",
+       "en": "Gross margin, down 1.3 points"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "主な要因",
+         "en": "Main cause"
+        },
+        "value": {
+         "ja": "2ナノの立ち上げ",
+         "en": "The 2-nanometer ramp"
+        },
+        "tone": "down"
+       },
+       {
+        "label": {
+         "ja": "海外工場の押し下げ",
+         "en": "Overseas fab dilution"
+        },
+        "value": {
+         "ja": "2026年は2%近く",
+         "en": "close to 2% in 2026"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "予想の範囲内",
+       "en": "Within the outlook"
+      },
+      "tone": "neutral"
+     },
+     {
+      "title": {
+       "ja": "次期と今後",
+       "en": "Next quarter and after"
+      },
+      "value": {
+       "ja": "65%〜67%",
+       "en": "65%–67%"
+      },
+      "note": {
+       "ja": "会社の次期の見通し",
+       "en": "The company’s outlook"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "海外工場の押し下げ",
+         "en": "Overseas fab dilution"
+        },
+        "value": {
+         "ja": "今後数年で3%〜4%",
+         "en": "3% to 4% in the next few years"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "押し下げ要因が増える",
+       "en": "More dilution ahead"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "利益率を下げる要因はどちらも需要に応えるための投資から来ており需要の弱さから来るものではないと読める",
+      "en": "Both drags come from investing to meet demand, not from weak demand"
+     },
+     {
+      "ja": "次期の粗利益率が見通し下限の65%を下回ったら利益率の天井が下がる側に見方を変える合図",
+      "en": "If gross margin falls below the 65% low end, it is the signal that the margin ceiling is moving down"
+     }
+    ],
+    "cite": [
+     "table",
+     "gm_why",
+     "outlook",
+     "overseas",
+     "overseas_next"
+    ]
+   },
+   {
+    "kind": "timeline",
+    "title": {
+     "ja": "生産能力の拡大の予定",
+     "en": "The capacity plan"
+    },
+    "subtitle": {
+     "ja": "需要に追いつくための工場の追加",
+     "en": "Fabs added to catch up with demand"
+    },
+    "columns": [],
+    "points": [
+     {
+      "when": {
+       "ja": "2027年前半",
+       "en": "First half of 2027"
+      },
+      "label": {
+       "ja": "台南の新しい3ナノ工場で量産",
+       "en": "New 3-nanometer fab in Tainan"
+      }
+     },
+     {
+      "when": {
+       "ja": "2027年第3四半期",
+       "en": "Third quarter of 2027"
+      },
+      "label": {
+       "ja": "アリゾナ第2工場で量産",
+       "en": "Arizona fab 2 in volume production"
+      }
+     },
+     {
+      "when": {
+       "ja": "2028年",
+       "en": "2028"
+      },
+      "label": {
+       "ja": "台南の3ナノ追加工場と日本の第2工場",
+       "en": "Added Tainan 3-nanometer fab and Japan fab 2"
+      }
+     }
+    ],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "2ナノ系の年間生産能力は2027年に倍以上になる見込み",
+      "en": "N2 family annual capacity is expected to more than double in 2027"
+     },
+     {
+      "ja": "2026年の設備投資は600億ドル〜640億ドルの計画を据え置いた",
+      "en": "The 2026 capital budget stays at $60B–$64B"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "会社は需要が供給をまだ大きく上回ると述べており新工場が動くまでは能力の制約が伸びの上限になると読める",
+      "en": "The company says demand is still far above supply, so capacity caps growth until the new fabs run"
+     }
+    ],
+    "cite": [
+     "fabs",
+     "arizona",
+     "n2",
+     "capex",
+     "demand"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "AIは強く消費者向けは弱い",
+     "en": "AI strong, consumer weak"
+    },
+    "subtitle": {
+     "ja": "会社は2027年の計画を慎重に",
+     "en": "The company plans 2027 prudently"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "部材価格の上昇と経済の不確かさで消費者向けと価格に敏感な分野が厳しい",
+      "en": "Consumer and price-sensitive markets are challenged by rising component prices and uncertainty"
+     },
+     {
+      "ja": "2026年通年の売上の伸びはドル建てで約44%の見込み",
+      "en": "2026 revenue is expected to grow about 44% in US dollars"
+     },
+     {
+      "ja": "高性能計算は前期比+22%で売上の68%を占めスマートフォンは+10%だった",
+      "en": "High-performance computing rose 22% to 68% of revenue; smartphones rose 10%"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "会社自身が消費者向けの弱さを名指ししており2027年の伸びはさらにAIに偏ると読める",
+      "en": "With the company itself naming consumer weakness, 2027 growth reads as leaning even more on AI"
+     }
+    ],
+    "cite": [
+     "prudent",
+     "year",
+     "platform"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "2027年のシクリカル",
+    "en": "The 2027 cycle"
+   },
+   "subtitle": {
+    "ja": "伸びと設備投資と在庫を見る",
+    "en": "Watch growth, capital spending and inventory"
+   },
+   "readings": [
+    {
+     "ja": "在庫日数は出荷の増加で87日から82日に減り作りすぎの兆しは見えないと読める",
+     "en": "Inventory days fell from 87 to 82 on higher shipments; no sign of overbuilding"
+    },
+    {
+     "ja": "会社は売上の増加が設備投資の増加を上回る見方でその間は供給過剰の心配は小さいと読める",
+     "en": "The company expects revenue growth to outpace capital spending growth; while that holds, oversupply looks unlikely"
+    }
+   ],
+   "cite": [
+    "invdays",
+    "inv_prev",
+    "outpace",
+    "prudent"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "投資を増やしながら配当を増やす方針",
+    "en": "More investment, and a rising dividend"
+   },
+   "notes": [
+    {
+     "key": "capex",
+     "note": {
+      "ja": "2026年は600億ドル〜640億ドルの計画",
+      "en": "$60B–$64B planned for 2026"
+     }
+    }
+   ],
+   "readings": [
+    {
+     "ja": "会社は株あたり配当を年単位でも四半期単位でも持続的に増やす方針で投資を増やしても配当の余地は残ると読める",
+     "en": "The company aims to raise the dividend per share every year and quarter; there is room for it even as investment rises"
+    }
+   ],
+   "cite": [
+    "capex",
+    "dividend"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が見通しの範囲523億ドル〜543億ドルに入る",
+      "en": "Next quarter’s revenue lands within $52.3B–$54.3B"
+     },
+     {
+      "ja": "粗利益率が65%〜67%に収まる",
+      "en": "Gross margin lands within 65%–67%"
+     }
+    ],
+    "reading": {
+     "ja": "2ナノの立ち上げで利益率は一時的に下がるが先端工程の需要が売上を引っ張ると読める",
+     "en": "Margin dips temporarily with the 2-nanometer ramp while leading-edge demand drives revenue"
+    },
+    "cite": [
+     "outlook",
+     "gm_why"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が543億ドルを超える",
+      "en": "Revenue tops $54.3B"
+     },
+     {
+      "ja": "粗利益率が67%を上回る",
+      "en": "Gross margin is above 67%"
+     }
+    ],
+    "reading": {
+     "ja": "2ナノの利益率の改善が会社の想定より速いと読める",
+     "en": "2-nanometer margins improve faster than planned"
+    },
+    "cite": [
+     "outlook",
+     "gm_why"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "粗利益率が65%を下回る",
+      "en": "Gross margin falls below 65%"
+     },
+     {
+      "ja": "在庫日数が82日から上がり始める",
+      "en": "Inventory days start rising from 82"
+     },
+     {
+      "ja": "2027年の設備投資計画が2026年の600億ドルを下回る",
+      "en": "The 2027 capital plan is below 2026’s $60B"
+     }
+    ],
+    "reading": {
+     "ja": "需要の見方が弱まったか利益率の天井が下がったという見方に切り替える",
+     "en": "Switch to the reading that demand has softened or the margin ceiling has dropped"
+    },
+    "cite": [
+     "outlook",
+     "invdays",
+     "capex",
+     "prudent"
+    ]
+   }
+  ]
+ }
+}

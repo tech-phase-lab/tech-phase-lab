@@ -1,0 +1,432 @@
+{
+ "ticker": "CRDO",
+ "period": "Q2 FY2027",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Credo Q2 FY2027 (draft of Dec 18, independently number-checked). Written for the quarter after the committed facts: shown once the page's figures reach Q2 FY2027.",
+ "newerThanFacts": true,
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026076473/credoq22027ex-991.htm",
+   "title": "Credo Q2 FY2027 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/CRDO/credoq22027ex-991.txt.gz"
+  },
+  {
+   "key": "Q",
+   "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026076748/crdo-20261031.htm",
+   "title": "Credo Q2 FY2027 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/CRDO/crdo-20261031.txt.gz"
+  },
+  {
+   "key": "Q1",
+   "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026060111/crdo-20260801.htm",
+   "title": "Credo Q1 FY2027 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/CRDO/crdo-20260801.txt.gz"
+  },
+  {
+   "key": "R1",
+   "url": "https://www.sec.gov/Archives/edgar/data/1807794/000162828026059795/credoq12027ex-991.htm",
+   "title": "Credo Q1 FY2027 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/CRDO/credoq12027ex-991.txt.gz"
+  }
+ ],
+ "quotes": {
+  "high": {
+   "source": "R",
+   "text": "Revenue of $540.2 million, grew by 12.8% quarter over quarter and 101.5% year over year • GAAP gross margin of 63.9% and non-GAAP gross margin of 67.6%"
+  },
+  "outlook": {
+   "source": "R",
+   "text": "Revenue is expected to be between $645.0 million and $655.0 million • GAAP gross margin is expected to be between 62.0% and 64.0%, and non-GAAP gross margin is expected to be between 65.0% and 67.0%"
+  },
+  "cust": {
+   "source": "Q",
+   "text": "Revenue October 31, 2026 November 1, 2025 October 31, 2026 November 1, 2025 Customer A 51 % 16 % 40 % 25 % Customer B 21 % 64 % 31 % 58 %"
+  },
+  "inv": {
+   "source": "R",
+   "text": "Inventories 397,249 250,831"
+  },
+  "wd": {
+   "source": "Q",
+   "text": "Write-downs for excess and obsolete inventory 36,131 8,120"
+  },
+  "wd1": {
+   "source": "Q1",
+   "text": "Write-downs for excess and obsolete inventory 3,911 1,993"
+  },
+  "gmwhy": {
+   "source": "Q",
+   "text": "primarily driven by amortization of acquired intangible assets, increased write-downs for excess and obsolete inventories, and increased expense from new equity awards granted to employees."
+  },
+  "dust": {
+   "source": "Q",
+   "text": "On May 28, 2026, the Company acquired 100 % of the equity interest of DustPhotonics Ltd. (DustPhotonics), a developer of Silicon Photonics Photonic Integrated Circuit technology for optical transceivers, for a total purchase consideration of $ 1.3 billion."
+  },
+  "ceo": {
+   "source": "R",
+   "text": "Our full-spectrum connectivity strategy positions us to capitalize on the rapidly expanding front-end, scale-out, scale-up and scale-in connectivity markets. By delivering highly reliable, high-performance and energy-efficient copper and optical connectivity solutions"
+  },
+  "gm_prev": {
+   "source": "R1",
+   "text": "non-GAAP gross margin is expected to be between 67.0% and 69.0%"
+  },
+  "inv_b": {
+   "calc": "397249/1000/100",
+   "of": [
+    "inv"
+   ],
+   "text": "3.97億ドル"
+  },
+  "inv_may_b": {
+   "calc": "250831/1000/100",
+   "of": [
+    "inv"
+   ],
+   "text": "2.51億ドル"
+  },
+  "wd_q": {
+   "calc": "(36131-3911)/1000/100",
+   "of": [
+    "wd",
+    "wd1"
+   ],
+   "text": "0.32億ドル"
+  },
+  "wd_share": {
+   "calc": "(36131-3911)/1000/540.2*100",
+   "of": [
+    "wd",
+    "wd1",
+    "high"
+   ],
+   "text": "6% of revenue"
+  },
+  "next_qoq": {
+   "calc": "650.0/540.2*100-100",
+   "of": [
+    "outlook",
+    "high"
+   ],
+   "given": {
+    "650.0": "the midpoint of $645.0 million and $655.0 million"
+   },
+   "text": "+20.3%"
+  },
+  "mid": {
+   "calc": "(645.0+655.0)/2",
+   "of": [
+    "outlook"
+   ],
+   "text": "$650 million"
+  },
+  "gm_mid_prev": {
+   "calc": "(67.0+69.0)/2",
+   "of": [
+    "gm_prev"
+   ],
+   "text": "68.0%"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上は予想超え 中身は顧客の入れ替わり",
+   "en": "A beat built on a customer shift"
+  },
+  "bullets": [
+   {
+    "ja": "売上は予想を上回ったが調整後粗利益率は67.6%で前回の見通しの中央値68.0%に届かず次期の見通しも65.0%〜67.0%に下げた",
+    "en": "Revenue beat, but adjusted gross margin of 67.6% missed the prior 68.0% midpoint, and the next outlook is lower at 65.0%–67.0%",
+    "cite": [
+     "high",
+     "gm_mid_prev",
+     "outlook"
+    ]
+   },
+   {
+    "ja": "顧客Aは売上の51%に増え前年同期に64%だった顧客Bは21%に下がった",
+    "en": "Customer A rose to 51% of revenue while customer B, 64% a year ago, fell to 21%",
+    "cite": [
+     "cust"
+    ]
+   },
+   {
+    "ja": "在庫は今年度の期首の2.51億ドルから3.97億ドルに増え在庫の評価損も増えた",
+    "en": "Inventory rose from $251M at the start of the fiscal year to $397M, and write-downs rose too",
+    "cite": [
+     "inv_b",
+     "inv_may_b",
+     "wd_q"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "大口顧客の入れ替わり",
+     "en": "A shift between large customers"
+    },
+    "subtitle": {
+     "ja": "最大の顧客が1年で入れ替わった",
+     "en": "The largest customer changed within a year"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "顧客A",
+       "en": "Customer A"
+      },
+      "value": {
+       "ja": "売上の51%",
+       "en": "51% of revenue"
+      },
+      "note": {
+       "ja": "前年同期は16%",
+       "en": "16% a year ago"
+      },
+      "rows": [],
+      "verdict": {
+       "ja": "急増",
+       "en": "Surging"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "顧客B",
+       "en": "Customer B"
+      },
+      "value": {
+       "ja": "売上の21%",
+       "en": "21% of revenue"
+      },
+      "note": {
+       "ja": "前年同期は64%",
+       "en": "64% a year ago"
+      },
+      "rows": [],
+      "verdict": {
+       "ja": "減少",
+       "en": "Falling"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "伸びは新しい大口顧客の立ち上がりと以前の大口顧客の減少の差し引きと読める",
+      "en": "Growth is the net of a new large customer ramping and a former one shrinking"
+     },
+     {
+      "ja": "増えている顧客の比率がさらに上がるなら1社への依存の形が変わっただけで依存そのものは続くと読める",
+      "en": "If the rising customer’s share climbs further, dependence on one customer has only changed hands"
+     }
+    ],
+    "cite": [
+     "cust"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "在庫の評価損が増えた",
+     "en": "Inventory write-downs rose"
+    },
+    "subtitle": {
+     "ja": "在庫が積み上がり見通しの粗利益率も下げた",
+     "en": "Inventory built up and the margin outlook fell"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "在庫",
+       "en": "Inventory"
+      },
+      "value": {
+       "ja": "3.97億ドル",
+       "en": "$397M"
+      },
+      "note": {
+       "ja": "今年度の期首は2.51億ドル",
+       "en": "$251M at the start of the year"
+      }
+     },
+     {
+      "label": {
+       "ja": "今期の在庫の評価損",
+       "en": "Write-downs this quarter"
+      },
+      "value": {
+       "ja": "約0.32億ドル",
+       "en": "about $32M"
+      },
+      "note": {
+       "ja": "売上の約6%",
+       "en": "about 6% of revenue"
+      }
+     },
+     {
+      "label": {
+       "ja": "次期の調整後粗利益率",
+       "en": "Next quarter’s adjusted gross margin"
+      },
+      "value": {
+       "ja": "65.0%〜67.0%",
+       "en": "65.0%–67.0%"
+      },
+      "note": {
+       "ja": "今期より低い範囲",
+       "en": "below this quarter"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社は粗利益率の低下の理由に過剰な在庫の評価損の増加を挙げている",
+      "en": "The company cites larger write-downs of excess inventory among the reasons margin fell"
+     },
+     {
+      "ja": "次期に評価損が縮み在庫が減り始めれば利益率の低下は顧客の入れ替わりに伴う一時的なものと読める",
+      "en": "If write-downs shrink and inventory falls next quarter, the margin dip was a one-off from the customer shift"
+     }
+    ],
+    "cite": [
+     "inv_b",
+     "inv_may_b",
+     "wd_q",
+     "wd_share",
+     "gmwhy",
+     "outlook"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "銅から光へ",
+     "en": "From copper to optics"
+    },
+    "subtitle": {
+     "ja": "光の部品の会社を買収",
+     "en": "An optical components acquisition"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "5月28日に光トランシーバー向け部品の開発会社を総額13億ドルで買収した",
+      "en": "On May 28 it acquired an optical transceiver component developer for $1.3B in total"
+     },
+     {
+      "ja": "会社は銅と光の両方の接続製品で各接続市場を取りにいくとしている",
+      "en": "The company aims to win every connectivity market with both copper and optical products"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "今の伸びはほぼ銅線によるもので光の売上が数字として出始めるかが次の確認点と読める",
+      "en": "Today’s growth is almost all copper; the next check is whether optical revenue starts to show"
+     }
+    ],
+    "cite": [
+     "dust",
+     "ceo"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "今年度後半のシクリカル",
+    "en": "The second-half cycle"
+   },
+   "subtitle": {
+    "ja": "伸びと設備投資と在庫を見る",
+    "en": "Watch growth, capital spending and inventory"
+   },
+   "readings": [
+    {
+     "ja": "次期は前期比+20.3%の見通しで伸びが加速するが在庫も同時に増えている",
+     "en": "The outlook is +20.3%, an acceleration, while inventory is also rising"
+    },
+    {
+     "ja": "売上が見通しどおり伸び在庫が減り始めれば在庫は出荷のための積み上げだったと読める",
+     "en": "If revenue meets the outlook and inventory falls, the build was for shipments"
+    }
+   ],
+   "cite": [
+    "next_qoq"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が6.45億ドル〜6.55億ドル",
+      "en": "Next quarter’s revenue lands within $645M–$655M"
+     },
+     {
+      "ja": "調整後粗利益率が65.0%〜67.0%",
+      "en": "Adjusted gross margin lands within 65.0%–67.0%"
+     }
+    ],
+    "reading": {
+     "ja": "顧客の入れ替わりを吸収しながら伸びが続いていると読める",
+     "en": "Growth continues while absorbing the customer shift"
+    },
+    "cite": [
+     "outlook"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が6.55億ドルを超える",
+      "en": "Revenue tops $655M"
+     },
+     {
+      "ja": "粗利益率が67%以上を保つ",
+      "en": "Gross margin holds at 67% or more"
+     }
+    ],
+    "reading": {
+     "ja": "今期の利益率の低下は一時的で伸びと利益率が両立していると読める",
+     "en": "This quarter’s margin dip was temporary, with growth and margin together"
+    },
+    "cite": [
+     "outlook"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "売上が中央値の6.50億ドルを下回る",
+      "en": "Revenue falls short of the $650M midpoint"
+     },
+     {
+      "ja": "粗利益率が65%を下回る",
+      "en": "Gross margin falls below 65%"
+     }
+    ],
+    "reading": {
+     "ja": "入れ替わりで生じた余剰が続き伸びの持続性を点検し直す局面という見方に切り替える",
+     "en": "Switch to the reading that surplus from the shift persists and growth needs rechecking"
+    },
+    "cite": [
+     "outlook",
+     "next_qoq",
+     "mid"
+    ]
+   }
+  ]
+ }
+}

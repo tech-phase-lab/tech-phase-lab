@@ -4,7 +4,7 @@
  *
  * Every number is the company's own or calculated here from it (scripts/research/dive_evidence.py makes the same calculations for the
  * monitor; tests check both against Micron FQ1 FY27). The words (headline, points, themes, readings, branches) come from the release's
- * single PRO deep-analysis call (scripts/research/deep_dive_copy.py) or from a reviewed draft (lib/research/deep-dive/drafts). A part that
+ * single PRO deep-analysis call (scripts/research/deep_dive_copy.py) or from hand-written words (lib/research/deep-dive/authored). A part that
  * cannot be built is left out whole, never shown empty; the conclusion card and its numbers need code only. */
 import type { Copy } from "./data";
 import { diveScaled, diveUnit, fixedHalfUp, type DiveCurrency } from "./dive-money.ts";

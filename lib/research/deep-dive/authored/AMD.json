@@ -1,0 +1,581 @@
+{
+ "ticker": "AMD",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for AMD Q3 2026 (draft of Dec 18, independently number-checked). Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000188/q32026991.htm",
+   "title": "AMD Q3 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/AMD/q32026991.txt.gz"
+  },
+  {
+   "key": "R2",
+   "url": "https://www.sec.gov/Archives/edgar/data/2488/000000248826000121/q22026991.htm",
+   "title": "AMD Q2 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/AMD/q22026991.txt.gz"
+  }
+ ],
+ "quotes": {
+  "seg": {
+   "source": "R",
+   "text": "Net Revenue: Data Center Segment $ 8,546 $ 6,718 $ 4,341 $ 21,039 $ 11,255 Client and Gaming Segment Client 2,949 3,062 2,750 8,896 7,543 Gaming 773 779 1,298 2,272 3,067 Total Client and Gaming 3,722 3,841 4,048 11,168 10,610 Embedded Segment 1,109 977 857 2,959 2,504 Total net revenue $ 13,377 $ 11,536 $ 9,246"
+  },
+  "segoi": {
+   "source": "R",
+   "text": "Operating Income (Loss): Data Center Segment $ 2,882 $ 2,103 $ 1,074 $ 6,584 $ 1,851 Client and Gaming Segment 573 582 867"
+  },
+  "summary": {
+   "source": "R",
+   "text": "Revenue ($M) $13,377 $9,246 Up 45% $11,536 Up 16% Gross profit ($M) $7,483 $4,992 Up 50% $6,488 Up 15% Gross margin 56% 54% Up 2 ppts 56% Flat"
+  },
+  "outlook": {
+   "source": "R",
+   "text": "The mid-point of the revenue range represents year-over-year growth of approximately 66% and a sequential increase of approximately 27%. Non-GAAP gross margin is expected to be approximately 55%."
+  },
+  "ceo": {
+   "source": "R",
+   "text": "we expect growth to accelerate further in the fourth quarter as we scale Helios and 'Venice' production"
+  },
+  "cfo": {
+   "source": "R",
+   "text": "demonstrating the significant operating leverage in our business model as our Data Center business drives scale"
+  },
+  "helios": {
+   "source": "R",
+   "text": "Anthropic, Meta, Microsoft, OpenAI and Oracle Cloud Infrastructure are running models and workloads on the first AMD Helios"
+  },
+  "inv": {
+   "source": "R",
+   "text": "Inventories 11,463 7,920"
+  },
+  "inv_prev": {
+   "source": "R2",
+   "text": "Inventories 8,468 7,920"
+  },
+  "inv_cf": {
+   "source": "R",
+   "text": "Inventories (2,995) (636)"
+  },
+  "ocf": {
+   "source": "R",
+   "text": "Net cash provided by operating activities 1,202 2,159"
+  },
+  "capex": {
+   "source": "R",
+   "text": "Purchases of property and equipment (648) (258)"
+  },
+  "ocf_prev": {
+   "source": "R2",
+   "text": "Net cash provided by operating activities 2,366"
+  },
+  "dc_share": {
+   "calc": "(8546-6718)/(13377-11536)*100",
+   "of": [
+    "seg"
+   ],
+   "text": "99% of the revenue increase"
+  },
+  "dc_qoq": {
+   "calc": "8546/6718*100-100",
+   "of": [
+    "seg"
+   ],
+   "text": "+27.2%"
+  },
+  "cg_qoq": {
+   "calc": "3722/3841*100-100",
+   "of": [
+    "seg"
+   ],
+   "text": "-3.1%"
+  },
+  "dc_b": {
+   "calc": "8546/100",
+   "of": [
+    "seg"
+   ],
+   "text": "85.5億ドル"
+  },
+  "cg_b": {
+   "calc": "3722/100",
+   "of": [
+    "seg"
+   ],
+   "text": "37.2億ドル"
+  },
+  "dc_om": {
+   "calc": "2882/8546*100",
+   "of": [
+    "segoi",
+    "seg"
+   ],
+   "text": "33.7%"
+  },
+  "dc_om_prev": {
+   "calc": "2103/6718*100",
+   "of": [
+    "segoi",
+    "seg"
+   ],
+   "text": "31.3%"
+  },
+  "cg_om": {
+   "calc": "573/3722*100",
+   "of": [
+    "segoi",
+    "seg"
+   ],
+   "text": "15.4%"
+  },
+  "cg_om_prev": {
+   "calc": "582/3841*100",
+   "of": [
+    "segoi",
+    "seg"
+   ],
+   "text": "15.2%"
+  },
+  "dc_mix": {
+   "calc": "8546/13377*100",
+   "of": [
+    "seg"
+   ],
+   "text": "63.9% of revenue"
+  },
+  "dc_mix_ya": {
+   "calc": "4341/9246*100",
+   "of": [
+    "seg"
+   ],
+   "text": "47.0% a year ago"
+  },
+  "inv_b": {
+   "calc": "11463/100",
+   "of": [
+    "inv"
+   ],
+   "text": "114.6億ドル"
+  },
+  "inv_prev_b": {
+   "calc": "8468/100",
+   "of": [
+    "inv_prev"
+   ],
+   "text": "84.7億ドル"
+  },
+  "inv_up": {
+   "calc": "2995/100",
+   "of": [
+    "inv_cf"
+   ],
+   "text": "30億ドル"
+  },
+  "ocf_b": {
+   "calc": "1202/100",
+   "of": [
+    "ocf"
+   ],
+   "text": "12.0億ドル"
+  },
+  "ocf_prev_b": {
+   "calc": "2366/100",
+   "of": [
+    "ocf_prev"
+   ],
+   "text": "23.7億ドル"
+  },
+  "rev_up_next": {
+   "calc": "(17*1000-13377)/100",
+   "of": [
+    "calc",
+    "seg"
+   ],
+   "text": "36億ドル"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上は予想超え 次期はさらに加速",
+   "en": "Revenue beat; growth set to speed up"
+  },
+  "bullets": [
+   {
+    "ja": "前期からの売上の増加分の約99%がデータセンター部門でクライアント・ゲーム部門は減った",
+    "en": "About 99% of the revenue increase came from Data Center; Client and Gaming fell",
+    "cite": [
+     "dc_share",
+     "seg"
+    ]
+   },
+   {
+    "ja": "会社は次期にヘリオスとベニスの生産を増やし伸びがさらに強まると見込む",
+    "en": "The company expects growth to accelerate further as it scales Helios and Venice production",
+    "cite": [
+     "ceo"
+    ]
+   },
+   {
+    "ja": "その準備で在庫が30億ドル積み上がり営業キャッシュフローは23.7億ドルから12.0億ドルに減った",
+    "en": "Inventory rose by $3.0B to prepare, and operating cash flow fell from $2.37B to $1.20B",
+    "cite": [
+     "inv_up",
+     "ocf_b",
+     "ocf_prev_b"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "データセンターとクライアント・ゲーム",
+     "en": "Data Center and Client and Gaming"
+    },
+    "subtitle": {
+     "ja": "伸びも利益率も差が開く",
+     "en": "The gap widens in growth and margin"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "データセンター",
+       "en": "Data Center"
+      },
+      "value": {
+       "ja": "85.5億ドル",
+       "en": "$8.55B"
+      },
+      "note": {
+       "ja": "前期比 +27.2%",
+       "en": "+27.2% from last quarter"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "部門の営業利益率",
+         "en": "Segment operating margin"
+        },
+        "value": {
+         "ja": "33.7%",
+         "en": "33.7%"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "前期",
+         "en": "Last quarter"
+        },
+        "value": {
+         "ja": "31.3%",
+         "en": "31.3%"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "量と利益率がともに上がる",
+       "en": "Volume and margin both rise"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "クライアント・ゲーム",
+       "en": "Client and Gaming"
+      },
+      "value": {
+       "ja": "37.2億ドル",
+       "en": "$3.72B"
+      },
+      "note": {
+       "ja": "前期比 -3.1%",
+       "en": "-3.1% from last quarter"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "部門の営業利益率",
+         "en": "Segment operating margin"
+        },
+        "value": {
+         "ja": "15.4%",
+         "en": "15.4%"
+        },
+        "tone": "neutral"
+       },
+       {
+        "label": {
+         "ja": "前期",
+         "en": "Last quarter"
+        },
+        "value": {
+         "ja": "15.2%",
+         "en": "15.2%"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "横ばいから減少",
+       "en": "Flat to down"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社はデータセンター事業が規模を生み営業レバレッジを示したと述べており比率が上がるほど全体の利益率も上がりやすい形と読める",
+      "en": "The company says Data Center is driving scale and operating leverage; the larger its share, the easier for overall margin to rise"
+     },
+     {
+      "ja": "データセンター部門の営業利益率が33.7%から下がり始めたら立ち上げ費用や価格の競争が利益率を食い始めた合図",
+      "en": "If the Data Center margin starts falling from 33.7%, ramp costs or price competition have begun to eat into it"
+     }
+    ],
+    "cite": [
+     "dc_b",
+     "cg_b",
+     "dc_qoq",
+     "cg_qoq",
+     "dc_om",
+     "dc_om_prev",
+     "cg_om",
+     "cg_om_prev",
+     "cfo"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "次の伸びに向けた在庫の積み上げ",
+     "en": "Inventory built for the next leg of growth"
+    },
+    "subtitle": {
+     "ja": "在庫が四半期で30億ドル増加",
+     "en": "Inventory up $3.0B in a quarter"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "在庫",
+       "en": "Inventory"
+      },
+      "value": {
+       "ja": "114.6億ドル",
+       "en": "$11.46B"
+      },
+      "note": {
+       "ja": "前期末は84.7億ドル",
+       "en": "$8.47B a quarter ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "営業キャッシュフロー",
+       "en": "Operating cash flow"
+      },
+      "value": {
+       "ja": "12.0億ドル",
+       "en": "$1.20B"
+      },
+      "note": {
+       "ja": "前期は23.7億ドル",
+       "en": "$2.37B last quarter"
+      }
+     },
+     {
+      "label": {
+       "ja": "次期の売上の増加",
+       "en": "Next quarter’s revenue increase"
+      },
+      "value": {
+       "ja": "約36億ドル",
+       "en": "about $3.6B"
+      },
+      "note": {
+       "ja": "見通しの中央値で計算",
+       "en": "at the outlook midpoint"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "在庫の増加は次期に見込む売上の増加とほぼ同じ規模で次期の製品を前もって作り込んだと読める",
+      "en": "The inventory increase is about the size of the expected revenue increase: products for next quarter were built ahead"
+     },
+     {
+      "ja": "次期の売上が見通しの範囲に入っても在庫がさらに増え営業キャッシュフローが戻らないなら出荷が追いついていない合図",
+      "en": "If revenue lands within the outlook but inventory rises further and cash flow does not recover, shipments are not keeping up"
+     }
+    ],
+    "cite": [
+     "inv_b",
+     "inv_prev_b",
+     "inv_up",
+     "ocf_b",
+     "ocf_prev_b",
+     "rev_up_next",
+     "helios"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "次期の加速の中身と利益率",
+     "en": "What drives next quarter, and the margin"
+    },
+    "subtitle": {
+     "ja": "売上は約27%増 粗利益率は約55%へ",
+     "en": "Revenue up about 27%; gross margin about 55%"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "次期の売上見通しの中央値は前年同期比約66%増で前期比約27%増",
+      "en": "The outlook midpoint is about 66% above a year ago and about 27% above this quarter"
+     },
+     {
+      "ja": "今期の調整後粗利益率は56%で次期は約55%の見込み",
+      "en": "Adjusted gross margin was 56% and is expected at about 55% next quarter"
+     },
+     {
+      "ja": "アンソロピックやメタなどが最初のヘリオスで既にモデルや処理を動かしている",
+      "en": "Anthropic, Meta and others are already running models and workloads on the first Helios racks"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "ラック一式の売上が増えると自社の半導体以外の部材も売上に含まれ粗利益率は下がりやすいと読める",
+      "en": "As rack-scale sales grow, parts other than AMD’s own chips enter revenue, which tends to lower gross margin"
+     },
+     {
+      "ja": "次期の粗利益率が55%を大きく下回るならヘリオスの立ち上げが利益率を継続的に押し下げていると読む",
+      "en": "If next quarter’s gross margin falls well below 55%, read Helios as weighing on margin for longer"
+     }
+    ],
+    "cite": [
+     "outlook",
+     "summary",
+     "helios"
+    ]
+   }
+  ],
+  "mix": {
+   "readings": [
+    {
+     "ja": "データセンター部門の構成比は前年同期の47.0%から63.9%に上がり重心が移ったと読める",
+     "en": "Data Center rose from 47.0% to 63.9% of revenue in a year: the company’s centre of gravity has moved"
+    }
+   ],
+   "cite": [
+    "dc_mix",
+    "dc_mix_ya"
+   ]
+  },
+  "cycle": {
+   "title": {
+    "ja": "第4四半期のシクリカル",
+    "en": "The fourth-quarter cycle"
+   },
+   "subtitle": {
+    "ja": "伸びの加速と設備投資と在庫を見る",
+    "en": "Watch accelerating growth, capital spending and inventory"
+   },
+   "readings": [
+    {
+     "ja": "伸びが加速する見通しの中で在庫が先に増えており今は作り込みの段階と読める",
+     "en": "Inventory has risen ahead of the expected acceleration: this reads as the build-ahead stage"
+    },
+    {
+     "ja": "次期に在庫の伸びが売上の伸びを下回れば積んだ在庫が予定どおり出荷されたと読める",
+     "en": "If inventory grows more slowly than revenue next quarter, the built inventory shipped as planned"
+    }
+   ],
+   "cite": [
+    "inv_up",
+    "ceo"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が見通しの範囲164.9億ドル〜175.1億ドルに入る",
+      "en": "Next quarter’s revenue lands within $16.49B–$17.51B"
+     },
+     {
+      "ja": "調整後粗利益率が55%前後",
+      "en": "Adjusted gross margin lands around 55%"
+     }
+    ],
+    "reading": {
+     "ja": "ヘリオスとベニスの立ち上げで売上が加速し利益率は小幅に下がる会社の説明どおりと読める",
+     "en": "Revenue accelerates with Helios and Venice while margin dips slightly, as the company describes"
+    },
+    "cite": [
+     "calc",
+     "outlook"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が175.1億ドルを超える",
+      "en": "Revenue tops $17.51B"
+     },
+     {
+      "ja": "データセンター部門の営業利益率が33.7%を上回る",
+      "en": "The Data Center margin is above 33.7%"
+     }
+    ],
+    "reading": {
+     "ja": "ヘリオスの立ち上げが想定より速く利益率への負担も小さいと読める",
+     "en": "The Helios ramp is faster than planned with less margin cost"
+    },
+    "cite": [
+     "calc",
+     "dc_om"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "在庫が今期の114.6億ドルからさらに増える",
+      "en": "Inventory rises above this quarter’s $11.46B"
+     },
+     {
+      "ja": "営業キャッシュフローが12.0億ドル前後のまま",
+      "en": "Operating cash flow stays around $1.20B"
+     },
+     {
+      "ja": "粗利益率が55%を下回る",
+      "en": "Gross margin falls below 55%"
+     }
+    ],
+    "reading": {
+     "ja": "出荷が生産に追いついていないという見方に切り替える",
+     "en": "Switch to the reading that shipments are not keeping up with production"
+    },
+    "cite": [
+     "inv_b",
+     "ocf_b",
+     "outlook"
+    ]
+   }
+  ]
+ }
+}
