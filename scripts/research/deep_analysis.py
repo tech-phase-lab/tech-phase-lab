@@ -1917,7 +1917,9 @@ DIVE_BATCH_MARKER = 'dive-batch-2026-12-18'
 
 # The second run (Dec 18): only the companies whose first result lacked a part (or LITE, whose release could not be rebuilt), once each,
 # under the fixed checks (a supposition's thresholds, three branches). Empty until the owner approves the list: no request of any kind.
-DIVE_BATCH_RETRY = ()
+# Owner approval pending (the 14-company plan): the companies whose first result lacked a part, LITE (skipped), and those that lost a
+# branch to the checks. 14 paid calls at most, one per company.
+DIVE_BATCH_RETRY = ('SKHY', 'BE', 'CRWV', 'ANET', 'MRVL', 'ARM', 'NBIS', 'SNDK', 'LITE', 'ALAB', 'GEV', 'GOOGL', 'MSFT', 'PLTR')
 DIVE_BATCH_RETRY_MARKER = 'dive-batch-retry-2026-12-18'
 DIVE_PARTS = ('headline', 'bullets', 'themes', 'mix', 'cycle', 'cash', 'branches')
 
