@@ -246,11 +246,38 @@ export function parseStatistics(raw: unknown, ticker: string): StatFacts | null 
     // The provider states the yield as a fraction (0.0006 = 0.06%).
     dividendYield: yieldRaw !== null && yieldRaw >= 0 && yieldRaw < 1 ? yieldRaw * 100 : null };
 }
-/** The next earnings date at or after `today` from Twelve Data's /earnings answer. */
-export function parseNextEarnings(raw: unknown, today: string): string | null {
+/** 次回決算 (owner, Dec 18: MU's card still showed 「12月17日」 after Micron's results were out). An earnings date stops being "next" at once:
+ * when the site has published that company's results on it (or on the day before, for a release that lands the evening before in New
+ * York), or when the day is past in New York. `today` is New York's date (newYorkDate). */
+const NONE: ReadonlySet<string> = new Set();
+const DAY_MS = 86_400_000;
+const shiftDay = (day: string, days: number) => new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+/** The New York calendar date of an instant (ms). */
+export const newYorkDate = (at: number) => easternDay.format(at);
+export const earningsDateOver = (day: string, today: string, reported: ReadonlySet<string> = NONE) =>
+  day < today || reported.has(day) || reported.has(shiftDay(day, -1));
+/** The New York dates on which the site published a company's earnings results (the results feed's `publicAt`). */
+export function reportedDays(ticker: string, briefs: unknown): Set<string> {
+  const days = new Set<string>();
+  if (!Array.isArray(briefs)) return days;
+  for (const item of briefs) {
+    const brief = obj(item);
+    // Monthly sales reports (ir-monthly-…, lib/research/earnings-results-history.ts) are not 決算.
+    if (brief.ticker !== ticker || (brief.kind !== undefined && brief.kind !== "earnings") || String(brief.researchId ?? "").startsWith("ir-monthly-")) continue;
+    const at = Date.parse(String(brief.publicAt ?? brief.publishedAt ?? ""));
+    if (Number.isFinite(at)) days.add(newYorkDate(at));
+  }
+  return days;
+}
+/** A date the results may be published on now or within the day (today or tomorrow in New York): the facts are then asked again within
+ * a minute, not in six hours, and the results feed is consulted. */
+export const nextEarningsSoon = (day: string | null | undefined, now: number) => !!day && day <= shiftDay(newYorkDate(now), 1);
+
+/** The next earnings date at or after `today` (and not already reported) from Twelve Data's /earnings answer. */
+export function parseNextEarnings(raw: unknown, today: string, reported: ReadonlySet<string> = NONE): string | null {
   const list = obj(raw).earnings;
   if (!Array.isArray(list)) return null;
-  const dates = list.map(item => obj(item).date).filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today).sort();
+  const dates = list.map(item => obj(item).date).filter((d): d is string => typeof d === "string" && /^\d{4}-\d{2}-\d{2}$/.test(d) && !earningsDateOver(d, today, reported)).sort();
   return dates[0] ?? null;
 }
 
@@ -282,9 +309,18 @@ export function rangePosition(price: number, low: number | null, high: number | 
   if (low === null || high === null || !(high > low)) return null;
   return Math.max(0, Math.min(100, (price - low) / (high - low) * 100));
 }
-export function nextEarningsFromSite(ticker: string, events: { ticker?: string; startsAt?: string; date?: string }[], today: string): string | null {
-  const dates = events.filter(e => e.ticker === ticker).map(e => (e.date ?? e.startsAt ?? "").slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && d >= today).sort();
+export function nextEarningsFromSite(ticker: string, events: { ticker?: string; startsAt?: string; date?: string }[], today: string, reported: ReadonlySet<string> = NONE): string | null {
+  const dates = events.filter(e => e.ticker === ticker).map(e => (e.date ?? e.startsAt ?? "").slice(0, 10)).filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d) && !earningsDateOver(d, today, reported)).sort();
   return dates[0] ?? null;
+}
+/** 次回決算 as the facts answer it (loadMarketFacts): the calendar's next date that is neither past in New York nor reported, else the
+ * provider's kept date under the same rule. `stored`: the provider's kept date, undefined when there is no copy. A calendar date whose
+ * results are out counts as looked up, so with no later date the cell says 未発表 / TBA (nextEarningsText), not "—". */
+export function nextEarningsFacts(ticker: string, events: { ticker?: string; startsAt?: string; date?: string }[], today: string, reported: ReadonlySet<string>,
+  stored: string | null | undefined): Pick<MarketFacts, "nextEarnings" | "nextEarningsKnown"> {
+  const own = nextEarningsFromSite(ticker, events, today, reported);
+  const provider = stored && !earningsDateOver(stored, today, reported) ? stored : null;
+  return { nextEarnings: own ?? provider, nextEarningsKnown: own !== null || nextEarningsFromSite(ticker, events, today) !== null || stored !== undefined };
 }
 
 /** Splits the bars the provider returned (pre-market and after-hours included) into the regular ones and the trailing extended-hours bars of the

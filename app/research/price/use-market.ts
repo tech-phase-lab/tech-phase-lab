@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useState, useSyncExternalStore } from "react";
-import type { MarketFacts } from "@/lib/research/market-quote";
+import { newYorkDate, nextEarningsSoon, type MarketFacts } from "@/lib/research/market-quote";
 import type { FavoriteQuote } from "@/lib/research/favorite-lists";
 import { keepHistory } from "@/lib/research/quote-history";
 import { boundedHandoff, takeQuoteStartup } from "@/lib/research/quote-startup";
@@ -79,10 +79,14 @@ const pickQuotes = (body: Record<string, unknown>) => body.quotes as Record<stri
 
 /** An answer whose statistics are missing (`complete: false`) keeps the last facts this page had and asks again in a minute, not in six hours. */
 const pickFacts = (body: Record<string, unknown>) => {
-  const facts = body.facts as MarketFacts | undefined;
+  const read = body.facts as MarketFacts | undefined;
+  // 次回決算 (owner, Dec 18): a date already past in New York is never shown, even from an answer kept since before it.
+  const facts = read?.nextEarnings && read.nextEarnings < newYorkDate(Date.now()) ? { ...read, nextEarnings: null, nextEarningsKnown: true } : read;
   return facts && (body.complete !== false || facts.nextEarnings || facts.nextEarningsKnown) ? facts : null;
 };
-const factsRetry = { ms: 60_000, when: (body: Record<string, unknown>) => body.complete === false };
+/** Asked again in a minute when the statistics are missing, and while the next earnings date is today or tomorrow in New York (the date goes
+ * as soon as the results are out, not six hours later). */
+const factsRetry = { ms: 60_000, when: (body: Record<string, unknown>) => body.complete === false || nextEarningsSoon((body.facts as MarketFacts | undefined)?.nextEarnings, Date.now()) };
 /** `fast` (the watchlist and a stock's page): asked every 15 seconds; the server reads the provider again only while the plan's minute leaves room. */
 export const quotesUrl = (tickers: string[], history = false, fast = false) => `/api/research/market/quotes?tickers=${encodeURIComponent(tickers.join(","))}${history ? "&history=1" : ""}${fast ? "&fast=1" : ""}`;
 export const factsUrl = (ticker: string) => `/api/research/market/facts?ticker=${encodeURIComponent(ticker)}`;

@@ -13,6 +13,7 @@ import { displayClock, zoneLabel } from "@/lib/research/display-time";
 import { closeOfDayLabel, lastCloseDay, marketPhase } from "@/lib/research/us-market-session";
 import { useMinute } from "./use-minute";
 import { hasCurrentExtended } from "@/lib/research/watchlist-close-view";
+import { asOfLabel } from "@/lib/research/search-result-card";
 import styles from "./price.module.css";
 
 export type DetailOrigin = "watchlist" | "watch" | "search" | "market";
@@ -53,12 +54,20 @@ export function Status({ quote, ja, update, updatedAt, at, initialNow = null }: 
   // The stock page only (the one caller passing `update`); the cards elsewhere keep their words.
   const phase = update && (session === "pre" || session === "post") && now !== null && !hasCurrentExtended(quote.extended, session, now) ? "close" : session;
   const word = open ? (ja ? "取引中" : "Open") : phase === "pre" ? (ja ? "プレ取引中" : "Pre-market") : phase === "post" ? (ja ? "アフター取引中" : "After hours") : phase === "close" ? (ja ? "終値" : "Close") : (ja ? "取引終了" : "Closed");
-  const time = `${clock(updatedAt ? new Date(updatedAt).toISOString() : quote.asOf, false, ja)} ${zoneLabel(ja ? "ja" : "en")}`;
+  // Stock search card 12/18 (owner, 06:34 JST: 「株価の取得も遅くない？」 beside 「アフター取引中 ・ 05:59 JST」): during the pre-market or after hours
+  // the quote's own time is the regular session's last minute (15:59 ET), so the line reads the newer time of the price under way instead.
+  const time = `${clock(updatedAt ? new Date(updatedAt).toISOString() : latestQuoteTime(quote, session, now), false, ja)} ${zoneLabel(ja ? "ja" : "en")}`;
   // English reads "Closed · Updated 19:56 ET" (was "Closed · 19:56 ET updated").
   // The time and 「更新」 stay together: on a phone a longer state word moves them to the next line whole, never 「新」 alone.
   // audit-fixes-1214 #7: when the time moves to the next line, the 「・」 goes with it and is drawn just left of the box, so neither line
   // ends or starts with it (was 「プレ取引中 ・／22:47 JST 更新」). On one line it reads as before.
   return <><span className={styles.dot} data-open={open} aria-hidden="true" /><span className={styles.stateText} data-ja={ja}><span className={styles.stateWord}>{word}</span><span className={styles.stateWhen}><span className={styles.stateSep}>{ja ? " ・ " : " · "}</span><span style={{ whiteSpace: "nowrap" }}>{ja ? `${time}${update ? " 更新" : ""}` : `${update ? "Updated " : ""}${time}`}</span></span></span></>;
+}
+/** The newer of the quote's own time and the time of the pre-market / after-hours price under way now (the same session, today in New York). */
+export function latestQuoteTime(quote: Pick<CardQuote, "asOf" | "extended">, session: string | null, now: number | null): string {
+  if ((session !== "pre" && session !== "post") || now === null || !hasCurrentExtended(quote.extended, session, now)) return quote.asOf;
+  const ext = Date.parse(quote.extended!.asOf), own = Date.parse(quote.asOf);
+  return Number.isFinite(ext) && (!Number.isFinite(own) || ext > own) ? quote.extended!.asOf : quote.asOf;
 }
 /** The pre-market / after-hours line: the label, a pulsing point and the time of the latest extended quote, then its price and its move from the close. */
 export function Extended({ quote, ja }: { quote: CardQuote; ja: boolean }) {
@@ -117,13 +126,19 @@ function LiveQuoteCard({ ticker, variant, from, name, star = false, asOf, initia
  * production for ADSK), so the price waited for them. Now the price shows the moment it is known (the chosen row's own quote at once,
  * `seed`, then the card's read), and the four figures keep their places as placeholders until theirs arrives — never 「—」 then a value. */
 export const CARD_FACTS_WAIT_MS = 10_000;
+/** Stock search card 12/18 (owner: 「株価の取得も遅くない？」): asked every 15 seconds like a stock's page (`fast`; the server reads the provider
+ * again only while the plan's minute leaves room, one credit per symbol and 15-second slot for everyone), and its 「時点」 is when this card last
+ * received the price, not when the company's profile was read (that stayed at the moment the stock was opened, 06:28 beside a 06:33 price). */
 function PolledQuoteCard({ ticker, variant, from, name, star = false, asOf, seed = null }: CardProps) {
-  const { data, failed, loaded } = useQuotes([ticker], false, false, false, seed ? { quotes: { [ticker]: seed.quote }, at: seed.at } : null);
+  const [lang] = useResearchLanguage();
+  const { data, failed, loaded, at } = useQuotes([ticker], false, true, false, seed ? { quotes: { [ticker]: seed.quote }, at: seed.at } : null);
+  const received = asOf && at ? new Date(at).toISOString() : null;
+  const shownAsOf = received ? <time dateTime={received}>{asOfLabel(displayClock(received, lang), lang)}</time> : asOf;
   const factsState = useFacts(ticker);
   const [waitOver, setWaitOver] = useState("");
   useEffect(() => { const timer = setTimeout(() => setWaitOver(ticker), CARD_FACTS_WAIT_MS); return () => clearTimeout(timer); }, [ticker]);
   const factsPending = variant === "dial" && !factsState.loaded && waitOver !== ticker;
-  return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={data?.[ticker]} facts={factsState.data} factsPending={factsPending} loaded={loaded} failed={failed} asOf={asOf} />;
+  return <QuoteCardView ticker={ticker} variant={variant} from={from} name={name} star={star} quote={data?.[ticker]} facts={factsState.data} factsPending={factsPending} loaded={loaded} failed={failed} asOf={shownAsOf} />;
 }
 
 /** The card itself, from a quote already in hand. The PRO feature tour's 監視22銘柄 sample passes saved made-up figures and `link={false}`

@@ -82,6 +82,19 @@ def earnings_tickers(now, events):
                      if event.get("kind") == "earnings" and event.get("ticker"))
 
 
+# Dec 17 (MU): the stretch around a company's scheduled results in which its release is read ahead of other work (the shared database
+# lock, the release body, deferred archives). The schedule gives the call (16:30 New York for Micron) or an approximate release time;
+# the release comes up to an hour and a half before a call, or a little after an estimated time.
+HOT_BEFORE = timedelta(minutes=90)
+HOT_AFTER = timedelta(minutes=60)
+
+
+def hot_tickers(now, events):
+    """Companies with a scheduled earnings release or call from HOT_AFTER ago to HOT_BEFORE ahead (`now` in epoch seconds)."""
+    return frozenset(str(event["ticker"]).upper() for event in _events_between(events, now, HOT_BEFORE, HOT_AFTER)
+                     if event.get("kind") == "earnings" and event.get("ticker"))
+
+
 def decide(now, events, enabled=True):
     """(off_hours, reason, earnings tickers) for epoch `now`."""
     tickers = earnings_tickers(now, events)
@@ -137,6 +150,19 @@ class Pacing:
     def off_hours(self):
         return self.state()[0]
 
+    def hot(self):
+        """Companies whose results are due now (hot_tickers), recomputed at most every RECHECK_SECONDS. Not tied to `enabled`:
+        this is about urgency, not cost."""
+        now = self.clock()
+        with self.lock:
+            if getattr(self, "hot_checked", None) is None or abs(now - self.hot_checked) >= RECHECK_SECONDS:
+                try:
+                    self.hot_current = hot_tickers(now, self.schedule())
+                except Exception:
+                    self.hot_current = frozenset()
+                self.hot_checked = now
+            return self.hot_current
+
     def slows(self, ticker):
         """True when this company's discovery may use the off-hours interval now."""
         off, _reason, tickers = self.state()
@@ -152,4 +178,5 @@ class Pacing:
         return {"enabled": self.enabled, "offHours": off, "reason": reason, "earningsTickers": sorted(tickers),
                 "standardPollSeconds": self.standard_seconds, "fastPollSeconds": self.fast_seconds or None,
                 "bodyFetchIntervalSeconds": self.body_interval, "idleSeconds": self.idle_seconds,
-                "liveRefreshSeconds": self.live_refresh_seconds, "exemptTickers": sorted(self.exempt)}
+                "liveRefreshSeconds": self.live_refresh_seconds, "exemptTickers": sorted(self.exempt),
+                "hotEarningsTickers": sorted(self.hot())}

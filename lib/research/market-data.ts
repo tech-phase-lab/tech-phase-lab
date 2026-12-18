@@ -7,12 +7,13 @@ import { settledSession } from "./search-focus.ts";
 import { BOARD_SNAPSHOT_PERIOD, boardDue, boardJobKey } from "./market-snapshot.ts";
 import { isBudgetError, keepRunning, sharedReader, twelveCall } from "./twelve-gateway";
 import { cachedStatistics } from "./twelve-store";
+import { recentBriefs } from "./company-earnings-live.server";
 import { providerSymbol } from "./provider-symbol.ts";
 import { aroundTheClock, fiveMinuteCovers, fiveMinuteFromOpen, oneMinuteChart } from "./share-board.ts";
 import { marketPhase } from "./us-market-session.ts";
 import { seriesTimezone, sessionBars, sessionWeeks, twoHourPages, weekendClosedNow, weekendQuote, weekendReopen, withoutWeekendBars } from "./market-weekend.ts";
 import { MONITORED_EARNINGS_PER_MINUTE, MONITORED_FACTS_TICKERS, MONITORED_STATS_PER_MINUTE, factsDue, isMonitoredFactsTicker, type CopyState } from "./monitored-facts.ts";
-import { easternToIso, chartSpec, nextEarningsFromSite, parseBars, parseNextEarnings, parseQuote, parseQuotes, parseStatistics, hasStatFacts, openingQuote, splitBars, type StatFacts, type Bar, type ChartRange, type MarketFacts, type MarketQuote } from "./market-quote";
+import { newYorkDate, easternToIso, chartSpec, nextEarningsFacts, nextEarningsFromSite, nextEarningsSoon, reportedDays, parseBars, parseNextEarnings, parseQuote, parseQuotes, parseStatistics, hasStatFacts, openingQuote, splitBars, type StatFacts, type Bar, type ChartRange, type MarketFacts, type MarketQuote } from "./market-quote";
 
 /** Server-side Twelve Data reads for the price screens. The key (TWELVE_DATA_API_KEY) never leaves the server.
  * Owner, Nov 23: members opening 銘柄比較 and stock pages had used up the plan's minute before. Every read now goes through the shared reader
@@ -349,30 +350,42 @@ async function readStatFacts(ticker: string, tier: Tier = "user", spend?: () => 
   if (!hasStatFacts(parsed)) throw new Error("facts-empty");
   return parsed;
 }
-async function readNextEarnings(ticker: string, today: string, tier: Tier = "user"): Promise<string | null> {
+async function readNextEarnings(ticker: string, today: string, tier: Tier = "user", reported?: ReadonlySet<string>): Promise<string | null> {
   // No period=next: Twelve Data answers it with a 404 ("No earning were found") whenever it lists no future date, so every stock page paid
   // 20 credits for an error. The plain list is a valid answer; a future date in it is the next one, none is a valid "not known yet".
-  return parseNextEarnings(await call("earnings", { symbol: providerSymbol(ticker) }, tier), today);
+  return parseNextEarnings(await call("earnings", { symbol: providerSymbol(ticker) }, tier), today, reported);
+}
+/** 次回決算 (owner, Dec 18): the New York dates on which the site published this company's results, read only when a candidate date is today
+ * or tomorrow in New York (the results feed's shared read, one a minute: lib/research/company-earnings-live.server.ts). Empty when the feed
+ * cannot answer; the date then still goes once it is past in New York. */
+async function reportedNear(ticker: string, dates: (string | null)[], now: number): Promise<Set<string>> {
+  if (!dates.some(day => nextEarningsSoon(day, now))) return new Set();
+  return reportedDays(ticker, await recentBriefs(now).catch(() => null));
 }
 /** EPS, market cap, dividend yield and the next earnings date. The site's own calendar wins over the provider's. A failed, refused or empty
  * read is never stored; the last good copy stands in for it, and members asking for the same company at once share one read.
  * 監視22銘柄 (lib/research/monitored-facts.ts): the minute job keeps their copies (refreshMonitoredFacts), so a member's request only reads them
  * and never asks the provider: 22 cards' reads at once were refused and starved the warm job (production, Nov 26). */
 export async function loadMarketFacts(ticker: string): Promise<MarketFacts & { complete: boolean }> {
-  const today = new Date().toISOString().slice(0, 10);
-  const own = nextEarningsFromSite(ticker, [...calendarEvents, ...dateOnlyEarnings], today);
+  const now = Date.now(), today = newYorkDate(now);
+  const events = [...calendarEvents, ...dateOnlyEarnings];
   const scheduled = isMonitoredFactsTicker(ticker);
   const guarded = <T>(name: string, work: () => Promise<T>) => scheduled || failedLately(`${name}:${ticker}`) ? null
     : async () => { try { return await work(); } catch (error) { noteFailure(`${name}:${ticker}`); throw error; } };
+  const statsRead = sharedReader.read<StatFacts>(STATS_SPEC, ticker, guarded("stats", () => readStatFacts(ticker))).catch(() => null);
+  // The calendar's date, then without the dates whose results the site has already published (MU, Dec 17 after the close).
+  const listed = nextEarningsFromSite(ticker, events, today);
+  const reported = await reportedNear(ticker, [listed], now);
+  const own = nextEarningsFromSite(ticker, events, today, reported);
   const [stats, earnings] = await Promise.all([
-    sharedReader.read<StatFacts>(STATS_SPEC, ticker, guarded("stats", () => readStatFacts(ticker))).catch(() => null),
-    own ? Promise.resolve(null) : sharedReader.read<string | null>(EARNINGS_SPEC, ticker, guarded("earnings", () => readNextEarnings(ticker, today))).catch(() => null),
+    statsRead,
+    own ? Promise.resolve(null) : sharedReader.read<string | null>(EARNINGS_SPEC, ticker, guarded("earnings", () => readNextEarnings(ticker, today, "user", reported))).catch(() => null),
   ]);
   const value = stats && hasStatFacts(stats.value) ? stats.value : null;
-  // A stored date that has passed is not "next" any more.
-  const provider = earnings?.value && earnings.value >= today ? earnings.value : null;
-  return { eps: value?.eps ?? null, marketCap: value?.marketCap ?? null, dividendYield: value?.dividendYield ?? null, nextEarnings: own ?? provider,
-    nextEarningsKnown: own !== null || earnings !== null, complete: value !== null };
+  // A stored date that has passed, or whose results are out, is not "next" any more (the same rule as the calendar's).
+  const stored = earnings ? earnings.value ?? null : undefined;
+  const next = nextEarningsFacts(ticker, events, today, await reportedNear(ticker, [listed, stored ?? null], now), stored);
+  return { eps: value?.eps ?? null, marketCap: value?.marketCap ?? null, dividendYield: value?.dividendYield ?? null, ...next, complete: value !== null };
 }
 
 let monitoredRun: Promise<{ spent: number; read: number; failed: number }> | null = null;
@@ -382,13 +395,15 @@ let monitoredRun: Promise<{ spent: number; read: number; failed: number }> | nul
  * simply due again next minute; a failed read is not asked again by this instance for FACTS_RETRY_MS. `spent`: credits granted. */
 export function refreshMonitoredFacts(now = Date.now()): Promise<{ spent: number; read: number; failed: number }> {
   return monitoredRun ??= (async () => {
-    const today = new Date(now).toISOString().slice(0, 10);
+    const today = newYorkDate(now);
     const events = [...calendarEvents, ...dateOnlyEarnings];
     const state = (got: Result<unknown> | null): CopyState => got ? { at: got.at, fresh: got.fresh } : null;
     const tickers = MONITORED_FACTS_TICKERS;
+    // A company whose calendar date has its results out reads the provider's list again for the date after it.
+    const reported = new Map(await Promise.all(tickers.map(async t => [t, await reportedNear(t, [nextEarningsFromSite(t, events, today)], now)] as const)));
     const [stats, earnings] = await Promise.all([
       Promise.all(tickers.map(async t => [t, state(await sharedReader.read<StatFacts>(STATS_SPEC, t, null).catch(() => null))] as const)),
-      Promise.all(tickers.filter(t => !nextEarningsFromSite(t, events, today))
+      Promise.all(tickers.filter(t => !nextEarningsFromSite(t, events, today, reported.get(t)))
         .map(async t => [t, state(await sharedReader.read<string | null>(EARNINGS_SPEC, t, null).catch(() => null))] as const)),
     ]);
     let spent = 0, read = 0, failed = 0;
@@ -404,7 +419,7 @@ export function refreshMonitoredFacts(now = Date.now()): Promise<{ spent: number
       ...factsDue(stats, MONITORED_STATS_PER_MINUTE, t => failedLately(`stats:${t}`))
         .map(t => run<StatFacts>(STATS_SPEC, t, "stats", 50, spend => readStatFacts(t, "warm", spend))),
       ...factsDue(earnings, MONITORED_EARNINGS_PER_MINUTE, t => failedLately(`earnings:${t}`))
-        .map(t => run<string | null>(EARNINGS_SPEC, t, "earnings", 20, spend => { spend(); return readNextEarnings(t, today, "warm"); })),
+        .map(t => run<string | null>(EARNINGS_SPEC, t, "earnings", 20, spend => { spend(); return readNextEarnings(t, today, "warm", reported.get(t)); })),
     ]);
     return { spent, read, failed };
   })().finally(() => { monitoredRun = null; });
