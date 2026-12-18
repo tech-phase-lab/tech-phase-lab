@@ -67,6 +67,41 @@ class DeepAnalysisTests(unittest.TestCase):
         self.assertEqual(len(item['points']), 3)
         self.assertEqual(self.run_deep(lambda *_: self.fail('analysed twice')), 'idle')
 
+    def test_a_published_analysis_is_regenerated_once_and_stays_until_a_new_one_passes(self):
+        # Dec 18 (MU FQ1 FY27): a listed ref gets one more call; the published analysis and its time stay unless the new one passes.
+        self.earnings()
+        self.assertEqual(self.run_deep(reply(GOOD)), 'done')
+        with deep_analysis.connect(self.path) as db:
+            ref, first, published = db.execute('SELECT source_ref,payload,published_at FROM deep_analyses').fetchone()
+        now = base.NOW.timestamp() + 60
+        def broken(payload, key):
+            return {'status': 'incomplete'}
+        self.assertTrue(deep_analysis.regenerate_once(self.path, broken, ENV, now=now, refs=(ref,)).startswith('rejected'))
+        with deep_analysis.connect(self.path) as db:
+            self.assertEqual(db.execute('SELECT state,payload,published_at FROM deep_analyses').fetchone()[:], ('done', first, published))
+        self.assertEqual(deep_analysis.regenerate_once(self.path, lambda *_: self.fail('called twice'), ENV, now=now, refs=(ref,)), 'idle')
+        better = json.loads(json.dumps(GOOD))
+        better['points'][2] = point('技術とチームはToken Factoryに加わり、GPUの遊休時間を減らす。', 'The team joined Token Factory to cut idle GPU time.')
+        other = 'source:none:none'
+        self.assertEqual(deep_analysis.regenerate_once(self.path, reply(better), ENV, now=now, refs=(ref, other)), 'not-done')
+        with deep_analysis.connect(self.path) as db:
+            db.execute('DELETE FROM deep_old_retries')
+        self.assertEqual(deep_analysis.regenerate_once(self.path, reply(better), ENV, now=now, refs=(ref,)), 'replaced')
+        with deep_analysis.connect(self.path) as db:
+            state, payload, when = db.execute('SELECT state,payload,published_at FROM deep_analyses').fetchone()
+        self.assertEqual((state, when), ('done', published))
+        self.assertIn('遊休時間を減らす', payload)
+
+    def test_glued_sec_text_gets_its_spaces_back(self):
+        self.assertEqual(deep_analysis.sec_spacing('RESULTS FOR THEFIRST QUARTER OF FISCAL 2027'), 'RESULTS FOR THE FIRST QUARTER OF FISCAL 2027')
+        self.assertEqual(deep_analysis.sec_spacing('Fiscal Q1 2027 Highlights•Revenue of $63.61 billion'),
+                         'Fiscal Q1 2027 Highlights • Revenue of $63.61 billion')
+        for same in ('THEORY of the FIRST', 'Highlights • Revenue', 'THEFIRSTS', '• item'):
+            self.assertEqual(deep_analysis.sec_spacing(same), same)
+        trimmed, _ = deep_analysis.trim_release('MICRON REPORTS RESULTS FOR THEFIRST QUARTER OF FISCAL 2027')
+        self.assertIn('THE FIRST QUARTER', trimmed)
+        self.assertIn('event:8768:', deep_analysis.REGENERATE[0])
+
     def test_an_invented_number_is_left_out_and_too_few_points_hold_the_analysis(self):
         self.earnings()
         note = json.loads(json.dumps(GOOD))
