@@ -38,7 +38,9 @@ ROSTER = ['MU', 'NVDA', 'AMD', 'AVGO', 'CRWV', 'ARM', 'TSM', 'ASML', 'MRVL', 'AN
 SITE = 'https://techphase.app'
 INTERVAL = timedelta(hours=3)
 AFTER_RELEASE = timedelta(minutes=4)   # the site reads the monitor once a minute and caches its answer for a minute
-GRACE = timedelta(minutes=20)          # a release younger than this is not yet judged missing from the page
+GRACE = timedelta(minutes=10)          # a release younger than this is not yet judged missing from the page
+RECHECK_EVERY = timedelta(minutes=5)   # after a release run, keep judging until the page is clean
+RECHECK_FOR = timedelta(hours=2)
 LOOKBACK = timedelta(days=130)
 SAME_RELEASE = timedelta(days=2)       # one release, filed under a day apart in two time zones
 NEWER = timedelta(days=7)              # lib/research/dive-staleness.ts uses the same week
@@ -563,12 +565,14 @@ def newest_flash(db):
 
 
 class Schedule:
-    """When to patrol: at start, every INTERVAL, and AFTER_RELEASE after a roster company's newest flash changed (a new release)."""
+    """When to patrol: at start, every INTERVAL, AFTER_RELEASE after a roster company's newest flash changed (a new release), and then
+    every RECHECK_EVERY for RECHECK_FOR so a page that stays stale is judged as soon as GRACE has passed."""
 
     def __init__(self):
         self.last_run = None
         self.patrolled = None   # the newest flash time at the last run
         self.changed_at = None  # when a newer flash was first seen
+        self.recheck_until = None
 
     def tick(self, newest, now):
         if self.last_run is None:
@@ -576,7 +580,11 @@ class Schedule:
         if newest != self.patrolled:
             self.changed_at = self.changed_at or now
             if now - self.changed_at >= AFTER_RELEASE:
-                return self._ran(newest, now, 'release')
+                trigger = self._ran(newest, now, 'release')
+                self.recheck_until = now + RECHECK_FOR
+                return trigger
+        if self.recheck_until and now < self.recheck_until and now - self.last_run >= RECHECK_EVERY:
+            return self._ran(newest, now, 'recheck')
         if now - self.last_run >= INTERVAL:
             return self._ran(newest, now, 'schedule')
         return None
