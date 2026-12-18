@@ -1,14 +1,14 @@
 import "server-only";
 import { deepDiveAllowed, ownerViewer } from "./deep-dive-access";
 import { deepDiveView, factsFromDive, mergeFacts, parseDeepCopy, parseDeepFacts, type DeepBand, type DeepCopyBlock, type DeepDiveInput, type DeepFacts } from "./deep-dive";
+import { consensusFromBriefs } from "./deep-dive-consensus";
 import { STORED_AUTHORED, STORED_FACTS } from "./deep-dive-stored";
 import { recentBriefs } from "./company-earnings-live.server";
-import { parseAmount, parsePerShare, type DepthShape } from "./company-earnings-live";
+import type { DepthShape } from "./company-earnings-live";
 import type { CompanyDive } from "./company-dive";
 import type { FirstCard } from "./card-first-paint";
 import type { PageMember } from "../membership/pro-access";
 
-const DAY = 86_400_000;
 const MAX_BYTES = 600_000;
 
 /** The newest analysis of this company in the new format (its `dive`: facts and checked words), from the monitor's members' endpoint.
@@ -41,20 +41,9 @@ async function monitorDive(ticker: string): Promise<{ facts: DeepFacts | null; c
   return null;
 }
 
-/** The market's expectations stored with this release's results flash (scripts/research/release_consensus.py). */
-async function consensus(ticker: string, releasedOn: string, now: number): Promise<DeepBand["consensus"]> {
-  const briefs = await recentBriefs(now);
-  if (!Array.isArray(briefs)) return null;
-  const at = Date.parse(`${releasedOn}T00:00:00Z`);
-  const brief = (briefs as { ticker?: string; kind?: string; publishedAt?: string; facts?: { key: string; value: string; en?: string; comparisons?: { consensus?: string } }[] }[])
-    .find(b => b?.ticker === ticker && b.kind === "earnings" && typeof b.publishedAt === "string" && Math.abs(Date.parse(b.publishedAt.slice(0, 10) + "T00:00:00Z") - at) <= 2 * DAY);
-  if (!brief || !Array.isArray(brief.facts)) return null;
-  const of = (key: string) => brief.facts!.find(f => f.key === key)?.comparisons?.consensus;
-  const revenue = of("revenue") ? parseAmount(of("revenue")!)?.millions : undefined;
-  const eps = of("adjusted-eps") ?? of("eps");
-  const outlook = of("guidance-revenue") ? parseAmount(of("guidance-revenue")!)?.millions : undefined;
-  const out = { ...(revenue ? { revenue } : {}), ...(eps && parsePerShare(eps) ? { eps: parsePerShare(eps)!.value } : {}), ...(outlook ? { outlook } : {}) };
-  return Object.keys(out).length ? out : null;
+/** The market's expectations stored with this release's results flash (deep-dive.ts consensusFromBriefs). */
+async function consensus(ticker: string, releasedOn: string, facts: DeepFacts, now: number): Promise<DeepBand["consensus"]> {
+  return consensusFromBriefs(await recentBriefs(now), ticker, releasedOn, facts);
 }
 
 const nyDay = (iso: string) => new Intl.DateTimeFormat("en-CA", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date(iso));
@@ -117,7 +106,7 @@ export async function loadDeepDive({ ticker, name, member, dive, card, labels, n
   const approved = draft && draft.period === facts.period ? parseDeepCopy(draft.copy) : null;
   copy = approved ?? (owner ? copy : null);
   const releasedOn = facts.releasedOn ?? dive?.releasedOn ?? "";
-  const [cons] = await Promise.all([releasedOn ? consensus(ticker, releasedOn, now).catch(() => null) : null]);
+  const [cons] = await Promise.all([releasedOn ? consensus(ticker, releasedOn, facts, now).catch(() => null) : null]);
   const price = releasedOn ? afterHours(card, ticker, releasedOn) : null;
   return { ticker, name, period: facts.period, releasedOn, facts, copy, band: cons || price ? { consensus: cons, price } : null, labels };
 }

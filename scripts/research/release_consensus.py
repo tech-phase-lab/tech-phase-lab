@@ -35,6 +35,10 @@ COMPARE = (r'\b(?:vs\.?|versus|beat|beats|beating|top|tops|topped|topping|miss|m
 EXPECT = r'\b(?:estimates?|estimated|expected|expectations?|consensus|forecasts?|est\b|projected|anticipated|views?|street)'
 GAP = r'[^$%]{0,50}?'
 MONEY_PAIR = re.compile(MONEY + GAP + COMPARE + r'[^$%]{0,45}?' + MONEY + r'(?P<tail>[^$%]{0,30})', re.I)
+# an outlook range or band against one expectation: "revenue guidance $66.5B-$69.5B vs $67.64B expected", "$66.5 billion to $69.5 billion,
+# above the $67.64 billion expected", "$68 billion, plus or minus $1.5 billion, vs. $67.64 billion expected" (Micron, Dec 17)
+RANGE_PAIR = re.compile(MONEY + r'\s?(?P<join>-|–|to|,?\s?(?:±|\+/-|plus or minus))\s?' + MONEY + GAP + COMPARE + r'[^$%]{0,45}?' + MONEY
+                        + r'(?P<tail>[^$%]{0,30})', re.I)
 PERCENT_PAIR = re.compile(PERCENT + GAP + COMPARE + r'[^$%]{0,45}?' + PERCENT + r'(?P<tail>[^$%]{0,30})', re.I)
 
 
@@ -63,6 +67,12 @@ def bounds(value):
     if m:
         mid = Decimal(m[1]) * (1000 if m[2] == 'B' else 1)
         return [mid, mid * (1 - Decimal(m[3]) / 100), mid * (1 + Decimal(m[3]) / 100)]
+    # "$68.0B ± $1.5B" (Micron, Dec 17): the band in dollars; before Dec 18 it was read as nothing, so its outlook expectation was lost
+    m = re.fullmatch(r'\$(\d+(?:\.\d+)?)([BM]) ± \$(\d+(?:\.\d+)?)([BM])', value or '')
+    if m:
+        mid = Decimal(m[1]) * (1000 if m[2] == 'B' else 1)
+        half = Decimal(m[3]) * (1000 if m[4] == 'B' else 1)
+        return [mid, mid - half, mid + half]
     ends = [figure(p if p.startswith('$') else '$' + p) for p in (value or '').split('-$')]
     if all(e and e[0] == 'money' for e in ends) and len(ends) in (1, 2):
         lo, hi = ends[0][1], ends[-1][1]
@@ -85,7 +95,8 @@ def money_text(millions):
 def expectation(text, m):
     """The second figure of the pair is an expectation: an expectation word between the two figures or right after the second, and no
     word of a past period there ("compared with $268.0M a year ago; analysts expected ..." is a year-ago figure, not the consensus)."""
-    first = m.end(2) if m.re is MONEY_PAIR and m.group(2) else m.end(1)
+    first = m.end(4) if m.re is RANGE_PAIR and m.group(4) else m.end(3) if m.re is RANGE_PAIR \
+        else m.end(2) if m.re is MONEY_PAIR and m.group(2) else m.end(1)
     between = text[first:m.start('tail')]
     after = m.group('tail')
     hit = re.search(EXPECT, between + after[:20], re.I)
@@ -98,15 +109,27 @@ def expectation(text, m):
 def readings(text):
     """(kind, actual, expected) pairs an article states in one phrase."""
     out = []
+    ranges = [m.span() for m in RANGE_PAIR.finditer(text)]
     for m in MONEY_PAIR.finditer(text):
-        if not expectation(text, m):
-            continue
+        if not expectation(text, m) or any(a <= m.start() < b for a, b in ranges):
+            continue  # the high end or the half-width of a range is not a figure of its own
         g = m.groups()
         a, b = amount(g[0], g[1]), amount(g[2], g[3])
         if a is not None and b is not None:
             out.append(('money', a, b))
         elif g[1] is None and g[3] is None and '.' in g[0] and '.' in g[2] and len(g[0].split('.')[1]) == 2:
             out.append(('share', Decimal(g[0]), Decimal(g[2])))  # "$1.36 vs. $1.29 expected": per share
+    for m in RANGE_PAIR.finditer(text):
+        if not expectation(text, m):
+            continue
+        g = m.groups()  # low or middle, its unit, the join, high or half, its unit, expected, its unit
+        a, b, e = amount(g[0], g[1] or g[4]), amount(g[3], g[4]), amount(g[5], g[6])
+        if a is None or b is None or e is None:
+            continue
+        band = g[2].strip(' ,').lower() in ('±', '+/-', 'plus or minus')
+        lo, hi = (a - b, a + b) if band else (a, b)
+        if lo < hi:
+            out.append(('money', (lo, hi), e))
     for m in PERCENT_PAIR.finditer(text):
         if expectation(text, m) and re.search(r'(?i)margin', text[max(0, m.start() - 60):m.end()]):
             out.append(('percent', Decimal(m[1]), Decimal(m[2])))
