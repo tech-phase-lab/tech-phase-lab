@@ -6,7 +6,7 @@ import Image from "next/image";
 import type { EditorialPost } from "@/lib/research/editorial-posts";
 import ResearchToolShell from "../research-tool-shell";
 import { useResearchLanguage } from "../use-research-language";
-import { useOwnerAccount, useOwnerMode } from "../member-display-provider";
+import { useMemberVerified, useOwnerAccount, useOwnerMode } from "../member-display-provider";
 import styles from "./styles.module.css";
 import { displayParts, zoneLabel } from "@/lib/research/display-time";
 
@@ -47,6 +47,9 @@ export default function Questions({ initial, standby = false }: { initial?: Ques
   // Owner, Nov 17: the owner account viewing as a PRO member takes screenshots of sample questions, so its own cards show no
   // 「あなたの質問」 and no delete button (only in that view; the owner view keeps both).
   const memberPreview = useOwnerAccount() && !ownerMode;
+  // An unsent answer is reopened only once this page's check has confirmed the owner view (not from a remembered one that may be out of date).
+  const verified = useMemberVerified();
+  const ownerVerified = ownerMode && verified;
   const [items, setItems] = useState<Question[]>(initial?.items ?? []);
   const [pages, setPages] = useState(1), [hasNext, setHasNext] = useState(initial?.hasNext ?? false), [revision, setRevision] = useState(0);
   const [limit, setLimit] = useState<number | null>(initial?.limit ?? null), [left, setLeft] = useState<number | null>(initial?.left ?? null);
@@ -153,21 +156,21 @@ export default function Questions({ initial, standby = false }: { initial?: Ques
         </button>)}
       {message && <p className={styles.askMessage} role="status" aria-live="polite">{message}</p>}
       {items.length === 0 && <p className={styles.askEmpty}>{state === "loading" ? (ja ? "読み込み中…" : "Loading…") : ja ? "まだ質問はありません。" : "No questions yet."}</p>}
-      <div className={styles.askList}>{items.map(item => <QuestionCard key={item.id} item={memberPreview ? { ...item, isMine: false } : item} ja={ja} ownerMode={ownerMode} onChanged={reload} />)}</div>
+      <div className={styles.askList}>{items.map(item => <QuestionCard key={item.id} item={memberPreview ? { ...item, isMine: false } : item} ja={ja} ownerMode={ownerMode} restoreDraft={ownerVerified} onChanged={reload} />)}</div>
       {hasNext && <button type="button" className={styles.askMore} onClick={() => setPages(value => value + 1)}>{ja ? "さらに表示する" : "Show more"}</button>}
     </>}
   </ResearchToolShell>;
 }
 
-function QuestionCard({ item, ja, ownerMode, onChanged }: { item: Question; ja: boolean; ownerMode: boolean; onChanged: () => void }) {
+function QuestionCard({ item, ja, ownerMode, restoreDraft, onChanged }: { item: Question; ja: boolean; ownerMode: boolean; restoreDraft: boolean; onChanged: () => void }) {
   const [editing, setEditing] = useState(false), [text, setText] = useState(""), [busy, setBusy] = useState(false), [message, setMessage] = useState("");
   const held = ownerMode && item.held === true;
   // An unsent answer comes back after a reload, with its editor open.
   useEffect(() => {
-    if (!ownerMode || held) return;
+    if (!restoreDraft || held) return;
     const draft = readDraft(item.id);
     if (draft) { setText(draft); setEditing(true); }
-  }, [ownerMode, held, item.id]);
+  }, [restoreDraft, held, item.id]);
   const tag = held ? { className: styles.tagHeld, label: ja ? "保留" : "Held", icon: null } : item.status === "answered" ? { className: styles.tagDone, label: ja ? "回答済み" : "Answered", icon: icons.check } : { className: styles.tagOpen, label: ja ? "受付中" : "Open", icon: <i aria-hidden="true" /> };
   async function call(url: string, payload: object, failure: string) {
     if (busy) return false;

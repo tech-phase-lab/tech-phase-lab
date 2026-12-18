@@ -24,7 +24,7 @@ function renderQuestions({ ownerMode, ownerAccount = ownerMode, open = false, le
     '../identity-provider': { useIdentityRefresh: () => async () => {} },
     '../research-tool-shell': { default: ({ children }) => createElement('main', null, children) },
     '../use-research-language': { useResearchLanguage: () => ['ja', () => {}] },
-    '../member-display-provider': { useOwnerMode: () => ownerMode, useOwnerAccount: () => ownerAccount },
+    '../member-display-provider': { useOwnerMode: () => ownerMode, useOwnerAccount: () => ownerAccount, useMemberVerified: () => true },
   };
   const out = ts.transpileModule(readFileSync(new URL('../app/research/qa/questions.tsx', import.meta.url), 'utf8'), { compilerOptions: { module: ts.ModuleKind.CommonJS, jsx: ts.JsxEmit.ReactJSX, target: ts.ScriptTarget.ES2022 } }).outputText;
   const mod = { exports: {} };

@@ -26,7 +26,7 @@ const stubs = { name: 'desk-stubs', setup(b) {
     args.path === 'next/image' ? `import React from 'react';export default function Image(p){return React.createElement('img',{src:p.src,alt:p.alt})}`
     : args.path === 'next/link' ? `import React from 'react';export default function Link(p){return React.createElement('a',{href:p.href},p.children)}`
     : args.path.endsWith('research-tool-shell') ? `import React from 'react';export default function Shell(p){return React.createElement('main',null,React.createElement('h1',null,p.title),p.children)}`
-    : `export const useIdentityRefresh=()=>globalThis.__desk.refresh,useResearchLanguage=()=>['ja',()=>{}],useMemberDisplay=()=>'pro',useMemberSettled=()=>globalThis.__desk.settled,useOwnerMode=()=>globalThis.__desk.ownerMode,useOwnerAccount=()=>globalThis.__desk.ownerMode;` }));
+    : `export const useIdentityRefresh=()=>globalThis.__desk.refresh,useResearchLanguage=()=>['ja',()=>{}],useMemberDisplay=()=>'pro',useMemberSettled=()=>globalThis.__desk.settled,useMemberVerified=()=>globalThis.__desk.verified ?? true,useOwnerMode=()=>globalThis.__desk.ownerMode,useOwnerAccount=()=>globalThis.__desk.ownerMode;` }));
   b.onLoad({ filter: /\.css$/ }, () => ({ contents: 'export default new Proxy({}, {get: (_, key) => key})', loader: 'js' }));
 } };
 const refresh = async () => {};

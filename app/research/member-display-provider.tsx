@@ -52,6 +52,7 @@ const ResearchOwner = createContext(false);
 const OwnerMode = createContext(false);
 const OwnerAccount = createContext(false);
 const MemberSettled = createContext(false);
+const MemberVerified = createContext(false);
 /** "card-failed" while a failed card charge awaits ROBOT PAYMENT's retry (server-decided, from the billing ledger). */
 const PaymentNotice = createContext<"card-failed" | null>(null);
 /** In-memory presentation state only. Every protected API still verifies membership server-side. */
@@ -71,6 +72,10 @@ export function MemberDisplayProvider({ children, initial, first }: { children: 
   // Owner, Oct 10: the app must not open on FREE before the check answers. A visitor with no session is not a FREE member: the
   // signed-out view is what the check would answer for them.
   const [settled, setSettledNow] = useState(initial !== undefined || opening !== null);
+  // True once this page's own check has answered. A remembered display (the hint, or the cookie the server drew from) is shown at once,
+  // but it can be out of date: the owner's device still remembered the owner view after the account was switched to the FREE view, so
+  // RIZEL'S DESK drew the post box with its 「0 / 6,000」 counter and took it away when the check answered (owner, Dec 18).
+  const [verified, setVerifiedNow] = useState(initial !== undefined);
   const [paymentNotice, setPaymentNoticeNow] = useState<"card-failed" | null>(null);
   // What the page opened with stays fixed (moving to another page later does not change it).
   const [boot] = useState(opening);
@@ -82,6 +87,7 @@ export function MemberDisplayProvider({ children, initial, first }: { children: 
     const later = <T,>(set: (value: T) => void) => (value: T) => startTransition(() => set(value));
     const setPlan = later(setPlanNow), setOwner = later(setOwnerNow), setOwnerMode = later(setOwnerModeNow), setOwnerAccount = later(setOwnerAccountNow);
     const setSettled = later(setSettledNow), setPaymentNotice = later(setPaymentNoticeNow);
+    const setVerified = later(setVerifiedNow);
     let active = true, generation = 0, lastChecked = 0;
     let request: AbortController | null = null;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
@@ -103,7 +109,7 @@ export function MemberDisplayProvider({ children, initial, first }: { children: 
       clearTimeout(retryTimer);
       lastChecked = Date.now(); const current = ++generation;
       request?.abort(); request = new AbortController(); const signal = request.signal;
-      if (force && !(keepDisplay && remembered)) { setPlan(null); setOwner(false); setOwnerMode(false); setOwnerAccount(false); setSettled(false); }
+      if (force && !(keepDisplay && remembered)) { setPlan(null); setOwner(false); setOwnerMode(false); setOwnerAccount(false); setSettled(false); setVerified(false); }
       try {
         const { response, member } = await recoverMember(refreshIdentity, AbortSignal.any([signal, AbortSignal.timeout(10000)]), resume || force);
         if (!active || signal.aborted || current !== generation) return;
@@ -112,6 +118,7 @@ export function MemberDisplayProvider({ children, initial, first }: { children: 
         if (remembered && (!response.ok || member.status === "unavailable" || (member.status === "signed-out" && ++signedOutAnswers < 3))) { retrySoon(); return; }
         if (!response.ok || member.status === "unavailable") { setPlan(null); setOwner(false); setOwnerMode(false); setOwnerAccount(false); retrySoon(); return; }
         retries = 0; signedOutAnswers = 0;
+        setVerified(true);
         const pro = member.status === "signed-in" && member.plan === "pro" && Number.isFinite(member.accessExpiresAt) && member.accessExpiresAt > Date.now();
         setOwner(member.status === "signed-in" && member.isAdmin === true && pro);
         setOwnerMode(member.status === "signed-in" && member.isAdmin === true && member.ownerMode === true);
@@ -151,7 +158,7 @@ export function MemberDisplayProvider({ children, initial, first }: { children: 
     window.addEventListener("pageshow", focused);
     return () => { active = false; request?.abort(); clearTimeout(expiry); clearTimeout(retryTimer); clearInterval(timer); window.removeEventListener("online", reconnected); window.removeEventListener("tech-phase:membership-changed", changed); window.removeEventListener("focus", focused); document.removeEventListener("visibilitychange", focused); window.removeEventListener("pageshow", focused); };
   }, [initial, seed, refreshIdentity]);
-  return <MemberDisplay.Provider value={plan}><ResearchOwner.Provider value={owner}><OwnerMode.Provider value={ownerMode}><OwnerAccount.Provider value={ownerAccount}><MemberSettled.Provider value={settled}><PaymentNotice.Provider value={paymentNotice}>{children}</PaymentNotice.Provider></MemberSettled.Provider></OwnerAccount.Provider></OwnerMode.Provider></ResearchOwner.Provider></MemberDisplay.Provider>;
+  return <MemberDisplay.Provider value={plan}><ResearchOwner.Provider value={owner}><OwnerMode.Provider value={ownerMode}><OwnerAccount.Provider value={ownerAccount}><MemberSettled.Provider value={settled}><MemberVerified.Provider value={verified}><PaymentNotice.Provider value={paymentNotice}>{children}</PaymentNotice.Provider></MemberVerified.Provider></MemberSettled.Provider></OwnerAccount.Provider></OwnerMode.Provider></ResearchOwner.Provider></MemberDisplay.Provider>;
 }
 export function useMemberDisplay() { return useContext(MemberDisplay); }
 export function useResearchOwner() { return useContext(ResearchOwner); }
@@ -160,5 +167,7 @@ export function useOwnerMode() { return useContext(OwnerMode); }
 export function useOwnerAccount() { return useContext(OwnerAccount); }
 /** False while the first membership check is still running (header shows no plan yet). */
 export function useMemberSettled() { return useContext(MemberSettled); }
+/** True once this page's own membership check has answered; false while only a remembered display is shown (presentation only). */
+export function useMemberVerified() { return useContext(MemberVerified); }
 /** "card-failed" while the member's card payment failed and awaits its retry; null otherwise. */
 export function usePaymentNotice() { return useContext(PaymentNotice); }
