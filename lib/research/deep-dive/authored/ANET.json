@@ -1,0 +1,477 @@
+{
+ "ticker": "ANET",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Arista Networks Q3 2026 (draft of Dec 18, independently number-checked). Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000252/ex991q326-earningsrelease.htm",
+   "title": "Arista Q3 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/ANET/ex991q326-earningsrelease.txt.gz"
+  },
+  {
+   "key": "Q",
+   "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000254/anet-20260930.htm",
+   "title": "Arista Q3 2026 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/ANET/anet-20260930.txt.gz"
+  },
+  {
+   "key": "Q1",
+   "url": "https://www.sec.gov/Archives/edgar/data/1596532/000159653226000175/anet-20260630.htm",
+   "title": "Arista Q2 2026 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/ANET/anet-20260630.txt.gz"
+  }
+ ],
+ "quotes": {
+  "ceo": {
+   "source": "R",
+   "text": "This strong momentum across customer sectors highlights our increased relevance for the generative and agentic AI era."
+  },
+  "high": {
+   "source": "R",
+   "text": "Revenue of $3.66 billion, an increase of 20.5% compared to the second quarter of 2026, and an increase of 58.5% from the third quarter of 2025."
+  },
+  "ipo": {
+   "source": "R",
+   "text": "the highest year-over-year revenue growth since our IPO"
+  },
+  "outlook": {
+   "source": "R",
+   "text": "For the fourth quarter of 2026, we expect: • Revenue of $3.9 - $4.0 billion; • Non-GAAP operating margin of 48 - 49%; and • Non-GAAP diluted net income per share of $1.26 - $1.30."
+  },
+  "dr": {
+   "source": "Q",
+   "text": "Deferred revenue, beginning balance $ 6,865.9 $ 4,061.7 $ 5,372.4 $ 2,791.4 Less: Revenue recognized from beginning balance ( 1,715.0 ) ( 699.7 )"
+  },
+  "dr_end": {
+   "source": "Q",
+   "text": "Deferred revenue, ending balance $ 6,839.5"
+  },
+  "evalinv": {
+   "source": "Q",
+   "text": "The balance includes evaluation inventory totaling $ 874.3 million and $ 403.7 million as of September 30, 2026 and December 31, 2025, respectively."
+  },
+  "trials": {
+   "source": "Q",
+   "text": "This has resulted in increased customer trials and contracts with acceptance periods, and an increase in the volatility and magnitude of our evaluation inventory and product deferred revenue balances, which in turn may create variability in our revenue results on a quarterly and annual basis."
+  },
+  "pc": {
+   "source": "Q",
+   "text": "we had non-cancellable purchase commitments not recorded on our balance sheet of $ 11.4 billion, of which $ 9.3 billion have expected receipt dates within 12 months, and $ 2.1 billion have expected receipt dates greater than 12 months."
+  },
+  "pc_prev": {
+   "source": "Q1",
+   "text": "we had non-cancellable purchase commitments not recorded on our balance sheet of $ 9.7 billion, of which $ 9.4 billion have expected receipt dates within 12 months, and $ 0.3 billion have expected receipt dates greater than 12 months."
+  },
+  "tight": {
+   "source": "Q",
+   "text": "supply chain inflation and material scarcity, such as the tightening of supply conditions in the memory and silicon markets, have continued to put pressure on our gross margin."
+  },
+  "inv": {
+   "source": "R",
+   "text": "Cash and cash equivalents $ 2,288.1 $ 1,963.9 Marketable securities 12,070.9 8,779.1 Accounts receivable 2,327.8 1,886.9 Inventories 3,209.8 2,247.1"
+  },
+  "rev": {
+   "source": "R",
+   "text": "Revenue: Product $ 3,190.0 $ 1,911.7 $ 8,106.5 $ 5,481.2 Service 467.6 396.6 1,295.8 1,036.7 Total revenue 3,657.6 2,308.3"
+  },
+  "dr_b": {
+   "calc": "6839.5/100",
+   "of": [
+    "dr_end"
+   ],
+   "text": "68.40億ドル"
+  },
+  "dr_prev_b": {
+   "calc": "6865.9/100",
+   "of": [
+    "dr"
+   ],
+   "text": "68.66億ドル"
+  },
+  "dr_rec_b": {
+   "calc": "1715.0/100",
+   "of": [
+    "dr"
+   ],
+   "text": "17.15億ドル"
+  },
+  "dr_rec_ya_b": {
+   "calc": "699.7/100",
+   "of": [
+    "dr"
+   ],
+   "text": "7.00億ドル"
+  },
+  "eval_b": {
+   "calc": "874.3/100",
+   "of": [
+    "evalinv"
+   ],
+   "text": "8.74億ドル"
+  },
+  "eval_prev_b": {
+   "calc": "403.7/100",
+   "of": [
+    "evalinv"
+   ],
+   "text": "4.04億ドル"
+  },
+  "inv_b": {
+   "calc": "3209.8/100",
+   "of": [
+    "inv"
+   ],
+   "text": "32.10億ドル"
+  },
+  "prod_b": {
+   "calc": "3190.0/100",
+   "of": [
+    "rev"
+   ],
+   "text": "31.90億ドル"
+  },
+  "eps_hi": {
+   "calc": "1.30",
+   "of": [
+    "outlook"
+   ],
+   "text": "$1.30"
+  },
+  "cash_b": {
+   "calc": "(2288.1+12070.9)/100",
+   "of": [
+    "inv"
+   ],
+   "text": "143.59億ドル"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上は予想を大きく超過 部材も先回り",
+   "en": "A big beat, and parts bought ahead"
+  },
+  "bullets": [
+   {
+    "ja": "売上は会社の予想を10.8%上回り前年同期比の伸びは上場以来で最も高かった",
+    "en": "Revenue beat the outlook by 10.8%, with the fastest year-on-year growth since the IPO",
+    "cite": [
+     "calc",
+     "ipo"
+    ]
+   },
+   {
+    "ja": "繰延収益は68.66億ドルから68.40億ドルと増えず以前に出荷した分の受け入れが売上に含まれていると読める",
+    "en": "Deferred revenue did not grow, from $6.866B to $6.84B: revenue includes acceptance of earlier shipments",
+    "cite": [
+     "dr_b",
+     "dr_prev_b"
+    ]
+   },
+   {
+    "ja": "会社はメモリーと半導体の供給の締まりに備え12か月を超える先の部材まで押さえ始めた",
+    "en": "Facing tight memory and silicon supply, the company has started committing to parts more than a year out",
+    "cite": [
+     "tight",
+     "pc"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "上振れの中身",
+     "en": "Inside the beat"
+    },
+    "subtitle": {
+     "ja": "受け入れ待ちの出荷が売上に",
+     "en": "Shipments awaiting acceptance became revenue"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "繰延収益",
+       "en": "Deferred revenue"
+      },
+      "value": {
+       "ja": "68.40億ドル",
+       "en": "$6.84B"
+      },
+      "note": {
+       "ja": "前期末は68.66億ドル",
+       "en": "$6.866B a quarter ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "期首の繰延収益から売上になった額",
+       "en": "Recognized from the opening balance"
+      },
+      "value": {
+       "ja": "17.15億ドル",
+       "en": "$1.715B"
+      },
+      "note": {
+       "ja": "前年同期は7.00億ドル",
+       "en": "$0.70B a year ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "評価用の在庫",
+       "en": "Evaluation inventory"
+      },
+      "value": {
+       "ja": "8.74億ドル",
+       "en": "$874M"
+      },
+      "note": {
+       "ja": "2025年末は4.04億ドル",
+       "en": "$404M at end-2025"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社は顧客の試用と受け入れ期間つきの契約が増え売上が四半期ごとにぶれると書いている",
+      "en": "The company says more trials and acceptance clauses make revenue swing from quarter to quarter"
+     },
+     {
+      "ja": "次期に繰延収益が再び増え売上も見通しどおり伸びれば今期の上振れは新しい需要に支えられていると読める",
+      "en": "If deferred revenue grows again and revenue meets the outlook, this quarter’s beat rests on new demand"
+     }
+    ],
+    "cite": [
+     "dr_b",
+     "dr_prev_b",
+     "dr_rec_b",
+     "dr_rec_ya_b",
+     "eval_b",
+     "eval_prev_b",
+     "trials",
+     "evalinv"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "部材を先まで押さえ始めた",
+     "en": "Parts secured further ahead"
+    },
+    "subtitle": {
+     "ja": "メモリーと半導体の供給の締まりに備える",
+     "en": "Preparing for tight memory and silicon supply"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "前期末",
+       "en": "A quarter ago"
+      },
+      "value": {
+       "ja": "97億ドル",
+       "en": "$9.7B"
+      },
+      "note": {
+       "ja": "解約できない購入契約",
+       "en": "Non-cancellable purchase commitments"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "12か月を超える分",
+         "en": "Beyond twelve months"
+        },
+        "value": {
+         "ja": "3億ドル",
+         "en": "$0.3B"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "ほぼ12か月以内",
+       "en": "Mostly within twelve months"
+      },
+      "tone": "neutral"
+     },
+     {
+      "title": {
+       "ja": "今期末",
+       "en": "This quarter"
+      },
+      "value": {
+       "ja": "114億ドル",
+       "en": "$11.4B"
+      },
+      "note": {
+       "ja": "在庫は32.10億ドル",
+       "en": "Inventory $3.21B"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "12か月を超える分",
+         "en": "Beyond twelve months"
+        },
+        "value": {
+         "ja": "21億ドル",
+         "en": "$2.1B"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "先回りの確保",
+       "en": "Securing ahead"
+      },
+      "tone": "up"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "売上の伸びが続いたまま在庫が増えるなら先回りの確保が出荷を支えていると読める",
+      "en": "If inventory rises while revenue keeps growing, buying ahead is supporting shipments"
+     },
+     {
+      "ja": "売上の伸びが止まって在庫と購入契約だけが増え続けるなら部材の確保が需要より先に進んだと読める",
+      "en": "If revenue stalls while inventory and commitments keep rising, buying has run ahead of demand"
+     }
+    ],
+    "cite": [
+     "pc",
+     "pc_prev",
+     "tight",
+     "inv",
+     "inv_b"
+    ]
+   }
+  ],
+  "mix": {
+   "readings": [
+    {
+     "ja": "伸びのほとんどはスイッチなどの製品で製品の売上は31.90億ドルだった",
+     "en": "Nearly all growth came from products such as switches; product revenue was $3.19B"
+    }
+   ],
+   "cite": [
+    "rev",
+    "prod_b"
+   ]
+  },
+  "cycle": {
+   "title": {
+    "ja": "来年に向けたシクリカル",
+    "en": "The cycle into next year"
+   },
+   "subtitle": {
+    "ja": "伸びの鈍化と設備投資と在庫を見る",
+    "en": "Watch slowing growth, capital spending and inventory"
+   },
+   "readings": [
+    {
+     "ja": "次期の見通しは前期比+8.0%だが上振れが続く会社で見通しの伸びがそのまま実績になるとは限らないと読める",
+     "en": "The outlook is +8.0%, but for a company that keeps beating, the outlook may not be the outcome"
+    },
+    {
+     "ja": "会社は部材の値上がりが粗利益率を押し下げ続けていると書いており粗利益率が下がり始めたらその影響が出た合図と読める",
+     "en": "The company says component inflation keeps pressing on gross margin; a falling margin would show it"
+    }
+   ],
+   "cite": [
+    "calc",
+    "tight"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "無借金で現金を積み上げ自社株買いは止めている",
+    "en": "Debt-free, cash piling up, buybacks paused"
+   },
+   "notes": [],
+   "readings": [
+    {
+     "ja": "現金と有価証券は143.59億ドルで還元より部材の先回り確保と建物に振り向けていると読める",
+     "en": "Cash and securities are $14,359M; the company is putting it into parts and buildings rather than returns"
+    }
+   ],
+   "cite": [
+    "cash_b"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が39億ドル〜40億ドル",
+      "en": "Next quarter’s revenue lands within $3.9B–$4.0B"
+     },
+     {
+      "ja": "調整後EPSが1.26ドル〜1.30ドル",
+      "en": "Adjusted EPS lands within $1.26–$1.30"
+     }
+    ],
+    "reading": {
+     "ja": "上振れは一服するが受け入れ待ちの案件が計画どおり売上に変わっていると読める",
+     "en": "The beat pauses while pending acceptances turn into revenue as planned"
+    },
+    "cite": [
+     "outlook",
+     "calc",
+     "eps_hi"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が40億ドルを超える",
+      "en": "Revenue tops $4.0B"
+     },
+     {
+      "ja": "繰延収益が今期末の68.40億ドルから再び増える",
+      "en": "Deferred revenue grows again from $6.84B"
+     }
+    ],
+    "reading": {
+     "ja": "新しい受注が売上と繰延収益の両方を押し上げていると読める",
+     "en": "New orders are lifting both revenue and deferred revenue"
+    },
+    "cite": [
+     "outlook",
+     "dr_b",
+     "calc"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "売上が中央値の39.5億ドルを下回る",
+      "en": "Revenue falls short of the $3.95B midpoint"
+     },
+     {
+      "ja": "繰延収益が減る",
+      "en": "Deferred revenue falls"
+     }
+    ],
+    "reading": {
+     "ja": "上半期に積み上がった受け入れ待ちを取り崩して売上を作っていたという見方に切り替える",
+     "en": "Switch to the reading that revenue drew down the pending acceptances built in the first half"
+    },
+    "cite": [
+     "calc"
+    ]
+   }
+  ]
+ }
+}

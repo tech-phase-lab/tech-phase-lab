@@ -1,0 +1,444 @@
+{
+ "ticker": "PLTR",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Palantir Q3 2026 (draft of Dec 18, independently number-checked). Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000045/a2026q3ex991pressrelease.htm",
+   "title": "Palantir Q3 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/PLTR/a2026q3ex991pressrelease.txt.gz"
+  },
+  {
+   "key": "R2",
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000039/a2026q2ex991pressrelease.htm",
+   "title": "Palantir Q2 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/PLTR/a2026q2ex991pressrelease.txt.gz"
+  }
+ ],
+ "quotes": {
+  "high": {
+   "source": "R",
+   "text": "U.S. revenue grew 119% year-over-year and 23% quarter-over-quarter to $1.937 billion ◦ U.S. commercial revenue grew 148% year-over-year and 29% quarter-over-quarter to $984 million ◦ U.S. government revenue grew 96% year-over-year and 18% quarter-over-quarter to $953 million • Revenue grew 96% year-over-year and 20% quarter-over-quarter to $2.313 billion"
+  },
+  "first": {
+   "source": "R",
+   "text": "U.S. commercial revenue surpassed U.S. government revenue for the first time ever"
+  },
+  "tcv": {
+   "source": "R",
+   "text": "Closed total contract value (\"TCV\") of $2.918 billion, up 6% year-over-year ◦ Closed $1.463 billion of U.S. commercial TCV, up 11% year-over-year • U.S. commercial remaining deal value (\"RDV\") of $6.517 billion, up 79% year-over-year and 4% quarter-over-quarter"
+  },
+  "tcv_prev": {
+   "source": "R2",
+   "text": "Closed total contract value (\"TCV\") of $3.373 billion, up 49% year-over-year ◦ Closed a record-setting $2.132 billion of U.S. commercial TCV, up 153% year-over-year • U.S. commercial remaining deal value (\"RDV\") of $6.238 billion, up 124% year-over-year and 27% quarter-over-quarter"
+  },
+  "prev": {
+   "source": "R2",
+   "text": "U.S. commercial revenue grew 149% year-over-year and 28% quarter-over-quarter to $764 million ◦ U.S. government revenue grew 90% year-over-year and 18% quarter-over-quarter to $809 million • Revenue grew 93% year-over-year and 19% quarter-over-quarter to $1.935 billion"
+  },
+  "outlook": {
+   "source": "R",
+   "text": "For Q4 2026, we expect: • Revenue of between $2.649 - $2.653 billion."
+  },
+  "cash": {
+   "source": "R",
+   "text": "Cash from Operations $ 1,204,570 52 % Adjusted Free Cash Flow $ 1,216,077 53 %"
+  },
+  "com_share": {
+   "calc": "(984-764)/(2.313*1000-1.935*1000)*100",
+   "of": [
+    "high",
+    "prev"
+   ],
+   "text": "58% of the revenue increase"
+  },
+  "tcv_x": {
+   "calc": "2.918/2.313",
+   "of": [
+    "tcv",
+    "high"
+   ],
+   "text": "1.26 times revenue"
+  },
+  "tcv_x_prev": {
+   "calc": "3.373/1.935",
+   "of": [
+    "tcv_prev",
+    "prev"
+   ],
+   "text": "1.74 times revenue last quarter"
+  },
+  "lo": {
+   "calc": "2.649",
+   "of": [
+    "outlook"
+   ],
+   "text": "$2.649 billion"
+  },
+  "hi": {
+   "calc": "2.653",
+   "of": [
+    "outlook"
+   ],
+   "text": "$2.653 billion"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上は予想超え 新規契約の伸びは鈍化",
+   "en": "Revenue beat; new contracts slowed"
+  },
+  "bullets": [
+   {
+    "ja": "売上の増加分の約58%を米国の民間企業向けが生み初めて米国の政府向けを上回った",
+    "en": "About 58% of the revenue increase came from U.S. commercial, which passed U.S. government for the first time",
+    "cite": [
+     "com_share",
+     "first"
+    ]
+   },
+   {
+    "ja": "今期に結んだ契約の総額は29.18億ドルで前年同期比+6%にとどまり売上の伸びに追いついていない",
+    "en": "Total contract value closed was $2.918B, up only 6%, lagging revenue growth",
+    "cite": [
+     "tcv"
+    ]
+   },
+   {
+    "ja": "米国の民間企業向けの残りの契約額は前期比+4%で前期の+27%から大きく鈍った",
+    "en": "U.S. commercial remaining deal value grew 4% on the quarter, down from 27% last quarter",
+    "cite": [
+     "tcv",
+     "tcv_prev"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "売上と契約の伸びのずれ",
+     "en": "Revenue versus contracts"
+    },
+    "subtitle": {
+     "ja": "売上は加速 契約の積み上がりは減速",
+     "en": "Revenue accelerates; contract build-up slows"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "前期",
+       "en": "Last quarter"
+      },
+      "value": {
+       "ja": "33.73億ドル",
+       "en": "$3.373B"
+      },
+      "note": {
+       "ja": "契約の総額",
+       "en": "total contract value"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "売上に対する倍率",
+         "en": "Times revenue"
+        },
+        "value": {
+         "ja": "1.74倍",
+         "en": "1.74 times"
+        },
+        "tone": "neutral"
+       },
+       {
+        "label": {
+         "ja": "残りの契約額の前期比",
+         "en": "Remaining deal value, quarter on quarter"
+        },
+        "value": {
+         "ja": "+27%",
+         "en": "+27%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "積み上がりが速い",
+       "en": "Fast build-up"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "今期",
+       "en": "This quarter"
+      },
+      "value": {
+       "ja": "29.18億ドル",
+       "en": "$2.918B"
+      },
+      "note": {
+       "ja": "契約の総額",
+       "en": "total contract value"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "売上に対する倍率",
+         "en": "Times revenue"
+        },
+        "value": {
+         "ja": "1.26倍",
+         "en": "1.26 times"
+        },
+        "tone": "down"
+       },
+       {
+        "label": {
+         "ja": "残りの契約額の前期比",
+         "en": "Remaining deal value, quarter on quarter"
+        },
+        "value": {
+         "ja": "+4%",
+         "en": "+4%"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "積み上がりが鈍る",
+       "en": "Build-up slows"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "売上は伸びているのにまだ売上になっていない契約の残りはほとんど増えておらず先の売上の積み上げが細り始めたと読める",
+      "en": "Revenue grows while unrecognized contracts barely rise: the pipeline of future revenue is thinning"
+     },
+     {
+      "ja": "次期に残りの契約額の前期比が前期の+27%に近づけば今期の鈍化は大型契約の時期のずれだったと読める",
+      "en": "If remaining deal value growth moves back toward last quarter’s 27%, this was deal timing"
+     }
+    ],
+    "cite": [
+     "tcv",
+     "tcv_prev",
+     "tcv_x",
+     "tcv_x_prev"
+    ]
+   },
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "米国の民間と政府",
+     "en": "U.S. commercial and government"
+    },
+    "subtitle": {
+     "ja": "同じ米国でも伸び方が違う",
+     "en": "Different growth within the U.S."
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "米国の民間企業向け",
+       "en": "U.S. commercial"
+      },
+      "value": {
+       "ja": "9.84億ドル",
+       "en": "$984M"
+      },
+      "note": {
+       "ja": "前年同期比 +148%",
+       "en": "+148% year over year"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期比",
+         "en": "From last quarter"
+        },
+        "value": {
+         "ja": "+29%",
+         "en": "+29%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "伸びは最大",
+       "en": "Fastest growth"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "米国の政府向け",
+       "en": "U.S. government"
+      },
+      "value": {
+       "ja": "9.53億ドル",
+       "en": "$953M"
+      },
+      "note": {
+       "ja": "前年同期比 +96%",
+       "en": "+96% year over year"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前期比",
+         "en": "From last quarter"
+        },
+        "value": {
+         "ja": "+18%",
+         "en": "+18%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "伸びは安定",
+       "en": "Steady growth"
+      },
+      "tone": "neutral"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "民間企業向けは先の売上の手がかりが開示されていて今期はその伸びが鈍った",
+      "en": "U.S. commercial discloses forward indicators, and they slowed this quarter"
+     }
+    ],
+    "cite": [
+     "high"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "来年に向けたシクリカル",
+    "en": "The cycle into next year"
+   },
+   "subtitle": {
+    "ja": "売上と契約と利益を見る",
+    "en": "Watch revenue, contracts and profit"
+   },
+   "readings": [
+    {
+     "ja": "次期の見通しは前期比+14.6%で売上の伸びはなお高いと読める",
+     "en": "The outlook is +14.6%: revenue growth remains high"
+    },
+    {
+     "ja": "残りの契約額の伸びが次期も+4%前後にとどまれば売上の伸びが先々鈍る側に傾くと読める",
+     "en": "If remaining deal value growth stays near 4% again, revenue growth tilts lower ahead"
+    }
+   ],
+   "cite": [
+    "calc",
+    "tcv"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "売上の半分を現金に",
+    "en": "Half of revenue becomes cash"
+   },
+   "notes": [
+    {
+     "key": "freeCashFlow",
+     "note": {
+      "ja": "売上の53%",
+      "en": "53% of revenue"
+     }
+    }
+   ],
+   "readings": [
+    {
+     "ja": "営業キャッシュフローは売上の52%で利益がそのまま現金になる形が続いていると読める",
+     "en": "Operating cash flow was 52% of revenue: profit keeps turning straight into cash"
+    }
+   ],
+   "cite": [
+    "cash"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が26.49億ドル〜26.53億ドル前後",
+      "en": "Next quarter’s revenue lands around $2.649B–$2.653B"
+     },
+     {
+      "ja": "残りの契約額が65.17億ドルから増える",
+      "en": "Remaining deal value rises from $6.517B"
+     }
+    ],
+    "reading": {
+     "ja": "売上の伸びが続き契約の積み上がりも保たれていると読める",
+     "en": "Revenue keeps growing and the contract build-up holds"
+    },
+    "cite": [
+     "outlook",
+     "hi",
+     "lo",
+     "tcv"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が26.53億ドルを上回る",
+      "en": "Revenue tops $2.653B"
+     },
+     {
+      "ja": "残りの契約額の前期比が前期の+27%に近づく",
+      "en": "Remaining deal value growth moves back toward 27%"
+     }
+    ],
+    "reading": {
+     "ja": "今期の契約の鈍化は時期のずれで勢いは続いていると読める",
+     "en": "This quarter’s contract slowdown was timing; momentum continues"
+    },
+    "cite": [
+     "outlook",
+     "hi",
+     "tcv",
+     "tcv_prev"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "残りの契約額の前期比が次期も+4%前後",
+      "en": "Remaining deal value growth stays near 4%"
+     },
+     {
+      "ja": "契約の総額が売上を下回る",
+      "en": "Contract value closed falls below revenue"
+     }
+    ],
+    "reading": {
+     "ja": "売上の伸びが先々鈍るという見方に切り替える",
+     "en": "Switch to the reading that revenue growth will slow ahead"
+    },
+    "cite": [
+     "tcv"
+    ]
+   }
+  ]
+ }
+}

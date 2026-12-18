@@ -1,0 +1,442 @@
+{
+ "ticker": "MSFT",
+ "period": "Q1 FY2027",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Microsoft Q1 FY2027 (draft of Dec 18, independently number-checked). Microsoft gives its outlook on the call, which was not available; no outlook comparison is made. Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526436122/msft-ex99_1.htm",
+   "title": "Microsoft Q1 FY2027 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/MSFT/000119312526436122-msft-ex99_1.txt.gz"
+  },
+  {
+   "key": "R4",
+   "url": "https://www.sec.gov/Archives/edgar/data/789019/000119312526323632/msft-ex99_1.htm",
+   "title": "Microsoft Q4 FY2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/MSFT/000119312526323632-msft-ex99_1.txt.gz"
+  }
+ ],
+ "quotes": {
+  "prod": {
+   "source": "R",
+   "text": "Azure $33,165 $22,384 Microsoft 365 cloud 27,778 23,694 Productivity and server licensing 8,407 8,678 Search and advertising 6,554 5,942 XBOX 5,379 5,508 Industry solutions 5,337 4,894 Windows OEM and devices 3,551 4,551"
+  },
+  "is": {
+   "source": "R",
+   "text": "Total revenue 92,279 77,673 Cost of revenue: Product 2,471 2,922 Service and other 27,249 21,121 Total cost of revenue 29,720 24,043 Gross margin 62,559 53,630 Research and development 9,047 8,146 Sales and marketing 5,716 5,717 General and administrative 1,881 1,806 Operating income 45,915 37,961"
+  },
+  "high": {
+   "source": "R",
+   "text": "Commercial remaining performance obligation increased 73% to $677 billion • Microsoft Cloud revenue was $63.9 billion and increased 30% (up 31% in constant currency) • Azure revenue increased 48% • Microsoft 365 commercial cloud revenue increased 18% (up 19% in constant currency) on an adjusted basis"
+  },
+  "rpo_prev": {
+   "source": "R4",
+   "text": "commercial remaining performance obligation increased 84% to $678 billion."
+  },
+  "beat": {
+   "source": "R",
+   "text": "Results exceeded expectations across revenue, operating income, and earnings per share."
+  },
+  "oem": {
+   "source": "R",
+   "text": "Windows OEM and Devices revenue decreased 22%"
+  },
+  "cf": {
+   "source": "R",
+   "text": "Net cash from operations 58,000 45,057"
+  },
+  "capex": {
+   "source": "R",
+   "text": "Additions to property and equipment (39,367) (19,394)"
+  },
+  "az_share": {
+   "calc": "(33165-22384)/(92279-77673)*100",
+   "of": [
+    "prod",
+    "is"
+   ],
+   "text": "74% of the year-on-year revenue increase"
+  },
+  "az_b": {
+   "calc": "33165/100",
+   "of": [
+    "prod"
+   ],
+   "text": "331.7億ドル"
+  },
+  "m365_b": {
+   "calc": "27778/100",
+   "of": [
+    "prod"
+   ],
+   "text": "277.8億ドル"
+  },
+  "az_mix": {
+   "calc": "33165/92279*100",
+   "of": [
+    "prod",
+    "is"
+   ],
+   "text": "35.9% of revenue"
+  },
+  "m365_mix": {
+   "calc": "27778/92279*100",
+   "of": [
+    "prod",
+    "is"
+   ],
+   "text": "30.1% of revenue"
+  },
+  "om": {
+   "calc": "45915/92279*100",
+   "of": [
+    "is"
+   ],
+   "text": "49.8% operating margin"
+  },
+  "om_ya": {
+   "calc": "37961/77673*100",
+   "of": [
+    "is"
+   ],
+   "text": "48.9% a year ago"
+  },
+  "yoy": {
+   "calc": "92279/77673*100-100",
+   "of": [
+    "is"
+   ],
+   "text": "+18.8% year over year"
+  },
+  "capex_share": {
+   "calc": "39367/92279*100",
+   "of": [
+    "capex",
+    "is"
+   ],
+   "text": "42.7% of revenue"
+  },
+  "capex_b": {
+   "calc": "39367/100",
+   "of": [
+    "capex"
+   ],
+   "text": "393.7億ドル"
+  },
+  "ocf_b": {
+   "calc": "58000/100",
+   "of": [
+    "cf"
+   ],
+   "text": "580.0億ドル"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "増収の大半はアジュール 利益率も上昇",
+   "en": "Azure drove most growth; margin rose"
+  },
+  "bullets": [
+   {
+    "ja": "前年同期からの増収の約74%をアジュールが生みパソコン向けのウィンドウズの22%減を補った",
+    "en": "Azure produced about 74% of the year-on-year increase, offsetting a 22% fall in Windows OEM and devices",
+    "cite": [
+     "az_share",
+     "oem"
+    ]
+   },
+   {
+    "ja": "営業利益率は49.8%で前年同期の48.9%を上回り会社は売上と営業利益とEPSのすべてで見込みを上回ったとした",
+    "en": "Operating margin was 49.8%, above 48.9% a year ago; the company said results beat expectations on revenue, operating income and EPS",
+    "cite": [
+     "om",
+     "om_ya",
+     "beat"
+    ]
+   },
+   {
+    "ja": "設備の購入は393.7億ドルで売上の42.7%に達し受注残は前期末とほぼ同じ水準だった",
+    "en": "Capital spending of $39.37B reached 42.7% of revenue, and backlog was about flat on the quarter",
+    "cite": [
+     "capex_b",
+     "capex_share",
+     "high",
+     "rpo_prev"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "アジュールとマイクロソフト365",
+     "en": "Azure and Microsoft 365"
+    },
+    "subtitle": {
+     "ja": "同じクラウドでも伸び方が違う",
+     "en": "Two clouds, two growth rates"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "アジュール",
+       "en": "Azure"
+      },
+      "value": {
+       "ja": "331.7億ドル",
+       "en": "$33.17B"
+      },
+      "note": {
+       "ja": "売上の35.9%",
+       "en": "35.9% of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前年同期比",
+         "en": "Year over year"
+        },
+        "value": {
+         "ja": "+48%",
+         "en": "+48%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "伸びの中心",
+       "en": "The growth centre"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "マイクロソフト365",
+       "en": "Microsoft 365 cloud"
+      },
+      "value": {
+       "ja": "277.8億ドル",
+       "en": "$27.78B"
+      },
+      "note": {
+       "ja": "売上の30.1%",
+       "en": "30.1% of revenue"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "前年同期比 法人向け",
+         "en": "Commercial, year over year"
+        },
+        "value": {
+         "ja": "+18%",
+         "en": "+18%"
+        },
+        "tone": "up"
+       }
+      ],
+      "verdict": {
+       "ja": "安定した伸び",
+       "en": "Steady growth"
+      },
+      "tone": "neutral"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "会社全体の伸びのほとんどがアジュールの伸びで決まる形になったと読める",
+      "en": "The company’s growth now rests mostly on Azure"
+     },
+     {
+      "ja": "アジュールの前年同期比が今期の+48%から大きく下がれば会社全体の伸びも鈍る側に傾くと読める",
+      "en": "If Azure growth falls well below this quarter’s 48%, overall growth tilts lower"
+     }
+    ],
+    "cite": [
+     "az_b",
+     "m365_b",
+     "az_mix",
+     "m365_mix",
+     "high"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "受注残は高水準で横ばい",
+     "en": "Backlog high but flat"
+    },
+    "subtitle": {
+     "ja": "契約の積み上がりは一服",
+     "en": "Contract build-up pauses"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "法人向けの受注残",
+       "en": "Commercial remaining performance obligation"
+      },
+      "value": {
+       "ja": "6,770億ドル",
+       "en": "$677B"
+      },
+      "note": {
+       "ja": "前期末は6,780億ドル",
+       "en": "$678B a quarter ago"
+      }
+     },
+     {
+      "label": {
+       "ja": "マイクロソフトクラウドの売上",
+       "en": "Microsoft Cloud revenue"
+      },
+      "value": {
+       "ja": "639億ドル",
+       "en": "$63.9B"
+      },
+      "note": {
+       "ja": "前年同期比 +30%",
+       "en": "+30% year over year"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "受注残は前年同期比+73%の水準だが今期は前期末からわずかに減り売上で消化した分を新しい契約で埋めきれなかった形と読める",
+      "en": "Backlog is far above a year ago but dipped on the quarter: new contracts did not fully replace what was recognized"
+     },
+     {
+      "ja": "次期も受注残が前期末を下回れば大型契約に頼った積み上がりが一巡した側に傾くと読める",
+      "en": "If backlog falls again next quarter, the large-contract build-up has run its course"
+     }
+    ],
+    "cite": [
+     "high",
+     "rpo_prev"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "今年度のシクリカル",
+    "en": "This year’s cycle"
+   },
+   "subtitle": {
+    "ja": "伸びと設備投資と受注残を見る",
+    "en": "Watch growth, capital spending and backlog"
+   },
+   "readings": [
+    {
+     "ja": "売上の前年同期比は+18.8%で前期比のでこぼこは年度末に売上が膨らむ季節の波と読める",
+     "en": "Revenue grew 18.8% year over year; the quarter-to-quarter swings are the fiscal year-end season"
+    },
+    {
+     "ja": "設備の購入が売上の42.7%前後のまま受注残が増えなければ投資が需要に先行し始めた合図と読める",
+     "en": "If capital spending stays near 42.7% of revenue while backlog stalls, investment is running ahead of demand"
+    }
+   ],
+   "cite": [
+    "yoy",
+    "capex_share"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "営業キャッシュフローの大半を設備に",
+    "en": "Most operating cash flow goes to equipment"
+   },
+   "notes": [
+    {
+     "key": "operating",
+     "note": {
+      "ja": "580.0億ドル",
+      "en": "$58.0B"
+     }
+    }
+   ],
+   "readings": [
+    {
+     "ja": "営業キャッシュフロー580.0億ドルのうち393.7億ドルを設備の購入に使った",
+     "en": "Of $58.0B in operating cash flow, $39.37B went to equipment"
+    }
+   ],
+   "cite": [
+    "cf",
+    "capex_b",
+    "ocf_b"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "売上の前年同期比が+18.8%前後を保つ",
+      "en": "Revenue growth holds near 18.8%"
+     },
+     {
+      "ja": "アジュールの伸びが+48%前後を保つ",
+      "en": "Azure growth holds near 48%"
+     }
+    ],
+    "reading": {
+     "ja": "アジュールが会社全体の伸びを引っ張る構図が続いていると読める",
+     "en": "Azure keeps carrying the company’s growth"
+    },
+    "cite": [
+     "yoy",
+     "high"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "受注残が6,770億ドルから再び増える",
+      "en": "Backlog grows again from $677B"
+     },
+     {
+      "ja": "営業利益率が49.8%を上回る",
+      "en": "Operating margin tops 49.8%"
+     }
+    ],
+    "reading": {
+     "ja": "大型契約の積み上がりが再開し投資の回収も進んでいると読める",
+     "en": "Large contracts are building again and investment is paying back"
+    },
+    "cite": [
+     "high",
+     "om"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "売上の前年同期比が+18.8%から大きく下がる",
+      "en": "Revenue growth falls well below 18.8%"
+     },
+     {
+      "ja": "受注残が二四半期続けて減る",
+      "en": "Backlog falls for a second quarter"
+     }
+    ],
+    "reading": {
+     "ja": "季節の波ではなく伸びそのものが鈍ったという見方に切り替える",
+     "en": "Switch to the reading that growth itself has slowed, not just the season"
+    },
+    "cite": [
+     "yoy",
+     "high"
+    ]
+   }
+  ]
+ }
+}

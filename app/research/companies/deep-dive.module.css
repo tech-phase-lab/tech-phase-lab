@@ -141,7 +141,8 @@
 .bandRow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 16px;font-size:13px}
 .bandRow+.bandRow{margin-top:10px;padding-top:10px;border-top:1px solid #243049}
 .bandRow b{color:#fff}
-.bandTags{display:flex;flex-wrap:wrap;gap:8px 14px}
+/* the estimates stay one group: on a narrow line they go under the title together, never one by one (owner, Dec 18) */
+.bandTags{display:grid;grid-auto-flow:column;grid-auto-columns:max-content;gap:8px 14px}
 .bandTags span,.price{display:inline-flex;align-items:center;gap:6px}
 .bandRow em{font-style:normal;color:var(--muted)}
 .price{margin-left:auto;font:600 13.5px var(--font-geist-sans),"Noto Sans JP",sans-serif}
@@ -168,8 +169,10 @@
   .cashWide>div:first-child{border-top:0;padding-top:0}
   .cashWide p{display:flex}
   .bandRow{display:block}
-  .bandTags{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}
-  .bandTags span{flex-direction:column;align-items:flex-start;gap:4px}
+  /* phones: one equal column per estimate (up to three a row), each label above its value, all aligned */
+  .bandTags{grid-auto-flow:row;grid-template-columns:repeat(var(--n,3),minmax(0,1fr));gap:10px 8px;margin-top:10px}
+  .bandTags span{flex-direction:column;align-items:flex-start;gap:5px;min-width:0}
+  .bandTags em{word-break:keep-all}
   .price{margin:8px 0 0;flex-wrap:wrap}
   .card{padding:16px 14px 14px}
 }

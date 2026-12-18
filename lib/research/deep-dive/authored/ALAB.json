@@ -1,0 +1,373 @@
+{
+ "ticker": "ALAB",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Astera Labs Q3 2026 (draft of Dec 18, independently number-checked). Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000044/q326exhibit991.htm",
+   "title": "Astera Labs Q3 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/ALAB/q326exhibit991.txt.gz"
+  },
+  {
+   "key": "Q",
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000045/alab-20260930.htm",
+   "title": "Astera Labs Q3 2026 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/ALAB/alab-20260930.txt.gz"
+  },
+  {
+   "key": "Q1",
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000035/alab-20260630.htm",
+   "title": "Astera Labs Q2 2026 quarterly report (SEC 10-Q)",
+   "fixture": "tests/fixtures/deep-dive-sources/ALAB/alab-20260630.txt.gz"
+  },
+  {
+   "key": "R1",
+   "url": "https://www.sec.gov/Archives/edgar/data/1736297/000173629726000033/q226exhibit991.htm",
+   "title": "Astera Labs Q2 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/ALAB/q226exhibit991.txt.gz"
+  }
+ ],
+ "quotes": {
+  "head": {
+   "source": "R",
+   "text": "Record quarterly revenue of $584.9 million, up 49% QoQ and up 154% year-over-year • Scorpio™ fabric switches became the company's largest product family, led by volume production of the Scorpio X-Series 320-lane fabric switch"
+  },
+  "ceo": {
+   "source": "R",
+   "text": "position us to strongly grow our dollar content per accelerator and further increase our total market opportunity."
+  },
+  "ng": {
+   "source": "R",
+   "text": "Non-GAAP gross margin of 72.4% • Non-GAAP operating income of $261.6 million • Non-GAAP operating margin of 44.7%"
+  },
+  "outlook": {
+   "source": "R",
+   "text": "Non-GAAP gross margin of approximately 72% • Non-GAAP operating expenses within a range of approximately $194 million to $200 million"
+  },
+  "rev_range": {
+   "source": "R",
+   "text": "Revenue within a range of $730 million to $750 million"
+  },
+  "cust": {
+   "source": "Q",
+   "text": "Customer A 53 % 23 % 40 % 21 % Customer B 14 % 24 % 18 % 14 % Customer C 10 % 10 % 14 % 15 %"
+  },
+  "cust_prev": {
+   "source": "Q1",
+   "text": "Customer A 29 % 27 % 29 % 20 % Customer B 25 % * 21 % *"
+  },
+  "partners": {
+   "source": "Q",
+   "text": "Certain of the customers listed above are manufacturing partners that purchase the Company's products on behalf of the Company's end customers."
+  },
+  "rev": {
+   "source": "Q",
+   "text": "Total $ 584,899 $ 230,575 $ 1,285,660 $ 581,942"
+  },
+  "rev_prev": {
+   "source": "Q1",
+   "text": "Total $ 392,400 $ 191,925 $ 700,761 $ 351,367"
+  },
+  "inv": {
+   "source": "R",
+   "text": "Accounts receivable, net 284,253 83,202 Inventory 200,893 58,979"
+  },
+  "inv_prev": {
+   "source": "R1",
+   "text": "Accounts receivable, net 192,469 83,202 Inventory 113,781 58,979"
+  },
+  "a_share": {
+   "calc": "(584899*53/100-392400*29/100)/(584899-392400)*100",
+   "of": [
+    "cust",
+    "cust_prev",
+    "rev",
+    "rev_prev"
+   ],
+   "text": "102% of the revenue increase came from customer A"
+  },
+  "a_b": {
+   "calc": "584899*53/100/1000/100",
+   "of": [
+    "cust",
+    "rev"
+   ],
+   "text": "3.10億ドル"
+  },
+  "a_prev_b": {
+   "calc": "392400*29/100/1000/100",
+   "of": [
+    "cust_prev",
+    "rev_prev"
+   ],
+   "text": "1.14億ドル"
+  },
+  "inv_b": {
+   "calc": "200893/1000/100",
+   "of": [
+    "inv"
+   ],
+   "text": "2.01億ドル"
+  },
+  "inv_prev_b": {
+   "calc": "113781/1000/100",
+   "of": [
+    "inv_prev"
+   ],
+   "text": "1.14億ドル"
+  },
+  "mid": {
+   "calc": "(730+750)/2",
+   "of": [
+    "rev_range"
+   ],
+   "text": "$740 million"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "売上は予想を大きく超過 主役はスイッチ",
+   "en": "A big beat, led by switches"
+  },
+  "bullets": [
+   {
+    "ja": "売上は前期比+49.1%伸びスイッチ製品が初めて最大の製品群になった",
+    "en": "Revenue rose 49.1% and fabric switches became the largest product family for the first time",
+    "cite": [
+     "calc",
+     "head"
+    ]
+   },
+   {
+    "ja": "最大顧客の比率は前期の29%から53%に上がり増えた売上はほぼすべてこの顧客からだった",
+    "en": "The largest customer rose from 29% to 53% of revenue; nearly all of the increase came from it",
+    "cite": [
+     "cust",
+     "cust_prev",
+     "a_share"
+    ]
+   },
+   {
+    "ja": "製品の中心が大きなスイッチやモジュールに移り調整後粗利益率は72.4%で次期も約72%の見通し",
+    "en": "As the mix shifts to larger switches and modules, adjusted gross margin was 72.4% and is guided to about 72%",
+    "cite": [
+     "ng",
+     "outlook"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "最大顧客が増加分のほぼすべて",
+     "en": "One customer drove nearly all of the increase"
+    },
+    "subtitle": {
+     "ja": "最大顧客の比率が29%から53%に",
+     "en": "The largest customer went from 29% to 53%"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "前期",
+       "en": "Last quarter"
+      },
+      "value": {
+       "ja": "約1.14億ドル",
+       "en": "about $114M"
+      },
+      "note": {
+       "ja": "顧客Aは売上の29%",
+       "en": "customer A at 29% of revenue"
+      },
+      "rows": [],
+      "verdict": {
+       "ja": "複数の大口顧客",
+       "en": "Several large customers"
+      },
+      "tone": "neutral"
+     },
+     {
+      "title": {
+       "ja": "今期",
+       "en": "This quarter"
+      },
+      "value": {
+       "ja": "約3.10億ドル",
+       "en": "about $310M"
+      },
+      "note": {
+       "ja": "顧客Aは売上の53%",
+       "en": "customer A at 53% of revenue"
+      },
+      "rows": [],
+      "verdict": {
+       "ja": "最大顧客に集中",
+       "en": "Concentrated in one"
+      },
+      "tone": "up"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "表の顧客の一部は最終顧客に代わって製品を買う製造委託先と会社は注記している",
+      "en": "The company notes some listed customers are manufacturing partners buying for end customers"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "今期の伸びは最大顧客の大型の立ち上がりと言ってよく伸びの勢いと同時に依存も強まったと読める",
+      "en": "This quarter’s growth is one large ramp; momentum and dependence rose together"
+     },
+     {
+      "ja": "次期にほかの顧客の売上が増え始めれば伸びが複数の顧客に広がり始めたと読める",
+      "en": "If other customers’ revenue starts to grow next quarter, growth is broadening"
+     }
+    ],
+    "cite": [
+     "cust",
+     "cust_prev",
+     "a_b",
+     "a_prev_b",
+     "a_share",
+     "partners"
+    ]
+   },
+   {
+    "kind": "bullets",
+    "title": {
+     "ja": "製品の中心がスイッチとモジュールへ",
+     "en": "The mix moves to switches and modules"
+    },
+    "subtitle": {
+     "ja": "売上は増えるが粗利益率は下がる構図",
+     "en": "Revenue up, gross margin down"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [],
+    "bullets": [
+     {
+      "ja": "調整後粗利益率は72.4%で次期の見通しは約72%",
+      "en": "Adjusted gross margin was 72.4%, with about 72% guided next quarter"
+     },
+     {
+      "ja": "調整後営業利益率は44.7%だった",
+      "en": "Adjusted operating margin was 44.7%"
+     },
+     {
+      "ja": "会社は製品の広がりでアクセラレーターあたりの金額を大きく増やせるとしている",
+      "en": "The company says its wider portfolio can strongly raise dollar content per accelerator"
+     }
+    ],
+    "readings": [
+     {
+      "ja": "次期に粗利益率が約72%で止まり営業利益率が44.7%付近を保てば製品構成の変化を経費の効率で吸収できていると読める",
+      "en": "If margin holds near 72% and operating margin near 44.7%, cost efficiency is absorbing the mix shift"
+     }
+    ],
+    "cite": [
+     "ng",
+     "outlook",
+     "ceo",
+     "head"
+    ]
+   }
+  ],
+  "cycle": {
+   "title": {
+    "ja": "来年に向けたシクリカル",
+    "en": "The cycle into next year"
+   },
+   "subtitle": {
+    "ja": "伸びと設備投資と在庫を見る",
+    "en": "Watch growth, capital spending and inventory"
+   },
+   "readings": [
+    {
+     "ja": "在庫は前期末の1.14億ドルから2.01億ドルに増え次期の+26.5%の伸びに向けた準備と読める",
+     "en": "Inventory rose from $114M to $201M, read as preparing for next quarter’s +26.5%"
+    },
+    {
+     "ja": "売上が最大顧客に寄っている分その顧客の計画が変われば在庫の調整が大きくなりやすいと読める",
+     "en": "With revenue concentrated in one customer, a change in its plans would make inventory adjustment larger"
+    }
+   ],
+   "cite": [
+    "inv_b",
+    "inv_prev_b",
+    "calc"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が7.30億ドル〜7.50億ドル",
+      "en": "Next quarter’s revenue lands within $730M–$750M"
+     },
+     {
+      "ja": "調整後粗利益率が約72%",
+      "en": "Adjusted gross margin lands around 72%"
+     }
+    ],
+    "reading": {
+     "ja": "スイッチの立ち上がりが計画どおり続き粗利益率の低下はここで止まると読める",
+     "en": "The switch ramp continues as planned and the margin decline stops here"
+    },
+    "cite": [
+     "rev_range",
+     "outlook"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が7.50億ドルを超える",
+      "en": "Revenue tops $750M"
+     },
+     {
+      "ja": "顧客Aの比率が53%から上がらずほかの顧客も伸びる",
+      "en": "Customer A stays at or below 53% as others grow"
+     }
+    ],
+    "reading": {
+     "ja": "伸びが最大顧客から複数の顧客に広がり始めたと読める",
+     "en": "Growth is broadening beyond one customer"
+    },
+    "cite": [
+     "rev_range",
+     "cust"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "売上が中央値の7.40億ドルを下回る",
+      "en": "Revenue falls short of the $740M midpoint"
+     },
+     {
+      "ja": "粗利益率が約72%を大きく下回る",
+      "en": "Gross margin falls well below about 72%"
+     }
+    ],
+    "reading": {
+     "ja": "最大顧客の立ち上がりの山を越えたか利益率の低下が想定より重いという見方に切り替える",
+     "en": "Switch to the reading that the single-customer ramp has peaked or the margin decline is heavier"
+    },
+    "cite": [
+     "mid",
+     "outlook"
+    ]
+   }
+  ]
+ }
+}

@@ -11,7 +11,7 @@ import { OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } from '../lib/membership
 const read = path => JSON.parse(fs.readFileSync(new URL(`../${path}`, import.meta.url), 'utf8'));
 const labels = { margin: { ja: '調整後粗利益率', en: 'Adj. gross margin' }, eps: { ja: '調整後EPS', en: 'Adjusted EPS' } };
 const muFacts = parseDeepFacts(read('lib/research/deep-dive/facts/MU.json'));
-const muCopy = parseDeepCopy(read('lib/research/deep-dive/drafts/MU.json').copy);
+const muCopy = parseDeepCopy(read('lib/research/deep-dive/authored/MU.json').copy);
 const mu = lang => deepDiveView({ ticker: 'MU', name: 'Micron', period: muFacts.period, releasedOn: '2026-12-17', facts: muFacts, copy: muCopy, band: null, labels }, lang);
 const company = (ticker, copy = null) => {
   const dive = validateCompanyDive(read(`lib/research/dives/${ticker}.json`), ticker);
@@ -124,6 +124,35 @@ test('no manual breaks or position fixing in the new section, and the banned wor
   const css = fs.readFileSync(new URL('../app/research/companies/deep-dive.module.css', import.meta.url), 'utf8');
   assert.doesNotMatch(tsx, /<br|\\n/);
   assert.doesNotMatch(css, /nowrap|text-wrap\s*:\s*balance|letter-spacing\s*:\s*-/);
-  const draft = JSON.stringify(read('lib/research/deep-dive/drafts/MU.json'));
+  const draft = JSON.stringify(read('lib/research/deep-dive/authored/MU.json'));
   assert.doesNotMatch(draft, /今回比|見通しの上限を/);
+});
+
+test('hand-written words (deep-dive/authored): the site keeps every part of every file, and only MU reaches members', async () => {
+  const { STORED_AUTHORED } = await import('../lib/research/deep-dive-stored.ts');
+  const dir = new URL('../lib/research/deep-dive/authored/', import.meta.url);
+  const files = fs.readdirSync(dir).filter(f => f.endsWith('.json')).map(f => f.replace('.json', '')).sort();
+  assert.equal(files.length, 22);
+  assert.deepEqual(Object.keys(STORED_AUTHORED).sort(), files);
+  for (const ticker of files) {
+    const raw = read(`lib/research/deep-dive/authored/${ticker}.json`);
+    assert.equal(raw.ticker, ticker);
+    const copy = parseDeepCopy(raw.copy);
+    assert.ok(copy.headline, `${ticker} headline`);
+    assert.equal(copy.bullets.length, raw.copy.bullets.length, `${ticker} bullets`);
+    assert.equal(copy.themes.length, raw.copy.themes.length, `${ticker} themes`);
+    raw.copy.themes.forEach((theme, i) => {
+      const kept = copy.themes[i];
+      assert.equal(kept.title.ja, theme.title.ja, `${ticker} theme ${i}`);
+      for (const k of ['columns', 'points', 'stats', 'readings']) assert.equal(kept[k].length, (theme[k] ?? []).length, `${ticker} theme ${i} ${k}`);
+      assert.equal(kept.bullets.length, (theme.bullets ?? []).length, `${ticker} theme ${i} bullets`);
+    });
+    assert.equal(copy.branches.length, 3, `${ticker} branches`);
+    raw.copy.branches.forEach((b, i) => assert.equal(copy.branches[i].conditions.length, b.conditions.length, `${ticker} branch ${i}`));
+    if (raw.copy.cash) assert.equal(copy.cash.readings.length + copy.cash.notes.length, raw.copy.cash.readings.length + raw.copy.cash.notes.length, `${ticker} cash`);
+    if (raw.copy.cycle) assert.equal(copy.cycle.readings.length, raw.copy.cycle.readings.length, `${ticker} cycle`);
+    if (raw.copy.mix) assert.equal(copy.mix?.readings.length, raw.copy.mix.readings.length, `${ticker} mix`);
+  }
+  // owner, Dec 18: the 21 others stay owner-only until the owner approves them
+  assert.deepEqual(DEEP_DIVE_PRO_VISIBLE, ['MU']);
 });

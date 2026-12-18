@@ -1,0 +1,505 @@
+{
+ "ticker": "GOOGL",
+ "period": "Q3 2026",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Alphabet Q3 2026 (draft of Dec 18, independently number-checked). Alphabet gives no revenue or profit outlook. Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000080/googexhibit991q32026.htm",
+   "title": "Alphabet Q3 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/GOOGL/googexhibit991q32026.txt.gz"
+  },
+  {
+   "key": "R2",
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000066/googexhibit991q22026.htm",
+   "title": "Alphabet Q2 2026 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/GOOGL/googexhibit991q22026.txt.gz"
+  },
+  {
+   "key": "T",
+   "url": "https://s206.q4cdn.com/479360582/files/doc_events/2026/Oct/28/2026_Q3_Earnings_Transcript.pdf",
+   "title": "Alphabet Q3 2026 earnings call transcript (investor site)",
+   "fixture": "tests/fixtures/deep-dive-sources/GOOGL/2026_Q3_Earnings_Transcript.txt.gz"
+  }
+ ],
+ "quotes": {
+  "rev": {
+   "source": "R",
+   "text": "Google Services total 87,052 96,302 Google Cloud 15,157 30,709 Other Bets 344 372 Hedging gains (losses) (207) 194 Total revenues $ 102,346 $ 127,577"
+  },
+  "rev_prev": {
+   "source": "R2",
+   "text": "Google Services total 82,543 94,540 Google Cloud 13,624 24,768 Other Bets 373 382 Hedging gains (losses) (112) 106 Total revenues $ 96,428 $ 119,796"
+  },
+  "oi": {
+   "source": "R",
+   "text": "Operating income (loss): Google Services $ 33,527 $ 39,157 Google Cloud 3,594 11,121 Other Bets (1,426) (2,047) Alphabet-level activities (1) (4,467) (7,655) Total income from operations $ 31,228 $ 40,576"
+  },
+  "oi_prev": {
+   "source": "R2",
+   "text": "Operating income (loss): Google Services $ 33,063 $ 39,544 Google Cloud 2,826 8,814 Other Bets (1,246) (1,799) Alphabet-level activities (1) (3,372) (5,789)"
+  },
+  "cf": {
+   "source": "R",
+   "text": "Net cash provided by operating activities 48,414 42,290 112,311 127,149 Investing activities Purchases of property and equipment (23,953) (51,355)"
+  },
+  "backlog": {
+   "source": "T",
+   "text": "Google Cloud's backlog was $561 billion in the third quarter, with the majority of the backlog related to typical GCP contracts. We expect to recognize just over 55% of the total backlog as revenues over the next 24 months."
+  },
+  "bridge": {
+   "source": "T",
+   "text": "The third-party bridging capacity, which we discussed on our prior call, came online only at the very end of Q3 and, therefore, had limited negative impact to our margin in the quarter."
+  },
+  "cloud103": {
+   "source": "T",
+   "text": "Google Cloud revenues grew 103%."
+  },
+  "query": {
+   "source": "T",
+   "text": "our year-over-year query growth rate is the highest it's been in the last five years."
+  },
+  "tpu": {
+   "source": "T",
+   "text": "we're seeing strong demand for our TPU systems across a wide range of customers"
+  },
+  "cloud_share": {
+   "calc": "(30709-24768)/(127577-119796)*100",
+   "of": [
+    "rev",
+    "rev_prev"
+   ],
+   "text": "76% of the revenue increase"
+  },
+  "cloud_b": {
+   "calc": "30709/100",
+   "of": [
+    "rev"
+   ],
+   "text": "307.1億ドル"
+  },
+  "svc_b": {
+   "calc": "96302/100",
+   "of": [
+    "rev"
+   ],
+   "text": "963.0億ドル"
+  },
+  "cloud_m": {
+   "calc": "11121/30709*100",
+   "of": [
+    "oi",
+    "rev"
+   ],
+   "text": "36.2%"
+  },
+  "cloud_m_prev": {
+   "calc": "8814/24768*100",
+   "of": [
+    "oi_prev",
+    "rev_prev"
+   ],
+   "text": "35.6%"
+  },
+  "svc_m": {
+   "calc": "39157/96302*100",
+   "of": [
+    "oi",
+    "rev"
+   ],
+   "text": "40.7%"
+  },
+  "svc_m_prev": {
+   "calc": "39544/94540*100",
+   "of": [
+    "oi_prev",
+    "rev_prev"
+   ],
+   "text": "41.8%"
+  },
+  "cloud_oi_up": {
+   "calc": "(11121-8814)/100",
+   "of": [
+    "oi",
+    "oi_prev"
+   ],
+   "text": "23.1億ドル"
+  },
+  "ab_up": {
+   "calc": "(7655-5789)/100",
+   "of": [
+    "oi",
+    "oi_prev"
+   ],
+   "text": "18.7億ドル"
+  },
+  "fcf": {
+   "calc": "(51355-42290)/100",
+   "of": [
+    "cf"
+   ],
+   "text": "90.7億ドル (free cash flow below zero by this amount)"
+  },
+  "per_q": {
+   "calc": "561*55/100/8*1000/100",
+   "of": [
+    "backlog"
+   ],
+   "given": {
+    "8": "quarters in 24 months"
+   },
+   "text": "385.7億ドル"
+  },
+  "cloud_prev_b": {
+   "calc": "24768/100",
+   "of": [
+    "rev_prev"
+   ],
+   "text": "247.7億ドル"
+  },
+  "capex_b": {
+   "calc": "51355/100",
+   "of": [
+    "cf"
+   ],
+   "text": "513.6億ドル"
+  },
+  "ocf_b": {
+   "calc": "42290/100",
+   "of": [
+    "cf"
+   ],
+   "text": "422.9億ドル"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "クラウドが利益を押し上げ 現金は流出",
+   "en": "Cloud lifted profit; cash flowed out"
+  },
+  "bullets": [
+   {
+    "ja": "前期からの増収の約76%はクラウドでクラウドの利益率も35.6%から36.2%に上がった",
+    "en": "About 76% of the quarter’s revenue increase came from Cloud, whose margin rose from 35.6% to 36.2%",
+    "cite": [
+     "cloud_share",
+     "cloud_m",
+     "cloud_m_prev"
+    ]
+   },
+   {
+    "ja": "共通のAI研究などの全社費用が18.7億ドル増え全社の営業利益の伸びを抑えた",
+    "en": "Alphabet-level costs, mainly shared AI research, rose $1.87B and held back operating profit",
+    "cite": [
+     "ab_up"
+    ]
+   },
+   {
+    "ja": "設備投資が営業キャッシュフローを上回りフリーキャッシュフローは90.7億ドルのマイナスだった",
+    "en": "Capital spending exceeded operating cash flow, leaving free cash flow at minus $9.07B",
+    "cite": [
+     "fcf"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "クラウドとサービス",
+     "en": "Cloud and Services"
+    },
+    "subtitle": {
+     "ja": "利益の伸びはクラウド 費用の伸びは全社共通",
+     "en": "Profit growth in Cloud; cost growth company-wide"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "グーグルクラウド",
+       "en": "Google Cloud"
+      },
+      "value": {
+       "ja": "307.1億ドル",
+       "en": "$30.71B"
+      },
+      "note": {
+       "ja": "前年同期比 +103%",
+       "en": "+103% year over year"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "営業利益率",
+         "en": "Operating margin"
+        },
+        "value": {
+         "ja": "36.2%",
+         "en": "36.2%"
+        },
+        "tone": "up"
+       },
+       {
+        "label": {
+         "ja": "前期",
+         "en": "Last quarter"
+        },
+        "value": {
+         "ja": "35.6%",
+         "en": "35.6%"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "伸びも利益率も上がる",
+       "en": "Growth and margin both up"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "グーグルサービス",
+       "en": "Google Services"
+      },
+      "value": {
+       "ja": "963.0億ドル",
+       "en": "$96.30B"
+      },
+      "note": {
+       "ja": "検索の伸びは過去5年で最高",
+       "en": "query growth highest in five years"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "営業利益率",
+         "en": "Operating margin"
+        },
+        "value": {
+         "ja": "40.7%",
+         "en": "40.7%"
+        },
+        "tone": "down"
+       },
+       {
+        "label": {
+         "ja": "前期",
+         "en": "Last quarter"
+        },
+        "value": {
+         "ja": "41.8%",
+         "en": "41.8%"
+        },
+        "tone": "neutral"
+       }
+      ],
+      "verdict": {
+       "ja": "売上は伸び利益率は下がる",
+       "en": "Revenue up, margin down"
+      },
+      "tone": "down"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "全社共通のAI研究の費用はクラウドの利益率には乗らずクラウドの利益率だけを見ると全社の負担を見落とすと読める",
+      "en": "Shared AI research costs sit outside Cloud’s margin; Cloud’s margin alone misses the company-wide burden"
+     },
+     {
+      "ja": "クラウドの営業利益の増加が全社費用の増加を下回れば全社の利益率の低下が続く側に傾くと読める",
+      "en": "If Cloud’s profit gains fall short of the rise in shared costs, overall margin keeps slipping"
+     }
+    ],
+    "cite": [
+     "cloud_b",
+     "svc_b",
+     "cloud_m",
+     "cloud_m_prev",
+     "svc_m",
+     "svc_m_prev",
+     "cloud103",
+     "cloud_oi_up",
+     "query"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "クラウドの受注残と能力",
+     "en": "Cloud backlog and capacity"
+    },
+    "subtitle": {
+     "ja": "受注残の半分強が24か月以内に売上へ",
+     "en": "Over half the backlog becomes revenue within 24 months"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "クラウドの受注残",
+       "en": "Cloud backlog"
+      },
+      "value": {
+       "ja": "5,610億ドル",
+       "en": "$561B"
+      },
+      "note": {
+       "ja": "大半は通常のクラウド契約",
+       "en": "mostly typical cloud contracts"
+      }
+     },
+     {
+      "label": {
+       "ja": "24か月で売上になる分",
+       "en": "Recognized within 24 months"
+      },
+      "value": {
+       "ja": "55%強",
+       "en": "just over 55%"
+      },
+      "note": {
+       "ja": "会社の見込み",
+       "en": "company estimate"
+      }
+     },
+     {
+      "label": {
+       "ja": "四半期あたりにならすと",
+       "en": "Per quarter on average"
+      },
+      "value": {
+       "ja": "約385.7億ドル",
+       "en": "about $38.57B"
+      },
+      "note": {
+       "ja": "今期のクラウド売上を上回る",
+       "en": "above this quarter’s Cloud revenue"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "売上の伸びの源はすでに契約で押さえられており伸びを決めるのは能力の立ち上がりと読める",
+      "en": "Future growth is already contracted; capacity ramp is what decides it"
+     },
+     {
+      "ja": "他社から借りた能力は今期の最後に動き始めたばかりで利益率への影響は次期以降に出ると読める",
+      "en": "Borrowed third-party capacity came online only at quarter-end, so its margin effect shows from next quarter"
+     }
+    ],
+    "cite": [
+     "backlog",
+     "per_q",
+     "bridge",
+     "tpu"
+    ]
+   }
+  ],
+  "mix": {
+   "readings": [
+    {
+     "ja": "クラウドの売上は前期の247.7億ドルから307.1億ドルに増え伸び方を決める部分になったと読める",
+     "en": "Cloud rose from $24.77B to $30.71B and now sets the pace of growth"
+    }
+   ],
+   "cite": [
+    "cloud_b",
+    "cloud_prev_b"
+   ]
+  },
+  "cycle": {
+   "title": {
+    "ja": "来年に向けたシクリカル",
+    "en": "The cycle into next year"
+   },
+   "subtitle": {
+    "ja": "受注残と能力と現金を見る",
+    "en": "Watch backlog, capacity and cash"
+   },
+   "readings": [
+    {
+     "ja": "設備投資は今期513.6億ドルで営業キャッシュフローの422.9億ドルを上回った",
+     "en": "Capital spending of $51.36B exceeded operating cash flow of $42.29B"
+    },
+    {
+     "ja": "借りた能力や自社半導体の販売が売上と現金に変わり始めればフリーキャッシュフローは戻ると読める",
+     "en": "As borrowed capacity and chip sales turn into revenue and cash, free cash flow should recover"
+    }
+   ],
+   "cite": [
+    "capex_b",
+    "ocf_b"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "クラウドの前期比が今期並みの伸びを保つ",
+      "en": "Cloud keeps growing at this quarter’s pace"
+     },
+     {
+      "ja": "クラウドの利益率が36.2%前後",
+      "en": "Cloud margin holds around 36.2%"
+     }
+    ],
+    "reading": {
+     "ja": "受注残を能力の立ち上がりに合わせて売上に変えていると読める",
+     "en": "Backlog is turning into revenue as capacity ramps"
+    },
+    "cite": [
+     "cloud_m"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "クラウドの売上が307.1億ドルから大きく増える",
+      "en": "Cloud revenue rises well above $30.71B"
+     },
+     {
+      "ja": "フリーキャッシュフローがプラスに戻る",
+      "en": "Free cash flow turns positive"
+     }
+    ],
+    "reading": {
+     "ja": "投資の回収が想定より早く進んでいると読める",
+     "en": "Investment is paying back faster than expected"
+    },
+    "cite": [
+     "cloud_b"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "クラウドの利益率が36.2%から下がる",
+      "en": "Cloud margin falls from 36.2%"
+     },
+     {
+      "ja": "フリーキャッシュフローのマイナスが90.7億ドルより広がる",
+      "en": "Free cash flow worsens beyond minus $9.07B"
+     }
+    ],
+    "reading": {
+     "ja": "能力の確保の費用が売上の伸びより先に重くなっているという見方に切り替える",
+     "en": "Switch to the reading that capacity costs are outrunning revenue growth"
+    },
+    "cite": [
+     "cloud_m",
+     "fcf"
+    ]
+   }
+  ]
+ }
+}

@@ -1,0 +1,472 @@
+{
+ "ticker": "SNDK",
+ "period": "Q1 FY2027",
+ "approvedBy": "pending owner review (drafts of Dec 18; owner-only until listed in release.json)",
+ "note": "Hand-written 決算の深掘り words for Sandisk Q1 FY2027 (draft of Dec 18, independently number-checked). Per-share figures are before the November 8-for-1 split, as in the release. Every figure is in a cited quote of the stored documents, a checked calculation, or the service's computed figures (calc).",
+ "sources": [
+  {
+   "key": "R",
+   "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068243/sndkq1-27ex991xpressrelease.htm",
+   "title": "Sandisk Q1 FY2027 results release (SEC 8-K Exhibit 99.1)",
+   "fixture": "tests/fixtures/deep-dive-sources/SNDK/sndkq1-27ex991xpressrelease.txt.gz"
+  }
+ ],
+ "quotes": {
+  "end": {
+   "source": "R",
+   "text": "Revenue ($ in millions) Q1 2027 Q4 2026 Q/Q Q1 2026 Y/Y Datacenter $4,802 $2,977 up 61% $269 * Edge $5,832 $5,432 up 7% $1,387 up 320% Consumer $397 $556 down 29% $652 down 39% Total Revenue $11,031 $8,965 up 23% $2,308 up 378%"
+  },
+  "ceo": {
+   "source": "R",
+   "text": "robust and growing demand for our products driving outpaced growth in our data center business"
+  },
+  "gm": {
+   "source": "R",
+   "text": "Gross Margin 85.0% 84.6% up 0.4 ppt 85.1% 84.6% up 0.5 ppt"
+  },
+  "outlook": {
+   "source": "R",
+   "text": "Revenue $12,200 - $12,600 $12,200 - $12,600 Gross Margin 84.4% - 85.4% 84.5% - 85.5%"
+  },
+  "fcf": {
+   "source": "R",
+   "text": "Impact of NBM prepayments and deposits (465) (1,938) — Adjusted free cash flow $ 5,696 $ 5,035 $ 448 Operating cash flow margin (2) 57.7 % 79.5 % 21.1 % Adjusted free cash flow margin (2) 51.6 %"
+  },
+  "cl": {
+   "source": "R",
+   "text": "Contract liabilities 777 849 Income tax payable, current 1,516 1,286 Total current liabilities 5,951 5,581 Non-current contract liabilities 752 393"
+  },
+  "inv": {
+   "source": "R",
+   "text": "Cash and cash equivalents $ 5,136 $ 4,762 Accounts receivable, net 6,585 4,708 Inventories 3,016 2,698"
+  },
+  "buyback": {
+   "source": "R",
+   "text": "Returned $5.0 billion to stockholders through the repurchase of approximately 3.2 million shares during the quarter. Over the past two fiscal quarters, repurchased 6.0 million shares, representing approximately 4% of total shares outstanding."
+  },
+  "dc_share": {
+   "calc": "(4802-2977)/(11031-8965)*100",
+   "of": [
+    "end"
+   ],
+   "text": "88% of the revenue increase"
+  },
+  "dc_b": {
+   "calc": "4802/100",
+   "of": [
+    "end"
+   ],
+   "text": "48.0億ドル"
+  },
+  "other_b": {
+   "calc": "(5832+397)/100",
+   "of": [
+    "end"
+   ],
+   "text": "62.3億ドル"
+  },
+  "other_qoq": {
+   "calc": "(5832+397)/(5432+556)*100-100",
+   "of": [
+    "end"
+   ],
+   "text": "+4.0%"
+  },
+  "dc_mix": {
+   "calc": "4802/11031*100",
+   "of": [
+    "end"
+   ],
+   "text": "43.5% of revenue"
+  },
+  "dc_mix_prev": {
+   "calc": "2977/8965*100",
+   "of": [
+    "end"
+   ],
+   "text": "33.2% last quarter"
+  },
+  "nbm_b": {
+   "calc": "465/100",
+   "of": [
+    "fcf"
+   ],
+   "text": "4.65億ドル"
+  },
+  "nbm_prev_b": {
+   "calc": "1938/100",
+   "of": [
+    "fcf"
+   ],
+   "text": "19.38億ドル"
+  },
+  "cl_b": {
+   "calc": "(777+752)/100",
+   "of": [
+    "cl"
+   ],
+   "text": "15.29億ドル"
+  },
+  "cl_prev_b": {
+   "calc": "(849+393)/100",
+   "of": [
+    "cl"
+   ],
+   "text": "12.42億ドル"
+  },
+  "inv_b": {
+   "calc": "3016/100",
+   "of": [
+    "inv"
+   ],
+   "text": "30.16億ドル"
+  },
+  "inv_prev_b": {
+   "calc": "2698/100",
+   "of": [
+    "inv"
+   ],
+   "text": "26.98億ドル"
+  },
+  "gm_hi": {
+   "calc": "85.5",
+   "of": [
+    "outlook"
+   ],
+   "text": "85.5%"
+  },
+  "buy_share": {
+   "calc": "5.0*1000/5696*100",
+   "of": [
+    "buyback",
+    "fcf"
+   ],
+   "text": "88% of adjusted free cash flow"
+  }
+ },
+ "copy": {
+  "headline": {
+   "ja": "予想超え 伸びはデータセンター",
+   "en": "A beat, led by data center"
+  },
+  "bullets": [
+   {
+    "ja": "売上の増加分の約88%がデータセンター向けで消費者向けは減った",
+    "en": "About 88% of the revenue increase came from data center; consumer fell",
+    "cite": [
+     "dc_share",
+     "end"
+    ]
+   },
+   {
+    "ja": "次期の見通しは前期比+12.4%に鈍り粗利益率も84.5%〜85.5%と横ばいの見込み",
+    "en": "The outlook slows to +12.4%, with gross margin flat at 84.5%–85.5%",
+    "cite": [
+     "calc",
+     "outlook",
+     "gm_hi"
+    ]
+   },
+   {
+    "ja": "顧客の前払いの受け取りは前期の19.38億ドルから4.65億ドルに減った",
+    "en": "Customer prepayments received fell from $1,938M to $465M",
+    "cite": [
+     "nbm_b",
+     "nbm_prev_b"
+    ]
+   }
+  ],
+  "themes": [
+   {
+    "kind": "compare2",
+    "title": {
+     "ja": "データセンターとそれ以外",
+     "en": "Data center and the rest"
+    },
+    "subtitle": {
+     "ja": "同じ会社でも伸びの中身が違う",
+     "en": "Growth differs inside one company"
+    },
+    "columns": [
+     {
+      "title": {
+       "ja": "データセンター",
+       "en": "Data center"
+      },
+      "value": {
+       "ja": "48.0億ドル",
+       "en": "$4.80B"
+      },
+      "note": {
+       "ja": "前期比 +61%",
+       "en": "+61% from last quarter"
+      },
+      "rows": [],
+      "verdict": {
+       "ja": "伸びの主役",
+       "en": "The growth driver"
+      },
+      "tone": "up"
+     },
+     {
+      "title": {
+       "ja": "エッジと消費者向け",
+       "en": "Edge and consumer"
+      },
+      "value": {
+       "ja": "62.3億ドル",
+       "en": "$6.23B"
+      },
+      "note": {
+       "ja": "前期比 +4.0%",
+       "en": "+4.0% from last quarter"
+      },
+      "rows": [
+       {
+        "label": {
+         "ja": "エッジ",
+         "en": "Edge"
+        },
+        "value": {
+         "ja": "+7%",
+         "en": "+7%"
+        },
+        "tone": "neutral"
+       },
+       {
+        "label": {
+         "ja": "消費者向け",
+         "en": "Consumer"
+        },
+        "value": {
+         "ja": "29%減",
+         "en": "down 29%"
+        },
+        "tone": "down"
+       }
+      ],
+      "verdict": {
+       "ja": "伸びはほぼ止まった",
+       "en": "Growth nearly stalled"
+      },
+      "tone": "neutral"
+     }
+    ],
+    "points": [],
+    "stats": [],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "データセンター以外では値上げの勢いが落ち着いてきたか出荷量が減っていると読めるがどちらかは資料からは分からない",
+      "en": "Outside data center, either price rises have cooled or volumes fell; the release does not say which"
+     },
+     {
+      "ja": "次期にエッジの前期比がマイナスになるなら需要が値上げで弱まり始めた合図と読める",
+      "en": "If edge revenue falls next quarter, demand has begun to weaken under the price rises"
+     }
+    ],
+    "cite": [
+     "dc_b",
+     "other_b",
+     "other_qoq",
+     "end"
+    ]
+   },
+   {
+    "kind": "stats3",
+    "title": {
+     "ja": "顧客の前払い",
+     "en": "Customer prepayments"
+    },
+    "subtitle": {
+     "ja": "新しい取引形態で前払いと預かり金を受け取る",
+     "en": "Prepayments and deposits under new business models"
+    },
+    "columns": [],
+    "points": [],
+    "stats": [
+     {
+      "label": {
+       "ja": "前払いと預かり金の受け取り",
+       "en": "Prepayments and deposits received"
+      },
+      "value": {
+       "ja": "4.65億ドル",
+       "en": "$465M"
+      },
+      "note": {
+       "ja": "前期は19.38億ドル",
+       "en": "$1,938M last quarter"
+      }
+     },
+     {
+      "label": {
+       "ja": "契約負債の合計",
+       "en": "Total contract liabilities"
+      },
+      "value": {
+       "ja": "15.29億ドル",
+       "en": "$1,529M"
+      },
+      "note": {
+       "ja": "前期末は12.42億ドル",
+       "en": "$1,242M a quarter ago"
+      }
+     }
+    ],
+    "bullets": [],
+    "readings": [
+     {
+      "ja": "受け取りが減ったのは契約の締結が前期に集中した反動とも新しい契約が細ったとも読める",
+      "en": "The drop may be payback after deals bunched last quarter, or fewer new deals"
+     },
+     {
+      "ja": "次の決算でも受け取りが小さければ前払いで供給を押さえる動きが一巡したと読む",
+      "en": "If receipts stay small next quarter, read it as the rush to prepay for supply having run its course"
+     }
+    ],
+    "cite": [
+     "nbm_b",
+     "nbm_prev_b",
+     "cl_b",
+     "cl_prev_b"
+    ]
+   }
+  ],
+  "mix": {
+   "readings": [
+    {
+     "ja": "データセンター向けの構成比は前期の33.2%から43.5%に上がり伸びの中心が移ったと読める",
+     "en": "Data center rose from 33.2% to 43.5% of revenue: the centre of growth has moved"
+    }
+   ],
+   "cite": [
+    "dc_mix",
+    "dc_mix_prev"
+   ]
+  },
+  "cycle": {
+   "title": {
+    "ja": "2027年度のシクリカル",
+    "en": "The fiscal 2027 cycle"
+   },
+   "subtitle": {
+    "ja": "伸びの鈍化と粗利益率と在庫を見る",
+    "en": "Watch slowing growth, gross margin and inventory"
+   },
+   "readings": [
+    {
+     "ja": "粗利益率の上がり方は今期+0.5ポイントに縮み次期はほぼ横ばいで値上げが利益率を押し上げる局面は終わったと読める",
+     "en": "Gross margin rose only 0.5 points and is set to stay flat: price rises are no longer lifting margin"
+    },
+    {
+     "ja": "在庫は26.98億ドルから30.16億ドルに増え粗利益率が85%を下回り始めたら価格の上昇が止まり始めた合図と読める",
+     "en": "Inventory rose from $2,698M to $3,016M; if gross margin starts falling below 85%, prices have begun to stall"
+    }
+   ],
+   "cite": [
+    "gm",
+    "outlook",
+    "inv_b",
+    "inv_prev_b",
+    "end"
+   ]
+  },
+  "cash": {
+   "subtitle": {
+    "ja": "調整後フリーキャッシュフローの約88%を自社株買いに",
+    "en": "About 88% of adjusted free cash flow went to buybacks"
+   },
+   "notes": [
+    {
+     "key": "freeCashFlow",
+     "note": {
+      "ja": "売上の51.6% 前払いは除く",
+      "en": "51.6% of revenue, prepayments excluded"
+     }
+    }
+   ],
+   "readings": [
+    {
+     "ja": "今期は約320万株を50億ドルで買い戻しこの半年で発行済み株数の約4%を減らした",
+     "en": "About 3.2 million shares were bought back for $5.0B, about 4% of shares over the past half year"
+    }
+   ],
+   "cite": [
+    "buyback",
+    "buy_share",
+    "fcf"
+   ]
+  },
+  "branches": [
+   {
+    "case": "base",
+    "conditions": [
+     {
+      "ja": "次期の売上が見通しの範囲122億ドル〜126億ドルに入る",
+      "en": "Next quarter’s revenue lands within $12.2B–$12.6B"
+     },
+     {
+      "ja": "粗利益率が84.5%〜85.5%に収まる",
+      "en": "Gross margin lands within 84.5%–85.5%"
+     }
+    ],
+    "reading": {
+     "ja": "値上げの勢いは落ち着きデータセンター向けの量で伸びる局面と読める",
+     "en": "Price rises cool and data center volume drives growth"
+    },
+    "cite": [
+     "calc",
+     "outlook",
+     "gm_hi"
+    ]
+   },
+   {
+    "case": "upside",
+    "conditions": [
+     {
+      "ja": "売上が126億ドルを超える",
+      "en": "Revenue tops $12.6B"
+     },
+     {
+      "ja": "データセンター向けが前期比+61%並みの伸びを保つ",
+      "en": "Data center keeps growing near +61%"
+     }
+    ],
+    "reading": {
+     "ja": "データセンター向けの量の伸びがほかの減速を上回っていると読める",
+     "en": "Data center volume growth outweighs the slowdown elsewhere"
+    },
+    "cite": [
+     "calc",
+     "end"
+    ]
+   },
+   {
+    "case": "reassessment",
+    "conditions": [
+     {
+      "ja": "粗利益率が84.5%を下回る",
+      "en": "Gross margin falls below 84.5%"
+     },
+     {
+      "ja": "エッジの売上が前期比マイナスになる",
+      "en": "Edge revenue falls"
+     },
+     {
+      "ja": "前払いの受け取りが4.65億ドル前後のまま",
+      "en": "Prepayments stay around $465M"
+     }
+    ],
+    "reading": {
+     "ja": "価格のピークが近いという見方に切り替える",
+     "en": "Switch to the reading that prices are near their peak"
+    },
+    "cite": [
+     "outlook",
+     "nbm_b"
+    ]
+   }
+  ]
+ }
+}
