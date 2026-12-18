@@ -40,6 +40,10 @@ come from the source; quotes must still be the text's own words):
 - copy-bounds / announced-sentences / point-too-short / empty-phrase: the prompt now gives each limit the checks apply, the retry names
   the sentence that failed, and a figure box with a long label is left out instead of the article.
 - Each text rejected in the 14 days before these checks is written once more (RETRY_MARKER).
+
+Dec 19 (second round): a Japanese amount written to its last 万 (「17億3537万ドル」 for 1,735,375 thousand) or with its ones after 万
+(「44万452台」) is the stated amount, when it carries at least four significant digits; the length rejection says how far off; the
+prompt shows the last-unit and decimal rules; every text still rejected gets one more attempt under the Dec 19 marker.
 """
 from datetime import datetime, timedelta, timezone
 from decimal import Decimal, InvalidOperation
@@ -86,7 +90,7 @@ Return:
 - points: 2 or 3 short paragraphs for investors, one idea each, each 60 to 240 Japanese characters: (1) how this connects to the company's revenue or business, as the text describes it, or what the text does not disclose about that; (2) what it means for competitors or related companies the text names, with their stock tickers when they are listed companies; (3) what to check next, such as a figure in the next earnings report or a date the text gives.
 - related: the listed companies the text names that you mention, each with its ticker and its name exactly as the text writes it.
 - quotes: for announced and for each point, 1 to 3 verbatim sentences or phrases copied from the text that support it. Copy each quote exactly as the text writes it, in the text's own language (never translated), as one continuous passage of at least six words from a sentence of the text (not from sourceTitle, not a table of figures): do not shorten it with '...' and do not join two passages.
-Numbers: every number in announced and points must be written in the text (or in sourceTitle). You may write a stated amount in 億 / 万 only when it is exactly the same amount (for example $63,613 million or 63,613 in a table "in millions" as 636.13億ドル). Do not round, and do not compute growth rates, differences, ratios or totals. Do not add a year, date or count the text does not write.
+Numbers: every number in announced and points must be written in the text (or in sourceTitle). You may write a stated amount in 億 / 万 only when it is the same amount (for example $63,613 million or 63,613 in a table "in millions" as 636.13億ドル; 1,735,375 in a table "in thousands" as 17億3537万ドル). Copy decimals exactly ($3.44 billion is 34.4億ドル, never 34.44億ドル). Do not round to fewer digits, and do not compute growth rates, differences, ratios or totals. Do not add a year, date or count the text does not write.
 The Japanese copy (announced, numbers and points together) must be 600 to 900 characters. Every sentence must add a fact not already written: do not write the same sentence or the same fact twice anywhere in the article, and the points must not restate a figure or sentence of announced (refer back to it instead). Do not end a sentence with empty phrases such as 期待される, 注目される, 注目を集める or 期待が高まる. Use third-person news wording. No web addresses.
 If the text is too short or too thin to support such an article without repeating itself or adding outside information, return publish false and leave the other fields empty."""
 
@@ -289,6 +293,37 @@ _TABLE_SCALE = {'thousands': 10 ** 3, 'millions': 10 ** 6, 'billions': 10 ** 9, 
 _WHOLE = re.compile(r'(?<![0-9.,])[0-9]{1,3}(?:,[0-9]{3})+(?![0-9,]*\.[0-9])|(?<![0-9.,])[0-9]+(?![0-9.,]*[0-9])')
 
 
+_JA_TAIL = re.compile(r'[0-9]{1,4}(?![0-9.,])')
+
+
+def ja_runs(flat):
+    """Each Japanese amount in `flat` (「5億4018万ドル」, 「44万452台」): [(offset, value, unit)] per part, the unit being the value of one
+    in its last written digit (「34.44億」: 0.01億). Digits written straight after 万 or 億 are the amount's ones (Dec 19: 「44万452台」)."""
+    found = []
+    for run in _JA_RUN.finditer(flat):
+        parts = []
+        for m in _JA_PART_RE.finditer(run.group(0)):
+            digits = m.group(1).replace(',', '')
+            places = len(digits.split('.')[1]) if '.' in digits else 0
+            parts.append((run.start() + m.start(1), _amount(m.group(1), _JA_UNITS[m.group(2)]), _JA_UNITS[m.group(2)] / Decimal(10) ** places))
+        tail = _JA_TAIL.match(flat, run.end()) if run.group(0)[-1:] in ('万', '億') else None
+        if tail:
+            parts.append((tail.start(), _amount(tail.group(0)), Decimal(1)))
+        if parts and all(value is not None for _, value, _ in parts):
+            found.append(parts)
+    return found
+
+
+def _to_last_unit(value, unit, amounts):
+    """An amount written to its last unit (「17億3537万ドル」 for 1,735,375 thousand: the 5,000 below 万 left off, or rounded) equals a
+    stated amount, when it carries at least four significant digits (Dec 19: SNOW 3537 / 8172, CRDO 4018, ir-result-6747 8170). Fewer
+    digits (「約42億」) never match by this rule: a short rounded figure could match any number of a table."""
+    if unit <= 0 or value / unit < 1000:
+        return False
+    low, high = value - unit / 2, value + unit
+    return any(low <= amount < high for amount in amounts)
+
+
 def table_scales(text):
     """The units a text declares for its tables ("(in millions, except per share amounts)", 単位：百万円), as multipliers."""
     return {_TABLE_SCALE[next(g for g in m.groups() if g).lower()] for m in _TABLE_UNIT.finditer(unicodedata.normalize('NFKC', text))}
@@ -302,11 +337,9 @@ def stated_facts(text, scales=None):
     amounts = {_amount(n) for n in _DIGITS.findall(flat)}
     amounts |= {_amount(digits, Decimal(str(_SCALE[unit.lower()]))) for digits, unit in _SCALED.findall(flat)}
     # A Japanese text's own amounts (「44万台」, 「36億6100万ドル」), as the copy's are read (Dec 18).
-    for run in _JA_RUN.finditer(flat):
-        parts = [_amount(m.group(1), _JA_UNITS[m.group(2)]) for m in _JA_PART_RE.finditer(run.group(0))]
-        if None not in parts:
-            amounts.update(parts)
-            amounts.add(sum(parts))
+    for parts in ja_runs(flat):
+        amounts.update(value for _, value, _ in parts)
+        amounts.add(sum(value for _, value, _ in parts))
     for scale in table_scales(text) if scales is None else scales:
         amounts |= {_amount(n, scale) for n in _WHOLE.findall(flat)}
     amounts.discard(None)
@@ -318,16 +351,18 @@ def unstated(copy_text, facts):
     numbers, amounts, lowered = facts
     flat = unicodedata.normalize('NFKC', copy_text)
     covered = set()  # start offsets of digit groups vouched for by value
-    for run in _JA_RUN.finditer(flat):
-        parts = [(m.start(1) + run.start(), _amount(m.group(1), _JA_UNITS[m.group(2)])) for m in _JA_PART_RE.finditer(run.group(0))]
-        if any(value is None for _, value in parts):
-            continue
-        if sum(value for _, value in parts) in amounts:
-            covered.update(start for start, _ in parts)
+    for parts in ja_runs(flat):
+        total = sum(value for _, value, _ in parts)
+        if total in amounts or _to_last_unit(total, min(unit for _, _, unit in parts), amounts):
+            covered.update(start for start, _, _ in parts)
         else:
-            covered.update(start for start, value in parts if value in amounts)
+            covered.update(start for start, value, _ in parts if value in amounts)
     for match in _SCALED.finditer(flat):
-        if _amount(match.group(1), Decimal(str(_SCALE[match.group(2).lower()]))) in amounts:
+        scale = Decimal(str(_SCALE[match.group(2).lower()]))
+        value = _amount(match.group(1), scale)
+        digits = match.group(1).replace(',', '')
+        unit = scale / Decimal(10) ** (len(digits.split('.')[1]) if '.' in digits else 0)
+        if value in amounts or (value is not None and _to_last_unit(value, unit, amounts)):
             covered.add(match.start(1))
     for match in _ONE.finditer(flat):
         counter = next(key for key in _ONE_STATED if key in match.group(1))
@@ -506,7 +541,9 @@ def validate(value, body, ticker, title=''):
                'why': {'ja': '\n\n'.join(p['ja'] for p in points), 'en': '\n\n'.join(p['en'] for p in points)}}
     length = article_length(article)
     if not MIN_JA_CHARS <= length <= MAX_JA_CHARS:
-        raise Rejected('length', f'It had {length} characters.')
+        # Dec 19: the re-ask is told how far off and which way (production: MRVL, CRM and ir-result-6770 failed twice on length).
+        raise Rejected('length', f'It had {length} characters; ' + (f'add about {MIN_JA_CHARS + 40 - length} characters of facts the text states.'
+                                                                    if length < MIN_JA_CHARS else f'cut about {length - 880} characters.'))
     return article
 
 
@@ -654,7 +691,7 @@ def request_payload(model, source, feedback=None):
 
 
 FEEDBACK = {
-    'thin': None, 'length': 'The Japanese copy was outside 600 to 900 characters.',
+    'thin': None, 'length': 'The Japanese copy (announced, figure labels and values, and points) must be 600 to 900 characters.',
     'repeated': 'A sentence or fact was written twice. Keep the first one, and write something the text adds instead of the second.',
     'empty-phrase': 'A sentence ended on an empty phrase such as 期待される or 注目される; end it on the fact itself.',
     'unquoted': 'No quote of a section was copied verbatim from the text. Copy whole sentences exactly as written, in the text\'s language.',
@@ -677,7 +714,12 @@ RETRY_STATES = ('rejected', 'failed')
 # text rejected in the last RETRY_DAYS days is written once more: one attempt (at most two calls, inside the daily cap) per
 # (note, text), recorded under RETRY_MARKER so it never repeats. The result keeps the rejection's checked_at, and the app orders the
 # Research Note by each announcement's own date, so a late article is never shown as new; nothing alerts on it.
-RETRY_MARKER = 'checks-2026-12-18'
+# Dec 19 (second round, after #1557 went live): the retry under the Dec 18 checks passed MU, CRDO, Arm-Anthropic and others; about half
+# still failed, among them ORCL Q2 FY2027 (ir-flash-151899328188211). With the Dec 19 checks (Japanese amounts written to their last
+# 万, digits after 万, the length rejection saying how far off), every text still rejected gets one more attempt under the new marker:
+# those rejected in the last RETRY_DAYS, and those the Dec 18 retry (PREVIOUS_MARKERS) tried and rejected, whatever their date.
+RETRY_MARKER = 'checks-2026-12-19'
+PREVIOUS_MARKERS = ('checks-2026-12-18',)
 RETRY_DAYS = 14
 
 
@@ -689,10 +731,11 @@ def _retry_due(db, source, saved, reference):
     except (TypeError, ValueError):
         return False
     checked = checked if checked.tzinfo else checked.replace(tzinfo=timezone.utc)
-    if checked < reference - timedelta(days=RETRY_DAYS):
+    marks = {row[0] for row in db.execute('SELECT marker FROM research_note_article_retries WHERE note_id=? AND source_sha=?',
+                                          (source['id'], source_sha(source)))}
+    if RETRY_MARKER in marks:
         return False
-    return db.execute('SELECT 1 FROM research_note_article_retries WHERE note_id=? AND source_sha=? AND marker=?',
-                      (source['id'], source_sha(source), RETRY_MARKER)).fetchone() is None
+    return checked >= reference - timedelta(days=RETRY_DAYS) or bool(marks & set(PREVIOUS_MARKERS))
 
 
 def pending(db, sources, *, write=True, reference=None):

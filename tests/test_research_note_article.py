@@ -609,7 +609,7 @@ class Dec18RejectionTests(unittest.TestCase):
 
     def test_the_policy_gives_each_limit_the_checks_apply(self):
         for rule in ('each ending with 。, and at most 450 characters', 'label (at most 20 characters)', 'value (at most 36 characters)',
-                     'each 60 to 240 Japanese characters', 'not from sourceTitle', 'Do not round, and do not compute',
+                     'each 60 to 240 Japanese characters', 'not from sourceTitle', 'Do not round to fewer digits, and do not compute',
                      'must not restate a figure or sentence of announced', 'No web addresses', 'no price targets'):
             self.assertIn(rule, article.POLICY)
         self.assertIn('exactly equal', article.FEEDBACK['number-not-in-text'])
@@ -689,3 +689,99 @@ class Dec18RetryTests(unittest.TestCase):
             self.assertEqual(article.run_once(self.path, self.transport(MU_REPLY), ENV, now + 86400), 'idle')
         self.assertEqual(len(self.calls), 2)
         self.assertEqual(article.status(self.path, ENV, now + 86400)['pending'], 0)
+
+
+ORCL_BODY = (Path(__file__).resolve().parent / 'fixtures/oracle-q2fy27-exhibit.txt').read_text()
+ORCL_REPLY = json.loads((FIXTURES / 'orcl-q2-fy27-reply.json').read_text())
+ORCL_TITLE = 'ORCL Q2 FY2027 earnings: Revenue $22.1B'
+
+
+class Dec19SecondRoundTests(unittest.TestCase):
+    """Dec 19: after the Dec 18 retry about half still failed. The shapes, from the SEC exhibits of the notes that failed."""
+
+    # Snowflake Q3 FY2027 (ir-flash-30867074790939, ["16","3537","8172"]) and Credo Q2 FY2027 (ir-flash-83697077732844, ["4018"]): tables
+    # "(in thousands)"; 1,735,375 thousand written 「17億3537万ドル」 (the 5,000 below 万 left off).
+    SNOW = '(in thousands, except per share data)\nRevenue\n1,735,375\n1,212,300\nProduct revenue\n1,681,723\n'
+    CRDO = '(In thousands, except per share amounts)\nRevenue\n$\n540,189\n$\n268,027\n'
+    # Palo Alto Networks Q1 FY2027 (ir-flash-53681579702569, ["34.44"]): "$3.44 billion" and 3,445 in millions.
+    PANW = 'Total revenue for the fiscal first quarter 2027 grew 39% year over year to $3.44 billion.\n(In millions, except per share data)\nTotal revenue\n3,445\n2,474\n'
+
+    def test_an_amount_written_to_its_last_man_is_the_stated_amount(self):
+        snow = article.stated_facts(self.SNOW)
+        self.assertEqual(article.unstated('売上高は17億3537万ドル、製品売上高は16億8172万ドル', snow), [])
+        self.assertEqual(article.unstated('$1,735.4 million', snow), [])
+        self.assertEqual(article.unstated('売上高は5億4018万ドル', article.stated_facts(self.CRDO)), [])
+        # Another amount, or one that drops more than its last unit, is still refused.
+        self.assertEqual(article.unstated('17億3637万ドル', snow), ['17', '3637'])
+        self.assertEqual(article.unstated('17億3527万ドル', snow), ['17', '3527'])
+        self.assertEqual(article.unstated('$1,736 million', snow), ['1736'])
+
+    def test_a_short_rounded_or_wrong_figure_is_still_refused(self):
+        panw = article.stated_facts(self.PANW)
+        self.assertEqual(article.unstated('34.4億ドル', panw), [])
+        self.assertEqual(article.unstated('34.45億ドル', panw), [])
+        self.assertEqual(article.unstated('34.44億ドル', panw), ['34.44'])  # $3.44 billion is 34.4億, 3,445 million is 34.45億
+        self.assertEqual(article.unstated('約4.2億ドル', article.stated_facts(ORCL_BODY)), ['4.2'])  # ORCL's rejection stays one
+
+    def test_digits_after_man_are_the_ones(self):
+        # ir-result-8370 ["440452"].
+        facts = article.stated_facts('出荷台数は44万452台だった。')
+        self.assertEqual(article.unstated('44万452台', facts), [])
+        self.assertEqual(article.unstated('440,452 units', facts), [])
+        self.assertEqual(article.unstated('44万453台', facts), ['453'])
+
+    def test_the_length_rejection_says_how_far_off(self):
+        reply = copy.deepcopy(MU_REPLY)
+        reply['points'] = reply['points'][:2]
+        with self.assertRaisesRegex(ValueError, 'length') as caught:
+            article.validate(reply, MU_BODY, 'MU', MU_TITLE)
+        self.assertRegex(caught.exception.detail, r'^It had \d+ characters; add about \d+ characters of facts the text states\.$')
+
+    def test_the_oracle_q2_fy2027_release_supports_an_article(self):
+        # ORCL Q2 FY2027 (ir-flash-151899328188211, the owner's priority) was refused for "4.2", a figure its release does not write.
+        written = article.validate(ORCL_REPLY, ORCL_BODY, 'ORCL', ORCL_TITLE)
+        self.assertTrue(600 <= article.article_length(written) <= 950)
+        self.assertIn('グーグル（GOOGL）', written['why']['ja'])
+        bad = copy.deepcopy(ORCL_REPLY)
+        bad['points'][0]['ja'] = bad['points'][0]['ja'].replace('900億〜950億ドルは', '約4.2億ドルは')
+        with self.assertRaisesRegex(ValueError, 'number-not-in-text'):
+            article.validate(bad, ORCL_BODY, 'ORCL', ORCL_TITLE)
+
+    def test_the_prompt_shows_the_last_unit_and_the_decimal_rule(self):
+        self.assertIn('17億3537万ドル', article.POLICY)
+        self.assertIn('never 34.44億ドル', article.POLICY)
+
+
+class Dec19RetryTests(Dec18RetryTests):
+    """Every text still rejected gets one more attempt under the Dec 19 marker: those the Dec 18 retry rejected (whatever their date) and
+    those rejected in the last 14 days; never a second time."""
+
+    def mark(self, source, marker, outcome):
+        with research.connect(self.path) as db:
+            article.schema(db)
+            db.execute('INSERT INTO research_note_article_retries(note_id,source_sha,marker,at,outcome) VALUES(?,?,?,?,?)',
+                       (source['id'], article.source_sha(source), marker, '2026-12-19T05:00:00+00:00', outcome))
+            db.commit()
+
+    def test_a_text_the_dec_18_retry_rejected_is_written_once_more(self):
+        self.assertEqual(article.RETRY_MARKER, 'checks-2026-12-19')
+        self.reject(self.sources[0], '2026-12-01T10:00:00+00:00')  # older than 14 days, but tried and rejected on Dec 18
+        self.mark(self.sources[0], 'checks-2026-12-18', 'rejected')
+        now = article.datetime(2026, 12, 19, 6, tzinfo=article.timezone.utc).timestamp()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(article.run_once(self.path, self.transport(MU_REPLY), ENV, now), 'ok')
+            self.assertEqual(article.run_once(self.path, self.transport(MU_REPLY), ENV, now + 60), 'idle')
+        self.assertEqual(len(self.calls), 1)
+        with research.connect(self.path) as db:
+            self.assertEqual(db.execute('SELECT checked_at FROM research_note_articles').fetchone()[0], '2026-12-01T10:00:00+00:00')
+
+    def test_one_attempt_only_then_final(self):
+        self.reject(self.sources[0], '2026-12-17T10:00:00+00:00')
+        self.mark(self.sources[0], 'checks-2026-12-18', 'rejected')
+        now = article.datetime(2026, 12, 19, 6, tzinfo=article.timezone.utc).timestamp()
+        bad = copy.deepcopy(MU_REPLY)
+        bad['points'][0]['ja'] = bad['points'][0]['ja'].replace('209.09億ドル', '210億ドル')
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(article.run_once(self.path, self.transport(bad, bad), ENV, now), 'rejected')
+            self.assertEqual(article.run_once(self.path, self.transport(MU_REPLY), ENV, now + 86400), 'idle')
+        self.assertEqual(len(self.calls), 2)

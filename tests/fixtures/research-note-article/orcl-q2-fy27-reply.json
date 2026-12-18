@@ -1,0 +1,25 @@
+{
+ "publish": true,
+ "announced": {
+  "ja": "オラクルは2026年12月14日、2027年度第2四半期の決算を発表した。総売上高は前年同期比38%増の221億ドルだった。クラウド売上高は80%増の143億ドルで、このうちクラウドインフラ（IaaS）は146%増の100億ドルだった。受注残高にあたる残存履行義務（RPO）は前年同期から1150億ドル増えて6380億ドルとなった。同社はテキサス州アビリーンのギガワット級AIデータセンターを予定より早く完成させたと説明した。",
+  "en": "Oracle reported results for the second quarter of fiscal 2027 on December 14, 2026. Total revenues rose 38% to $22.1 billion. Cloud revenues grew 80% to $14.3 billion, with Cloud Infrastructure (IaaS) up 146% to $10.0 billion. Remaining Performance Obligations reached $638 billion, up $115 billion year-over-year. The company said it completed its gigawatt-scale AI datacenter in Abilene, Texas ahead of schedule.",
+  "quotes": ["Total quarterly revenues increased 38% to $22.1 billion driven by continued strong execution in infrastructure"]
+ },
+ "numbers": [
+  {"label": {"ja": "総売上高", "en": "Total revenues"}, "value": {"ja": "221億ドル", "en": "$22.1 billion"}, "quote": "Total quarterly revenues increased 38% to $22.1 billion"},
+  {"label": {"ja": "残存履行義務", "en": "RPO"}, "value": {"ja": "6380億ドル", "en": "$638 billion"}, "quote": "Remaining Performance Obligations, or RPO, ended the quarter at $638 billion, up $115 billion year-over-year."},
+  {"label": {"ja": "四半期のフリーキャッシュフロー", "en": "Free cash flow"}, "value": {"ja": "マイナス244億ドル", "en": "Negative $24.4 billion"}, "quote": "Free cash flow for the quarter was negative $24.4 billion reflecting the accelerated capital expenditures."}
+ ],
+ "points": [
+  {"ja": "同社は、データセンター能力を顧客に早く引き渡したことが、今期のクラウド売上高の急成長につながったと説明している。一方で設備投資が前倒しになり、四半期のフリーキャッシュフローは244億ドルのマイナスとなった。2027年度の設備投資見通し900億〜950億ドルは据え置いた。",
+   "en": "Oracle says early delivery of datacenter capacity to customers drove this quarter's rapid cloud revenue growth. Capital spending was brought forward, and free cash flow for the quarter was negative $24.4 billion. It reaffirmed its fiscal 2027 capital expenditure guidance of $90 to $95 billion.",
+   "quotes": ["Early delivery of cloud capacity to customers, including Abilene, contributed to this quarter’s rapid cloud revenue growth."]},
+  {"ja": "四半期中に、グーグル（GOOGL）やメタ（META）などとの間で総額420億ドルのクラウドインフラ契約を結んだとしている。発表文は個別の契約額や期間を示しておらず、各社の利用規模はこの文書からは分からない。",
+   "en": "During the quarter, Oracle signed new Cloud Infrastructure contracts totaling $42 billion with Google (GOOGL), Meta (META) and other customers. The release does not give individual contract sizes or terms, so each customer's scale cannot be read from it.",
+   "quotes": ["new Cloud Infrastructure contracts totaling $42 billion were signed with Google, Meta and several other customers"]},
+  {"ja": "次に確かめたい点は、2027年度第3四半期の見通しとして示した総売上高の伸び率36%〜40%（ドル建て）に実績が届くかどうかだ。同社は2028年度後半にフリーキャッシュフローの黒字化を目指し、2030年度に2250億ドル以上の総売上高を見込むとしている。",
+   "en": "The next thing to check is whether results reach the third-quarter guidance of 36% to 40% total revenue growth in USD. Oracle expects free cash flow to turn positive in the second half of fiscal 2028 and total revenue of $225 billion or more in fiscal 2030.",
+   "quotes": ["The company expects to reach free cash flow positive during the second half of its fiscal year 2028"]}
+ ],
+ "related": [{"ticker": "GOOGL", "name": "Google"}, {"ticker": "META", "name": "Meta"}]
+}
