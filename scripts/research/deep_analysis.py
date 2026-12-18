@@ -2048,6 +2048,81 @@ def _dive_batch(path, transport, env, now, tickers, marker, prefix, suffix):
     return outcome
 
 
+# The batch's words, for the coordinator's check before the owner reads them (Dec 18): each stored batch draft is written to the log
+# ONCE (its own marker per company), Japanese text only, in lines short enough for the log service; no figures beyond the checked
+# text, no secrets, nothing members can see.
+DIVE_TEXT_LOG_MARKER = 'dive-batch-text-log-2026-12-18'
+DIVE_TEXT_LINE_CHARS = 3000
+
+
+def _clip(text, limit=400):
+    text = ' '.join(str(text or '').split())
+    return text if len(text) <= limit else text[:limit] + '[…]'
+
+
+def batch_text_lines(ticker, dive):
+    """The log lines of one stored batch draft: {"event": "deep-dive-batch-text", "ticker", "part": n, ...} with the headline, the bullets,
+    the themes (title and readings) and the branches (kind, conditions and reading), Japanese only, split so that each line stays under
+    DIVE_TEXT_LINE_CHARS."""
+    ja = lambda item: _clip((item or {}).get('ja')) if isinstance(item, dict) else ''  # noqa: E731
+    fields = [('headline', ja(dive.get('headline'))), ('bullets', [ja(b) for b in dive.get('bullets') or []])]
+    fields += [('themes', [{'title': ja(t.get('title')), 'read': ' / '.join(ja(r) for r in t.get('readings') or [])}]) for t in dive.get('themes') or []]
+    for key in ('mix', 'cycle', 'cash'):
+        part = dive.get(key) or {}
+        if part.get('readings'):
+            fields.append((key, ' / '.join(ja(r) for r in part['readings'])))
+    fields += [('branches', [{'kind': b.get('case'), 'if': ' / '.join(ja(c) for c in b.get('conditions') or []), 'read': ja(b.get('reading'))}])
+               for b in dive.get('branches') or []]
+    lines, current = [], {}
+
+    def emit():
+        if current:
+            lines.append({'event': 'deep-dive-batch-text', 'ticker': ticker, 'part': len(lines) + 1, **current})
+
+    for key, value in fields:
+        trial = dict(current)
+        if isinstance(value, list) and key in ('themes', 'branches'):
+            trial[key] = list(trial.get(key) or []) + value
+        else:
+            trial[key] = value
+        if current and len(json.dumps(trial, ensure_ascii=False)) > DIVE_TEXT_LINE_CHARS:
+            emit()
+            current = {key: value} if not (isinstance(value, list) and key in ('themes', 'branches')) else {key: list(value)}
+        else:
+            current = trial
+    emit()
+    return [json.dumps(line, ensure_ascii=False) for line in lines]
+
+
+def log_batch_texts_once(path):
+    """Write each stored batch draft's words to the log once (a marker per company); returns how many companies were written."""
+    written = 0
+    with connect(path) as db:
+        remarks_schema(db)
+        done = {r[0] for r in db.execute('SELECT source_ref FROM deep_old_retries WHERE marker=?', (DIVE_TEXT_LOG_MARKER,))}
+        # the first run (:dive-batch) and the second run (:dive-batch-2), each once per company; the second run's lines say run 2
+        rows = db.execute("SELECT source_ref,subject,payload FROM deep_analysis_drafts WHERE state='done' AND (source_ref LIKE '%:dive-batch' "
+                          "OR source_ref LIKE '%:dive-batch-2') ORDER BY created_at").fetchall()
+        for row in rows:
+            second = row['source_ref'].endswith(':dive-batch-2')
+            mark = ('text2:' if second else 'text:') + row['subject']
+            if mark in done:
+                continue
+            try:
+                dive = (json.loads(row['payload']) or {}).get('dive') or {}
+            except (TypeError, ValueError):
+                dive = {}
+            for line in batch_text_lines(row['subject'], dive):
+                if second:
+                    line = json.dumps({**json.loads(line), 'run': 2}, ensure_ascii=False)
+                print(line, flush=True)
+            db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)',
+                       (mark, DIVE_TEXT_LOG_MARKER, time.time(), 'logged'))
+            done.add(mark)
+            written += 1
+    return written
+
+
 def batch_outcome(outcome):
     """The batch log's word for a stored outcome: stored, rejected or skipped."""
     return 'stored' if outcome == 'drafted' else 'skipped' if outcome in ('source-unavailable', 'started', '') else 'rejected'
