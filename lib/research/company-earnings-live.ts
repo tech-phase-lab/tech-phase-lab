@@ -110,7 +110,10 @@ export function hostAllowed(ticker: string, url: string): boolean {
 export function liveRelease(briefs: unknown, shown: Shown, now = Date.now()): LiveDecision {
   if (!Array.isArray(briefs)) return { release: null, hold: null };
   const shownAt = Date.parse(`${shown.releasedOn}T00:00:00Z`);
-  const candidates = (briefs as FlashBrief[]).filter(b => b && typeof b === "object" && b.ticker === shown.ticker && b.kind === "earnings")
+  // A monthly sales report (TSMC's 6-K, researchId ir-monthly-*) is not a quarter's results: it never replaces nor holds the page's quarter
+  // (Dec 2026: TSMC's November revenue of Dec 10 held its Q3 page as "not-issuer-table" for a week).
+  const candidates = (briefs as FlashBrief[]).filter(b => b && typeof b === "object" && b.ticker === shown.ticker && b.kind === "earnings"
+      && !String(b.researchId ?? "").startsWith("ir-monthly-"))
     .map(b => ({ b, day: typeof b.publishedAt === "string" ? releaseDay(b.publishedAt) : null }))
     .filter((c): c is { b: FlashBrief; day: string } => !!c.day && Date.parse(`${c.day}T00:00:00Z`) - shownAt > SAME_RELEASE_DAYS * DAY && Date.parse(c.b.publishedAt!) <= now)
     .sort((a, b) => b.day.localeCompare(a.day));
