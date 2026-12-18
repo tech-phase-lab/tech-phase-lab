@@ -49,8 +49,10 @@ def schema(db):
 
 # The version of the drafts this module builds. A release whose passed draft was built by an older version is built again at the next
 # patrol (a new attempt; the newest passed draft is the one served). 2 (Dec 8, member audit P01/P03): the guidance note is this
-# release's own, and CRDO's second-quarter tables are read.
-BUILD = 'build:2'
+# release's own, and CRDO's second-quarter tables are read. 3 (Dec 18, owner: "前回よりも深掘りできてない"): Broadcom's Q4 FY2026 dive
+# reads the 10-K (segment margins, full-year customer concentration) and the AI QoQ change; the thinner build:2 draft of the same
+# release and 10-K, already served, is built again once (the other companies' due drafts are rebuilt the same as before).
+BUILD = 'build:3'
 # A note that carries a figure (an amount, a percentage, a rate) describes one release only and is never carried into another quarter.
 NOTE_FIGURE = re.compile(r'[$€₩]|\d%|\d[\d,]*\.\d')
 

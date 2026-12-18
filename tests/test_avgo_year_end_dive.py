@@ -149,6 +149,30 @@ class BroadcomYearEndRelease(unittest.TestCase):
             self.assertIn(exact, quotes)
         self.assertIn('Broadcom Form 10-K for Q4 FY2026', [x['title'] for x in draft['sources']])
 
+    def test_the_thin_build_2_draft_already_served_is_rebuilt_once_at_the_next_patrol(self):
+        # production, Dec 18 01:05 UTC: #1546 stored the release-only Q4 draft as passed under build:2 (same release and 10-K key)
+        import gzip
+        import tempfile
+        import monitor
+        ten_k = {'url': 'https://www.sec.gov/Archives/edgar/data/1730168/000173016826000094/avgo-20261101.htm', 'form': '10-K',
+                 'accession': '0001730168-26-000094',
+                 'text': gzip.open(ROOT / 'tests/fixtures/dive-filings/AVGO-10k-2026-11-01.txt.gz', 'rt').read()}
+        release = q4_release()
+        release['report'] = ten_k
+        now = datetime(2026, 12, 18, 2, tzinfo=timezone.utc)
+        with tempfile.TemporaryDirectory() as folder, monitor.connect(Path(folder) / 'db.sqlite') as db:
+            gen.schema(db)
+            thin = {'ticker': 'AVGO', 'period': 'Q4 FY2026', 'tiles': [{'label': {'ja': 'フリーキャッシュフロー'}}]}
+            db.execute('INSERT INTO generated_dives VALUES(?,?,?,?,?,?,?,?,?,?)', ('AVGO', 'Q4 FY2026', gen.dive_key(release), 1, 'passed',
+                       json.dumps(thin, ensure_ascii=False), None, '[]', 'build:2', '2026-12-18T01:00:00+00:00'))
+            self.assertEqual(gen.generate(db, 'AVGO', release, now), 'passed')
+            served = gen.published(db)['AVGO']
+            self.assertEqual(served['tiles'][2]['label']['ja'], '上位5社への売上比率(通期)')
+            self.assertEqual(len(served['numbers']['segments']), 2)
+            self.assertEqual(db.execute("SELECT count(*) FROM generated_dives WHERE ticker='AVGO' AND model=?", (gen.BUILD,)).fetchone()[0], 1)
+            self.assertEqual(gen.generate(db, 'AVGO', release, now), 'passed')   # once: the next patrol stores nothing new
+            self.assertEqual(db.execute("SELECT count(*) FROM generated_dives WHERE ticker='AVGO'").fetchone()[0], 2)
+
     def test_a_year_that_does_not_add_up_derives_no_quarter(self):
         import dive_writers
         f = dive_figures.SPECS['AVGO'](check_dives.normalize(q4_text()))
