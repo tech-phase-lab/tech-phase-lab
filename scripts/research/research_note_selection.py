@@ -72,6 +72,22 @@ def schema(db):
       checked_at TEXT NOT NULL, model TEXT NOT NULL, PRIMARY KEY(event_id, sha))''')
 
 
+def release_schema(db):
+    # Dec 19: verdicts on the releases of the companies whose releases reach no issuer note (research_note_article.collected_releases),
+    # keyed by their release event and title.
+    db.execute('''CREATE TABLE IF NOT EXISTS research_note_release_relevance(
+      release_id INTEGER NOT NULL, sha TEXT NOT NULL, relevant INTEGER NOT NULL, category TEXT NOT NULL,
+      checked_at TEXT NOT NULL, model TEXT NOT NULL, PRIMARY KEY(release_id, sha))''')
+
+
+def release_verdicts(db):
+    """{(release event id, title sha): category, or 'exclude' when judged not relevant} (read only)."""
+    if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='research_note_release_relevance'").fetchone():
+        return {}
+    return {(row[0], row[1]): (row[3] if row[2] and row[3] in CATEGORIES else 'exclude')
+            for row in db.execute('SELECT release_id, sha, relevant, category FROM research_note_release_relevance')}
+
+
 def _exists(db):
     return bool(db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='research_note_relevance'").fetchone())
 
@@ -122,9 +138,23 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
         publications = official_research.feed_publications(db, reference)
         rows = [(row, note) for row, note in undecided(publications)
                 if not db.execute('SELECT 1 FROM research_note_relevance WHERE event_id=? AND sha=?', (row['id'], row['sha'])).fetchone()]
+        release = None
         if not rows:
-            return 'idle'
-        row, note = rows[0]
+            # Dec 19: then a newsroom release of a company outside the news feed that no rule decides (research_note_article).
+            import research_note_article
+            waiting = []
+            try:
+                research_note_article.collected_releases(db, reference, undecided=waiting)
+            except Exception as exc:
+                print(json.dumps({'event': 'research-note-release-relevance-unavailable', 'error': type(exc).__name__}), flush=True)
+            if not waiting:
+                return 'idle'
+            release = waiting[0]
+            row = {'id': release['id'], 'sha': release['sha'], 'source_id': 'release:' + str(release['id']), 'ticker': release['ticker'],
+                   'title': release['title']}
+            note = {'title': {'en': release['title']}, 'summary': {'en': release['summary']}}
+        else:
+            row, note = rows[0]
         pending = headline_translation.diagnostics(db, now=now)['pending']
         db.commit()
         lease = uuid.uuid4().hex
@@ -158,7 +188,12 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
         schema(db)
         db.execute('UPDATE signal_headline_translation_calls SET state=?,usage=? WHERE lease=?',
                    ('done' if verdict else 'failed', json.dumps(usage), lease))
-        if verdict:
+        if verdict and release is not None:
+            release_schema(db)
+            db.execute('INSERT OR REPLACE INTO research_note_release_relevance VALUES(?,?,?,?,?,?)',
+                       (row['id'], row['sha'], int(verdict[0]), verdict[1] if verdict[0] else 'none',
+                        datetime.now(timezone.utc).isoformat(timespec='seconds'), model))
+        elif verdict:
             db.execute('INSERT OR REPLACE INTO research_note_relevance VALUES(?,?,?,?,?,?)',
                        (row['id'], row['sha'], int(verdict[0]), verdict[1] if verdict[0] else 'none',
                         datetime.now(timezone.utc).isoformat(timespec='seconds'), model))

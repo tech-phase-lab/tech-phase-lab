@@ -96,7 +96,7 @@ test('the company page and the patrol route read the newer quarter on the server
  const server=fs.readFileSync(new URL('../lib/research/company-earnings-live.server.ts',import.meta.url),'utf8');
  assert.match(server,/const TTL_MS = 60_000;/,'one shared read a minute, never one per reader');
  const route=fs.readFileSync(new URL('../app/api/research/company-earnings/route.ts',import.meta.url),'utf8');
- assert.match(route,/sectionReport\(dive, decision, briefs\)/);assert.match(route,/s-maxage=60/);
+ assert.match(route,/sectionReport\(dive, decision, briefs, depth\)/);assert.match(route,/s-maxage=60/);
  const config=fs.readFileSync(new URL('../next.config.ts',import.meta.url),'utf8');
  assert.match(config,/"\/api\/research\/company-earnings": \["\.\/lib\/research\/dives\/\*\.json"\]/);
 });
@@ -116,11 +116,11 @@ test('the patrol report: the committed NVDA dive agrees with its section and wit
  const dive=loadCompanyDive('NVDA');
  const same=sectionReport(dive,liveRelease([NVDA],{ticker:'NVDA',period:dive.period,releasedOn:dive.releasedOn,currency:dive.currency},NOW),[NVDA]);
  assert.equal(same.section.from,'dive');assert.equal(same.section.period,'Q3 FY2027');
- assert.deepEqual(same.checks,{diveCurrent:true,diveRevenue:true,flashRevenue:true,flashEps:true,flashGuidance:true});
+ assert.deepEqual(same.checks,{diveCurrent:true,diveRevenue:true,flashRevenue:true,flashEps:true,flashGuidance:true,diveDepth:null});
  assert.ok(!JSON.stringify(same).includes('summary'),'the dive\'s own analysis never leaves the server');
  // A release read with another revenue, EPS or outlook is a mismatch.
  const wrong={...NVDA,facts:NVDA.facts.map(f=>f.key==='revenue'?{...f,value:'$118.8B'}:f.key==='adjusted-eps'?{...f,value:'$2.10'}:f.key==='guidance-revenue'?{...f,value:'$140.0B ± 2%'}:f)};
- assert.deepEqual(sectionReport(dive,{release:null,hold:null},[wrong]).checks,{diveCurrent:true,diveRevenue:true,flashRevenue:false,flashEps:false,flashGuidance:false});
+ assert.deepEqual(sectionReport(dive,{release:null,hold:null},[wrong]).checks,{diveCurrent:true,diveRevenue:true,flashRevenue:false,flashEps:false,flashGuidance:false,diveDepth:null});
  // A newer quarter on the page and the old dive below it: the dive is no longer current.
  const next={...NVDA,period:'Q4 FY2027',publishedAt:'2027-02-25T21:20:00.000+00:00'};
  const later=sectionReport(dive,liveRelease([next,NVDA],{ticker:'NVDA',period:dive.period,releasedOn:dive.releasedOn,currency:dive.currency},Date.parse('2027-02-26T00:00:00Z')),[next,NVDA]);

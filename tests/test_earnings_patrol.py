@@ -235,8 +235,38 @@ class Records(unittest.TestCase):
         self.assertIsNone(s.tick('t1', NOW + timedelta(hours=1)))
         self.assertIsNone(s.tick('t2', NOW + timedelta(hours=1, minutes=1)))  # a new flash: wait for the site to pick it up
         self.assertEqual(s.tick('t2', NOW + timedelta(hours=1, minutes=5)), 'release')
-        self.assertIsNone(s.tick('t2', NOW + timedelta(hours=2)))
-        self.assertEqual(s.tick('t2', NOW + timedelta(hours=4, minutes=6)), 'schedule')
+        self.assertIsNone(s.tick('t2', NOW + timedelta(hours=1, minutes=9)))
+        self.assertEqual(s.tick('t2', NOW + timedelta(hours=1, minutes=10)), 'recheck')  # every five minutes for two hours after it
+        self.assertEqual(s.tick('t2', NOW + timedelta(hours=3)), 'recheck')
+        self.assertIsNone(s.tick('t2', NOW + timedelta(hours=3, minutes=10)))  # the two hours are over
+        self.assertEqual(s.tick('t2', NOW + timedelta(hours=6)), 'schedule')
+
+    def test_the_mu_release_of_dec_17_is_judged_stale_within_eleven_minutes_and_resolved_at_the_next_recheck(self):
+        # SEC accepted at T; the flash appeared at T + 6:53; the page kept the previous quarter. The service ticks once a minute.
+        release = nvda_release()
+        accepted = release['accepted']
+        stale = {**NVDA_SECTION, 'period': 'Q2 FY2027', 'releasedOn': '2026-08-26'}
+        s = patrol.Schedule()
+        s.tick('old', accepted - timedelta(hours=1))
+        page, opened, resolved = stale, None, None
+        with monitor.connect(self.path) as db:
+            for minute in range(0, 60):
+                now = accepted + timedelta(minutes=minute)
+                newest = 'new' if now >= accepted + timedelta(minutes=6, seconds=53) else 'old'
+                if minute == 20:
+                    page = NVDA_SECTION  # the page now shows the new quarter
+                trigger = s.tick(newest, now)
+                if not trigger:
+                    continue
+                patrol.record(db, {'MU': patrol.judge('MU', release, page, now)}, now, trigger)
+                status = self.incidents(db).get('MU')
+                if status and status[0] == 'open' and opened is None:
+                    opened = (minute, trigger, status[2])
+                if status and status[0] == 'resolved' and resolved is None:
+                    resolved = (minute, trigger)
+            self.assertEqual(patrol.diagnostics(db)['lastRun']['trigger'], 'recheck')
+        self.assertEqual(opened, (11, 'release', 'section-stale'))
+        self.assertEqual(resolved, (21, 'recheck'))
 
 
 class Reconcile(unittest.TestCase):

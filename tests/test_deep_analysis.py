@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 import test_official_research as base
 from test_official_research import QUOTES, research
 import deep_analysis
+import deep_dive_copy
 import release_watch
 from unittest.mock import patch
 
@@ -228,8 +229,9 @@ class DeepAnalysisTests(unittest.TestCase):
         self.assertLess(keys.index('instructions'), keys.index('input'))
         self.assertLess(keys.index('prompt_cache_key'), keys.index('input'))
         self.assertEqual(keys[-1], 'input')  # what differs per release comes last
-        self.assertEqual(payload['prompt_cache_key'], 'tech-phase-deep-analysis-v%d' % deep_analysis.VERSION)
-        self.assertEqual(payload['instructions'], deep_analysis.POLICY)
+        # an earnings release (Dec 18): the same single call also writes the 決算の深掘り cards, so its fixed part has its own cache key
+        self.assertEqual(payload['prompt_cache_key'], 'tech-phase-deep-analysis-v%d-earnings' % deep_analysis.VERSION)
+        self.assertEqual(payload['instructions'], deep_analysis.POLICY + deep_dive_copy.POLICY)
 
     def test_unsupported_figures_are_tagged_as_cited_elsewhere_absent_or_mixed(self):
         excerpts = {'0': 'Revenue was $3.41 billion in the quarter.', '1': 'Operating income was $172 million.'}
@@ -1049,7 +1051,7 @@ class ResearchNoteTests(unittest.TestCase):
         self.assertEqual(self.run_deep(transport), 'done')
         self.assertEqual(len(sent), 1)
         schema = sent[0]['text']['format']['schema']
-        self.assertEqual(schema['required'], ['headline', 'summary', 'sections', 'scenarios', 'unknowns', 'next'])
+        self.assertEqual(schema['required'], ['headline', 'summary', 'sections', 'scenarios', 'unknowns', 'next', 'dive'])
         self.assertIn('わからないこと', sent[0]['instructions'])
         self.assertIn('tech-phase-deep-analysis-v%d' % deep_analysis.VERSION, sent[0]['prompt_cache_key'])
         [item] = self.items()

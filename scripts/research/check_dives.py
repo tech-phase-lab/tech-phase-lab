@@ -36,6 +36,8 @@ DATE = re.compile(r'^20\d\d-\d\d-\d\d$')
 NUMBER = re.compile(r'\d[\d,]*(?:\.\d+)?')
 # no advice, ratings or targets in the copy (BRIEF content rules)
 FORBIDDEN = re.compile(r'おすすめ|オススメ|買い時|売り時|買うべき|売るべき|目標株価|\bbuy\b|\bsell\b|price target|recommend', re.I)
+# INSTRUCTIONS 3 (owner, Dec 18): the company's outlook is compared only as 「予想を3.4%上回る」 (midpoint of last quarter's range)
+COMPARISON_BANNED = re.compile(r'今回比|見通しの上限を.{0,16}上回')
 
 
 def normalize(text):
@@ -165,6 +167,8 @@ class Checker:
             self.err(f'{where}: Japanese copy must say ドル (not 米ドル) and must not put 。 or 、 right after a closing parenthesis')
         if re.search(r'[ぁ-んァ-ン一-龥]', en):
             self.err(f'{where}: English text contains Japanese')
+        if COMPARISON_BANNED.search(ja):
+            self.err(f'{where}: the outlook comparison is written 「予想を〇%上回る」 only ({COMPARISON_BANNED.search(ja).group()} is not used)')
         for text in (ja, en):
             if FORBIDDEN.search(text):
                 self.err(f'{where}: advice or rating wording is not allowed ({FORBIDDEN.search(text).group()})')

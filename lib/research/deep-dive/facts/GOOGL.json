@@ -1,0 +1,121 @@
+{
+ "version": 1,
+ "ticker": "GOOGL",
+ "period": "Q3 2026",
+ "periodEnd": "2026-09-30",
+ "currency": "USD",
+ "revenue": {
+  "current": 127577,
+  "previous": 119796,
+  "yearAgo": 102346
+ },
+ "eps": null,
+ "grossMargin": null,
+ "guidance": null,
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-09-30",
+   "revenue": 102346
+  },
+  {
+   "label": "Q4",
+   "end": "2025-12-31",
+   "revenue": 113828
+  },
+  {
+   "label": "Q1",
+   "end": "2026-03-31",
+   "revenue": 109896
+  },
+  {
+   "label": "Q2",
+   "end": "2026-06-30",
+   "revenue": 119796
+  },
+  {
+   "label": "Q3 2026",
+   "end": "2026-09-30",
+   "revenue": 127577
+  }
+ ],
+ "segments": [
+  {
+   "key": "services",
+   "nameJa": "Googleサービス",
+   "nameEn": "Google Services",
+   "current": 96302,
+   "previous": 94540
+  },
+  {
+   "key": "cloud",
+   "nameJa": "Googleクラウド",
+   "nameEn": "Google Cloud",
+   "current": 30709,
+   "previous": 24768
+  }
+ ],
+ "priorGuidance": null,
+ "cash": {
+  "operating": 42290.0,
+  "capex": 51355.0,
+  "operatingPrevious": 39069.0,
+  "capexPrevious": 44924.0
+ },
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000080/googexhibit991q32026.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000066/googexhibit991q22026.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000080/googexhibit991q32026.htm",
+   "quote": "on and percentages). Quarter Ended September 30, 2025 2026 Revenues $ 102,346 $ 127,577 Change in revenues year over year 16 % 25 % Change in constant currency revenue"
+  },
+  {
+   "field": "revenue.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000080/googexhibit991q32026.htm",
+   "quote": "383 (433) 127,816 6 % (1) % 7 % Hedging gains (losses) 106 194 Total revenues $ 119,796 $ 127,577 $ 127,816 6 % 0 % (1) % 7 % (1)Total constant currency revenues of $1"
+  },
+  {
+   "field": "segments.services.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000080/googexhibit991q32026.htm",
+   "quote": "ed): Quarter Ended September 30, 2025 2026 Revenues: Google Services $ 87,052 $ 96,302 Google Cloud 15,157 30,709 Other Bets 344 372 Hedging gains (losses) (207) 194"
+  },
+  {
+   "field": "segments.cloud.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000080/googexhibit991q32026.htm",
+   "quote": "d devices 12,870 14,290 Google Services total 87,052 96,302 Google Cloud 15,157 30,709 Other Bets 344 372 Hedging gains (losses) (207) 194 Total revenues $ 102,346 $"
+  },
+  {
+   "field": "cash.operating",
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000080/googexhibit991q32026.htm",
+   "quote": "(1,168) 6,299 (860) Deferred revenue 681 2,551 1,317 3,340 Net cash provided by operating activities 48,414 42,290 112,311 127,149 Investing activities Purchases of property"
+  },
+  {
+   "field": "cash.capex",
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000080/googexhibit991q32026.htm",
+   "quote": "tivities 48,414 42,290 112,311 127,149 Investing activities Purchases of property and equipment (23,953) (51,355) (63,596) (131,953) Purchases of marketable securities (20,9"
+  },
+  {
+   "field": "cash.operatingPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000066/googexhibit991q22026.htm",
+   "quote": "es 3,150 6,310 (1,779) 308 Deferred revenue 136 284 636 789 Net cash provided by operating activities 27,747 39,069 63,897 84,859 Investing activities Purchases of property an"
+  },
+  {
+   "field": "cash.capexPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/1652044/000165204426000066/googexhibit991q22026.htm",
+   "quote": "activities 27,747 39,069 63,897 84,859 Investing activities Purchases of property and equipment (22,446) (44,924) (39,643) (80,598) Purchases of marketable securities (21,41"
+  }
+ ],
+ "releasedOn": "2026-10-28"
+}

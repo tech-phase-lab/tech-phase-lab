@@ -62,8 +62,9 @@ test("at most two per company per day, chosen by the owner's category order", ()
   ];
   const picked = selectResearchNotes(day);
   assert.equal(MAX_NOTES_PER_COMPANY_DAY, 2);
-  assert.deepEqual(picked.filter(event => event.ticker === "MRVL" && event.publishedOn === "2026-12-02").map(event => event.noteCategory), ["earnings", "acquisition"]);
-  assert.deepEqual(picked.filter(event => event.ticker === "CRDO").map(event => event.noteCategory), ["earnings"]);
+  // Dec 19 (owner: 「決算は要らない」): a results release is never offered, so the two are chosen among the rest.
+  assert.deepEqual(picked.filter(event => event.ticker === "MRVL" && event.publishedOn === "2026-12-02").map(event => event.noteCategory), ["dividend", "acquisition"]);
+  assert.deepEqual(picked.filter(event => event.ticker === "CRDO").map(event => event.noteCategory), []);
   assert.deepEqual(picked.filter(event => event.publishedOn === "2026-12-01").map(event => event.noteCategory), ["product"]);
 });
 
@@ -71,7 +72,9 @@ test("third-party posts and outside research are not official announcements; exi
   assert.equal(noteCategory({ ...issuerNote({ source: "Q3 results" }), id: "x-result-1", kind: "earnings" }), null);
   const offered = selectResearchNotes(withArticles(curated)).map(event => event.id);
   for (const id of ["nbis-clustermax-platinum-2026-09-23", "nbis-funding-q2-2026", "nbis-spot-pricing-2026-09-22"]) assert.ok(!offered.includes(id), id);
-  for (const id of ["mu-q3-2026", "mu-q4-2026", "nbis-q2-2026", "nbis-palantir-2026-09-08"]) assert.ok(offered.includes(id), id);
+  // Dec 19: the hand-checked results records are earnings and are no longer offered (a member's saved copy still opens).
+  for (const id of ["mu-q3-2026", "mu-q4-2026", "nbis-q2-2026"]) assert.ok(!offered.includes(id), id);
+  for (const id of ["nbis-palantir-2026-09-08"]) assert.ok(offered.includes(id), id);
 });
 
 test("category labels are the owner's eight (with 配当 for a dividend), mint outline in the list", () => {

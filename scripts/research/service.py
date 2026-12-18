@@ -1350,7 +1350,10 @@ class AutomaticMonitor:
         while not self.stop_event.is_set():
             try:
                 if deep_analysis.run_once(self.db_path) == 'idle' and deep_analysis.regenerate_once(self.db_path) == 'idle':  # Dec 18: once per listed ref
-                    if deep_analysis.retry_old_holds(self.db_path) == 'idle':  # flag-gated one-off; idle otherwise
+                    # Dec 18: the owner-only draft with the prepared remarks, once per listed ref (none listed yet; never published, never alerted),
+                    # then the one-time 決算の深掘り batch for the listed companies (none listed: idle, no request)
+                    deep_analysis.log_batch_texts_once(self.db_path)  # Dec 18: each stored batch draft's words to the log, once (no call)
+                    if deep_analysis.draft_once(self.db_path) == 'idle' and deep_analysis.dive_batch_once(self.db_path) == 'idle' and deep_analysis.dive_batch_retry_once(self.db_path) == 'idle' and deep_analysis.retry_old_holds(self.db_path) == 'idle':  # flag-gated one-off; idle otherwise
                         if deep_analysis.backfill_roster(self.db_path) == 'idle':  # flag-gated one-off (roster releases without an analysis)
                             deep_analysis.repair_headlines(self.db_path)  # flag-gated one-off (Dec 15: long stored headlines)
             except Exception as exc:
@@ -1372,6 +1375,18 @@ class AutomaticMonitor:
             raise ValueError("invalid-limit")
         with deep_analysis.connect(self.db_path) as db:
             return {"ok": True, "items": deep_analysis.member_view(db, limit=int(limit), kind=kind, subject=subject)}
+
+    def deep_analysis_drafts(self, query=None):
+        """The owner-only drafts of one company (Dec 18: the analysis written again with the prepared remarks, for comparison). Read only by
+        the site's owner-only route; `subject` (a ticker) is required. Never part of /deep-analyses."""
+        query = query or {}
+        if set(query) - {"subject"}:
+            raise ValueError("invalid-query")
+        subject = (query.get("subject") or [None])[0]
+        if subject is None or not re.fullmatch(r"[A-Z]{1,5}(?:[.-][A-Z]{1,2})?", subject):
+            raise ValueError("invalid-subject")
+        with deep_analysis.connect(self.db_path) as db:
+            return {"ok": True, "items": deep_analysis.draft_view(db, subject)}
 
     def wake_publication_workers(self):
         # Notifications are local hints, not publication approval. Every worker
@@ -5278,9 +5293,11 @@ class Handler(BaseHTTPRequestHandler):
                 db = earnings_history.connect_read_only(self.app.db_path)
                 try:
                     notes = research_note_article.public_view(db)
+                    # Dec 19: earnings articles are no longer offered; the ones written before stay readable from a member's saved list.
+                    saved_only = research_note_article.saved_only_view(db)
                 finally:
                     db.close()
-                self.send_json(200, {"ok": True, "notes": notes})
+                self.send_json(200, {"ok": True, "notes": notes, "savedOnly": saved_only})
             except Exception:
                 self.send_json(503, {"ok": False, "error": "research-notes-unavailable"})
             return
@@ -5325,7 +5342,7 @@ class Handler(BaseHTTPRequestHandler):
             return
         # Production audit, Nov 30: "/deep-analyses" was missing from this list since the endpoint was added (Oct 11), so every request
         # was answered 404 before reaching its handler below and PRO members never saw 決算の深掘り分析.
-        if path not in {"/snapshot", "/live", "/price-targets", "/news", "/posts", "/company-wire", "/deep-analyses"}:
+        if path not in {"/snapshot", "/live", "/price-targets", "/news", "/posts", "/company-wire", "/deep-analysis-drafts", "/deep-analyses"}:
             self.send_json(404, {"ok": False, "error": "not-found"})
             return
         if not self.authorized():
@@ -5352,13 +5369,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/price-targets":
                 self.send_json(200, self.app.public_price_targets())
                 return
-            if path == "/deep-analyses":
-                # Served only to the site's server, which checks PRO membership.
+            if path in ("/deep-analyses", "/deep-analysis-drafts"):
+                # Served only to the site's server, which checks PRO membership (the drafts: the owner accounts only).
                 if not os.environ.get("RESEARCH_API_TOKEN", "").strip():
                     self.send_json(401, {"ok": False, "error": "unauthorized"})
                     return
                 try:
-                    answer = self.app.deep_analyses(parse_qs(parsed.query))
+                    read = self.app.deep_analyses if path == "/deep-analyses" else self.app.deep_analysis_drafts
+                    answer = read(parse_qs(parsed.query))
                 except ValueError as exc:
                     self.send_json(400, {"ok": False, "error": str(exc)})
                     return

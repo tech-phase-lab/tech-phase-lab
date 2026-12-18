@@ -1,0 +1,141 @@
+{
+ "version": 1,
+ "ticker": "NVDA",
+ "period": "Q3 FY2027",
+ "periodEnd": "2026-10-25",
+ "currency": "USD",
+ "revenue": {
+  "current": 115844,
+  "previous": 96221,
+  "yearAgo": 57006
+ },
+ "eps": {
+  "value": 2.68,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 74.9,
+  "previous": 75.0
+ },
+ "guidance": {
+  "low": 126100,
+  "high": 133900
+ },
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-10-26",
+   "revenue": 57006
+  },
+  {
+   "label": "Q4",
+   "end": "2026-01-25",
+   "revenue": 68127
+  },
+  {
+   "label": "Q1",
+   "end": "2026-04-26",
+   "revenue": 81615
+  },
+  {
+   "label": "Q2",
+   "end": "2026-07-26",
+   "revenue": 96221
+  },
+  {
+   "label": "Q3 FY2027",
+   "end": "2026-10-25",
+   "revenue": 115844
+  }
+ ],
+ "segments": null,
+ "priorGuidance": {
+  "revenueLow": 105840.0,
+  "revenueHigh": 110160.0
+ },
+ "cash": {
+  "operating": 48253.0,
+  "capex": 4422.0,
+  "freeCashFlow": 43777.0,
+  "freeCashFlowAdjusted": false,
+  "dividendPerShare": 0.25,
+  "operatingPrevious": 24077.0,
+  "capexPrevious": 2677.0
+ },
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000073/q2fy27pr.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+   "quote": "d October 25, October 26, October 25, October 26, 2026 2025 2026 2025 Revenue $ 115,844 $ 57,006 $ 293,681 $ 147,811 Cost of revenue 29,168 15,157 73,705 45,441 Gross"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+   "quote": "22 % 116 % Net income $64.9 $54.0 $31.0 20 % 109 % Diluted earnings per share $2.68 $2.22 $1.27 21 % 111 % *Q/Q and Y/Y calculated based on $ in millions OutlookNV"
+  },
+  {
+   "field": "grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+   "quote": "27 Q2 FY27 Q3 FY26 Q/Q* Y/Y* Revenue $115.8 $96.2 $57.0 20 % 103 % Gross margin 74.9 % 75.0 % 73.5 % (0.1) pts 1.4 pts Operating expenses $8.8 $8.2 $5.8 7 % 52 % Op"
+  },
+  {
+   "field": "guidance.low",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+   "quote": "7, which includes an additional week, is as follows:•Revenue is expected to be $130.0 billion, plus or minus 3%. NVIDIA is not assuming any Data Center compute revenue from"
+  },
+  {
+   "field": "guidance.high",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+   "quote": "7, which includes an additional week, is as follows:•Revenue is expected to be $130.0 billion, plus or minus 3%. NVIDIA is not assuming any Data Center compute revenue from"
+  },
+  {
+   "field": "priorGuidance.revenue",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000073/q2fy27pr.htm",
+   "quote": "’s outlook for the third quarter of fiscal 2027 is as follows:•Revenue is expected to be $108.0 billion, plus or minus 2%. NVIDIA is not assuming any Data Center compute revenue from Ch"
+  },
+  {
+   "field": "cash.operating",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+   "quote": "666 4,204 Other long-term liabilities 1,897 332 3,867 1,311 Net cash provided by operating activities 48,253 23,750 122,675 66,530 Cash flows from investing activities:"
+  },
+  {
+   "field": "cash.capex",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+   "quote": "hases of debt securities (11,414) (5,718) (33,191) (19,826) Purchases related to property and equipment and intangible assets (4,422) (1,637) (8,856) (4,758) Acquisitions, net of cash acquired"
+  },
+  {
+   "field": "cash.freeCashFlow",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+   "quote": "d equipment and intangible assets (54) (59) (24) (147) (97) Free cash flow $ 43,777 $ 21,341 $ 22,089 $ 113,672 $ 61,675 *Includes H20 charges/"
+  },
+  {
+   "field": "cash.dividendPerShare",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000088/q3fy27pr.htm",
+   "quote": "ion. NVIDIA will pay its next quarterly cash dividend of $0.25 per share on December 23, 2026, to all shareholde"
+  },
+  {
+   "field": "cash.operatingPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000073/q2fy27pr.htm",
+   "quote": ") 8,015 3,075 Other long-term liabilities 753 629 1,970 979 Net cash provided by operating activities 24,077 15,365 74,421 42,779 Cash flows from investing activities:"
+  },
+  {
+   "field": "cash.capexPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/1045810/000104581026000073/q2fy27pr.htm",
+   "quote": "hases of debt securities (21,777) (7,812) (21,777) (14,108) Purchases related to property and equipment and intangible assets (2,677) (1,894) (4,434) (3,122) Acquisitions, net of cash acquired"
+  }
+ ],
+ "releasedOn": "2026-11-17"
+}

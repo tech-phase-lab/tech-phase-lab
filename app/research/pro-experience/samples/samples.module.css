@@ -118,6 +118,12 @@
   .watchTop>:nth-child(3){grid-column:2;grid-row:1;margin:0}
   .dive{margin:0;padding:4px 20px 8px;border:1px solid #1f2a3a;border-radius:18px;background:#0b1118}
 }
+/* 1280px and wider (owner spec pc-card-dive-patrol 12/18, item 2): the price card spans the width as on the real company page, with the
+ * live monitor under it, so the card's two-column layout (app/research/price/price.module.css) is not squeezed into 400px. */
+@media (min-width:1280px){
+  .watchTop{grid-template-columns:minmax(0,1fr);grid-template-rows:auto auto auto}
+  .watchTop>:nth-child(3){grid-column:1;grid-row:3;margin:12px 0 0}
+}
 
 /* 米国株の資産管理 on a computer (owner pack pro-samples-pc2-1201, mockup 02): the image on the left as it is; on the right, level with
  * its top, the heading, the line, three steps in green circles and 「この画像で試す」 (about 440px); the pair centred. Phones unchanged. */

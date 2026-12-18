@@ -1,0 +1,109 @@
+{
+ "version": 1,
+ "ticker": "SNDK",
+ "period": "Q1 FY2027",
+ "periodEnd": "2026-10-02",
+ "currency": "USD",
+ "revenue": {
+  "current": 11031,
+  "previous": 8965,
+  "yearAgo": 2308
+ },
+ "eps": {
+  "value": 49.51,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 85.1,
+  "previous": 84.6
+ },
+ "guidance": {
+  "low": 12200,
+  "high": 12600
+ },
+ "quarters": [
+  {
+   "label": "Q1",
+   "end": "2025-10-03",
+   "revenue": 2308
+  },
+  {
+   "label": "Q2",
+   "end": "2026-01-02",
+   "revenue": 3025
+  },
+  {
+   "label": "Q3",
+   "end": "2026-04-03",
+   "revenue": 5950
+  },
+  {
+   "label": "Q4",
+   "end": "2026-07-03",
+   "revenue": 8965
+  },
+  {
+   "label": "Q1 FY2027",
+   "end": "2026-10-02",
+   "revenue": 11031
+  }
+ ],
+ "segments": null,
+ "priorGuidance": null,
+ "cash": {
+  "operating": 6363.0,
+  "freeCashFlow": 5696.0,
+  "freeCashFlowAdjusted": true
+ },
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068243/sndkq1-27ex991xpressrelease.htm",
+   "title": "Results release",
+   "kind": "release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068243/sndkq1-27ex991xpressrelease.htm",
+   "quote": "ons, except per share amounts) Q1 2027 Q4 2026 Q/Q Q1 2027 Q4 2026 Q/Q Revenue $11,031 $8,965 up 23% $11,031 $8,965 up 23% Gross Margin 85.0% 84.6% up 0.4 ppt 85.1% 8"
+  },
+  {
+   "field": "revenue.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068243/sndkq1-27ex991xpressrelease.htm",
+   "quote": "ept per share amounts) Q1 2027 Q4 2026 Q/Q Q1 2027 Q4 2026 Q/Q Revenue $11,031 $8,965 up 23% $11,031 $8,965 up 23% Gross Margin 85.0% 84.6% up 0.4 ppt 85.1% 84.6% up"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068243/sndkq1-27ex991xpressrelease.htm",
+   "quote": "up 20% sequentially). First quarter Non-GAAP diluted net income per share was $49.51. •Returned $5.0 billion to stockholders through the repurchase of approximately"
+  },
+  {
+   "field": "grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068243/sndkq1-27ex991xpressrelease.htm",
+   "quote": "7,588 $ 691 GAAP gross margin(1) 85.0 % 84.6 % 29.8 % Non-GAAP gross margin(1) 85.1 % 84.6 % 29.9 % GAAP operating expenses $ 598 $ 545 $ 511 Stock-based compensat"
+  },
+  {
+   "field": "guidance.low",
+   "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068243/sndkq1-27ex991xpressrelease.htm",
+   "quote": "arter of 2027 (in millions, except per share amounts) GAAP Non-GAAP(1) Revenue $12,200 - $12,600 Gross Margin 84.4% - 85.4% 84.5% - 85.5% Operating Expenses $677 - $7"
+  },
+  {
+   "field": "guidance.high",
+   "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068243/sndkq1-27ex991xpressrelease.htm",
+   "quote": "027 (in millions, except per share amounts) GAAP Non-GAAP(1) Revenue $12,200 - $12,600 Gross Margin 84.4% - 85.4% 84.5% - 85.5% Operating Expenses $677 - $745 $540 -"
+  },
+  {
+   "field": "cash.operating",
+   "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068243/sndkq1-27ex991xpressrelease.htm",
+   "quote": "s payable 403 (40) Other assets and liabilities, net 14 135 Net cash provided by operating activities 6,363 488 Cash flows from investing activities Purchases of short"
+  },
+  {
+   "field": "cash.freeCashFlow",
+   "url": "https://www.sec.gov/Archives/edgar/data/2023554/000162828026068243/sndkq1-27ex991xpressrelease.htm",
+   "quote": ") 10 Impact of NBM prepayments and deposits (465) (1,938) — Adjusted free cash flow $ 5,696 $ 5,035 $ 448 Operating cash flow margin(2) 57.7 % 79.5 % 2"
+  }
+ ],
+ "releasedOn": "2026-10-29"
+}

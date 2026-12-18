@@ -1,0 +1,90 @@
+{
+ "version": 1,
+ "ticker": "TSM",
+ "period": "Q3 2026",
+ "periodEnd": "2026-09-30",
+ "currency": "TWD",
+ "revenue": {
+  "current": 1494243,
+  "previous": 1270381,
+  "yearAgo": 989918
+ },
+ "eps": {
+  "value": 29.43,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 66.4,
+  "previous": 67.7
+ },
+ "guidance": {
+  "low": 1663140,
+  "high": 1726740
+ },
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-09-30",
+   "revenue": 989918
+  },
+  {
+   "label": "Q4",
+   "end": "2025-12-31",
+   "revenue": 1046090
+  },
+  {
+   "label": "Q1",
+   "end": "2026-03-31",
+   "revenue": 1134103
+  },
+  {
+   "label": "Q2",
+   "end": "2026-06-30",
+   "revenue": 1270381
+  },
+  {
+   "label": "Q3 2026",
+   "end": "2026-09-30",
+   "revenue": 1494243
+  }
+ ],
+ "segments": null,
+ "priorGuidance": null,
+ "cash": null,
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000726/a3q26e_withguidancexfinal.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000451/a2q26e_withguidancexfinal.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000726/a3q26e_withguidancexfinal.htm",
+   "quote": ") 3Q26Amounta 3Q25Amount YoYInc. (Dec.) % 2Q26Amount QoQInc. (Dec.) % Net sales 1,494,243 989,918 50.9 1,270,381 17.6 Gross profit 992,379 588,543 68.6 860,311 15.4 Inco"
+  },
+  {
+   "field": "revenue.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000726/a3q26e_withguidancexfinal.htm",
+   "quote": "t YoYInc. (Dec.) % 2Q26Amount QoQInc. (Dec.) % Net sales 1,494,243 989,918 50.9 1,270,381 17.6 Gross profit 992,379 588,543 68.6 860,311 15.4 Income from operations 876,"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000726/a3q26e_withguidancexfinal.htm",
+   "quote": "6e_withguidancexfinal.htm EX-99.1 Document TSMC Reports Third Quarter EPS of NT$29.43 HSINCHU, Taiwan, R.O.C., Oct. 15, 2026 -- TSMC (TWSE: 2330, NYSE: TSM) today an"
+  },
+  {
+   "field": "grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/1046179/000104617926000726/a3q26e_withguidancexfinal.htm",
+   "quote": "and increased 16.2% from the previous quarter. Gross margin for the quarter was 66.4%, operating margin was 58.7%, and net profit margin was 51.1%. In the third qua"
+  }
+ ],
+ "releasedOn": "2026-10-15"
+}

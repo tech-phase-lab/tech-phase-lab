@@ -132,6 +132,86 @@ class MarkupCheckTests(unittest.TestCase):
         self.assertIn('[red]', calls[0]['instructions'])
 
 
+class PostedAtTests(unittest.TestCase):
+    """Japanese time words (今朝, 今夜) are relative to Tokyo; the translator gets the posting moment."""
+    STAMP = {'tokyo': '2026-12-18 11:45 JST', 'newYork': '2026-12-17 21:45 EST'}
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)
+
+    def set_times(self, path, published, updated=None):
+        with posts.connect(path) as db:
+            if updated is None:
+                db.execute('UPDATE editorial_posts SET published_at=?', (published,))
+            else:
+                db.execute('UPDATE editorial_posts SET published_at=?,updated_at=?', (published, updated))
+            db.commit()
+
+    def translate(self, path):
+        calls = []
+        with contextlib.redirect_stdout(io.StringIO()):
+            state = translation.run_once(path, provider(GOOD, calls=calls), ENV, now=1000)
+        return state, calls
+
+    def assert_posted_at(self, payload):
+        self.assertEqual(json.loads(payload['input'])['postedAt'], self.STAMP)
+        self.assertIn('postedAt', payload['instructions'])
+        self.assertIn('after the close', payload['instructions'])
+
+    def test_note_gets_tokyo_and_new_york_time(self):
+        path = Path(self.tmp.name) / 'notes.sqlite'
+        note(path, JA)
+        self.set_times(path, '2026-12-18T02:45:00+00:00')
+        state, calls = self.translate(path)
+        self.assertEqual(state, 'done')
+        self.assert_posted_at(calls[0])
+
+    def test_answer_gets_tokyo_and_new_york_time(self):
+        path = Path(self.tmp.name) / 'qa.sqlite'
+        with posts.connect(path): pass
+        with questions.connect(path) as db:
+            q = questions.submit(db, {'ownerKey': 'a' * 64, 'body': '決算で何を見ますか？', 'audience': 'pro-board'})['item']
+            questions.answer(db, {'id': q['id'], 'body': JA})
+        self.set_times(path, '2026-12-18T02:45:00+00:00')
+        state, calls = self.translate(path)
+        self.assertEqual(state, 'done')
+        self.assert_posted_at(calls[0])
+
+    def test_weekly_is_unchanged(self):
+        path = Path(self.tmp.name) / 'weekly.sqlite'
+        with posts.connect(path) as db:
+            posts.save(db, {'id': 'synthetic-weekly-0001', 'version': 0, 'kind': 'weekly', 'titleJa': '週次の見出し',
+                            'introJa': '導入文', 'bodyJa': '本文です。', 'titleEn': '', 'introEn': '', 'bodyEn': ''})
+        self.set_times(path, '2026-12-18T02:45:00+00:00')
+        calls = []
+
+        def send(payload, key):
+            calls.append(payload)
+            return {'status': 'completed', 'usage': {'input_tokens': 900, 'output_tokens': 300},
+                    'output_text': json.dumps({'titleEn': 'Weekly', 'introEn': 'Intro', 'bodyEn': 'Body.'})}
+        with contextlib.redirect_stdout(io.StringIO()):
+            translation.run_once(path, send, ENV, now=1000)
+        self.assertEqual(len(calls), 1)
+        self.assertNotIn('postedAt', json.loads(calls[0]['input']))
+        self.assertNotIn('postedAt', calls[0]['instructions'])
+
+    def test_falls_back_to_updated_at_then_goes_without(self):
+        path = Path(self.tmp.name) / 'fallback.sqlite'
+        note(path, JA)
+        self.set_times(path, None, '2026-12-18T02:45:00+00:00')
+        state, calls = self.translate(path)
+        self.assertEqual(state, 'done')
+        self.assertEqual(json.loads(calls[0]['input'])['postedAt'], self.STAMP)
+
+        path = Path(self.tmp.name) / 'unreadable.sqlite'
+        note(path, JA)
+        self.set_times(path, None, 'not-a-time')
+        state, calls = self.translate(path)
+        self.assertEqual(state, 'done')
+        self.assertNotIn('postedAt', json.loads(calls[0]['input']))
+        self.assertTrue(body_en(path))
+
+
 class BackfillTests(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory(); self.addCleanup(self.tmp.cleanup)

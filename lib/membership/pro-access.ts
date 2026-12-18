@@ -15,3 +15,9 @@ export function proPageAllowed(member: PageMember, now = Date.now()): boolean {
   if (isOwnerAccount(member.userId) && member.testing !== true) return true;
   return member.plan === "pro" && Number.isFinite(member.accessExpiresAt) && member.accessExpiresAt! > now;
 }
+
+/** Owner-only drafts (owner, Dec 18: the MU analysis written again with Micron's prepared remarks, 「どっちも見ないと分からないから」):
+ * either owner account, signed in, and not while it previews FREE. PRO members, FREE members and everyone else: never. */
+export function ownerDraftAllowed(member: PageMember): boolean {
+  return member.status === "signed-in" && isOwnerAccount(member.userId) && member.testing !== true;
+}

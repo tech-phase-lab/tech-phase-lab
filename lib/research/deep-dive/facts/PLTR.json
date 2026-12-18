@@ -1,0 +1,117 @@
+{
+ "version": 1,
+ "ticker": "PLTR",
+ "period": "Q3 2026",
+ "periodEnd": "2026-09-30",
+ "currency": "USD",
+ "revenue": {
+  "current": 2313.411,
+  "previous": 1935.464,
+  "yearAgo": 1181.092
+ },
+ "eps": {
+  "value": 0.44,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 83.4,
+  "previous": 84.7
+ },
+ "guidance": {
+  "low": 2649,
+  "high": 2653
+ },
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-09-30",
+   "revenue": 1181.092
+  },
+  {
+   "label": "Q4",
+   "end": "2025-12-31",
+   "revenue": 1406.802
+  },
+  {
+   "label": "Q1",
+   "end": "2026-03-31",
+   "revenue": 1632.583
+  },
+  {
+   "label": "Q2",
+   "end": "2026-06-30",
+   "revenue": 1935.464
+  },
+  {
+   "label": "Q3 2026",
+   "end": "2026-09-30",
+   "revenue": 2313.411
+  }
+ ],
+ "segments": null,
+ "priorGuidance": null,
+ "cash": {
+  "operating": 1204.57,
+  "capex": 8.014,
+  "freeCashFlow": 1216.077,
+  "freeCashFlowAdjusted": true,
+  "operatingPrevious": 1216.167,
+  "capexPrevious": 14.554
+ },
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000045/a2026q3ex991pressrelease.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000039/a2026q2ex991pressrelease.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000045/a2026q3ex991pressrelease.htm",
+   "quote": "o $953 million•Revenue grew 96% year-over-year and 20% quarter-over-quarter to $2.313 billion◦Quarterly revenue surpassed $2 billion for the first time ever•Closed 212 deals"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000045/a2026q3ex991pressrelease.htm",
+   "quote": "esenting a 53% margin•GAAP earnings per share (“EPS”) of $0.44•Adjusted EPS of $0.44•Cash, cash equivalents, and U.S. Treasury securities of $10.4 billion Q3 2026 F"
+  },
+  {
+   "field": "guidance.high",
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000045/a2026q3ex991pressrelease.htm",
+   "quote": "PS, Diluted $ 0.44 OutlookFor Q4 2026, we expect: •Revenue of between $2.649 - $2.653 billion.•Adjusted income from operations of between $1.640 - $1.644 billion.For full ye"
+  },
+  {
+   "field": "cash.operating",
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000045/a2026q3ex991pressrelease.htm",
+   "quote": "Cash Flow Margin Three Months Ended September 30, 2026 2025 Net cash provided by operating activities $ 1,204,570 $ 507,664 Add: cash paid for employer payroll taxes related"
+  },
+  {
+   "field": "cash.capex",
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000045/a2026q3ex991pressrelease.htm",
+   "quote": "xes related to stock-based compensation 19,521 38,990 Less: purchases of property and equipment (8,014) (6,792) Adjusted free cash flow $ 1,216,077 $ 539,862 Adjus"
+  },
+  {
+   "field": "cash.freeCashFlow",
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000045/a2026q3ex991pressrelease.htm",
+   "quote": "0 Less: purchases of property and equipment (8,014) (6,792) Adjusted free cash flow $ 1,216,077 $ 539,862 Adjusted free cash flow margin 53 % 46 % Adjusted"
+  },
+  {
+   "field": "cash.operatingPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000039/a2026q2ex991pressrelease.htm",
+   "quote": ", except percentages) Three Months Ended June 30, 2026 2025 Net cash provided by operating activities $ 1,216,167 $ 539,251 Add: cash paid for employer payroll taxes related"
+  },
+  {
+   "field": "cash.capexPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/1321655/000132165526000039/a2026q2ex991pressrelease.htm",
+   "quote": "xes related to stock-based compensation 18,746 37,152 Less: purchases of property and equipment (14,554) (7,634) Adjusted free cash flow $ 1,220,359 $ 568,769 Adjus"
+  }
+ ],
+ "releasedOn": "2026-11-02"
+}

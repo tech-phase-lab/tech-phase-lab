@@ -114,7 +114,7 @@ class GenerationTests(unittest.TestCase):
         with research.connect(self.path):
             pass
         self.sources = [{'id': 'ir-result-6984', 'ticker': 'GOOGL', 'url': 'https://blog.google/x', 'title': 'PQC', 'body': BODY}]
-        patcher = mock.patch.object(article, 'note_sources', side_effect=lambda db, reference: self.sources)
+        patcher = mock.patch.object(article, 'note_sources', side_effect=lambda db, reference, **_: self.sources)
         patcher.start()
         self.addCleanup(patcher.stop)
         self.calls = []
@@ -472,6 +472,156 @@ class OlderReleaseTests(unittest.TestCase):
         self.assertEqual([s for s in self.sources(31) if s['id'].startswith('ir-result-')], [])
 
 
+
+ORCL_RELEASE = ('AUSTIN, Texas, December 16, 2026 -- Oracle today announced a multi-year agreement with OpenAI to deliver additional AI data '
+                'center capacity. ' * 40)
+
+
+class Dec19OfficialReleaseTests(unittest.TestCase):
+    """Dec 19 (owner: 「会社の公式発表（22銘柄以外も）」「決算は要らない」)."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.path = Path(self.tmp.name) / 'db.sqlite'
+        self.reference = article.datetime(2026, 12, 19, 6, tzinfo=article.timezone.utc)
+
+    def add(self, db, ticker, url, title, body=ORCL_RELEASE, published_on='2026-12-16', status='new'):
+        db.execute('INSERT INTO sources(url,ticker,title,published_on,discovered_at,sha256,status) VALUES(?,?,?,?,?,?,?)',
+                   (url, ticker, title, published_on, '2026-12-16T21:00:00+00:00', 'sha-' + url[-12:], status))
+        db.execute('INSERT INTO release_events(url,ticker,detected_at) VALUES(?,?,?)', (url, ticker, '2026-12-16T21:00:00+00:00'))
+        db.execute('INSERT INTO source_revisions(url,sha256,observed_at,extracted_text,extracted_chars) VALUES(?,?,?,?,?)',
+                   (url, 'sha-' + url[-12:], '2026-12-16T21:00:00+00:00', body, len(body)))
+
+    def test_releases_of_the_other_collected_companies_are_sources_but_earnings_and_consumer_posts_are_not(self):
+        with research.connect(self.path) as db:
+            self.add(db, 'ORCL', 'https://www.oracle.com/news/announcement/oracle-openai-capacity-2026-12-16/',
+                     'Oracle and OpenAI sign multi-year agreement for AI data center capacity')
+            self.add(db, 'ORCL', 'https://www.oracle.com/news/announcement/q2-fiscal-2027-results-2026-12-14/',
+                     'Oracle Announces Fiscal 2027 Second Quarter Financial Results')
+            self.add(db, 'AAPL', 'https://www.apple.com/newsroom/2026/12/holiday-gift-guide/', 'The best holiday gift ideas with Apple')
+            self.add(db, 'AAPL', 'https://www.apple.com/newsroom/2026/12/apple-design-awards/', 'Apple announces the 2026 Apple Design Awards winners')
+            self.add(db, 'ORCL', 'https://www.oracle.com/news/announcement/old-release-2026-10-01/',
+                     'Oracle signs definitive agreement with a utility', published_on='2026-10-01')
+            self.add(db, 'ORCL', 'https://www.sec.gov/Archives/edgar/data/1341439/x/orcl-ex99_1.htm', 'Oracle signs definitive agreement')
+            # A company of the 22 reaches the Research Note through its issuer note, not this path.
+            self.add(db, 'MU', 'https://investors.micron.com/news-releases/news-release-details/micron-new-fab',
+                     'Micron breaks ground on new fab')
+            found = article.collected_releases(db, self.reference)
+        self.assertEqual([(s['ticker'], s['title'], s['meta']['category'], s['meta']['kind']) for s in found],
+                         [('ORCL', 'Oracle and OpenAI sign multi-year agreement for AI data center capacity', 'partnership', 'partnership')])
+        [source] = found
+        self.assertRegex(source['id'], r'^ir-release-\d+$')
+        self.assertIsNone(source['meta']['title'])  # the headline comes with the article
+        self.assertEqual(source['meta']['publisher'], 'Oracle IR')
+        self.assertEqual(source['meta']['publishedOn'], '2026-12-16')
+
+    def test_the_companies_covered(self):
+        import monitor
+        own = sorted(t for t, p in monitor.PROVIDERS.items() if p.get('scope') == 'earnings')
+        self.assertEqual(len(monitor.PROVIDERS), 50)
+        self.assertIn('ORCL', own)
+        self.assertNotIn('MU', own)
+
+    def test_earnings_notes_are_decided_from_the_stored_data(self):
+        self.assertTrue(article.is_earnings('ir-flash-151899328188211', None))
+        self.assertTrue(article.is_earnings('ir-monthly-77', None))
+        self.assertTrue(article.is_earnings('mu-q4-2026', None))
+        self.assertFalse(article.is_earnings('nbis-capacity-2026', None))
+        self.assertTrue(article.is_earnings('ir-result-1', json.dumps({'kind': 'earnings', 'category': 'earnings'})))
+        self.assertTrue(article.is_earnings('ir-result-2', {'kind': 'product', 'category': 'earnings'}))  # a guidance update
+        self.assertFalse(article.is_earnings('ir-result-3', {'kind': 'partnership', 'category': 'partnership'}))
+        self.assertFalse(article.is_earnings('ir-release-4', None))
+
+    def test_issuer_results_tables_and_curated_earnings_are_no_longer_sources(self):
+        with research.connect(self.path) as db:
+            import issuer_result_flash
+            issuer_result_flash.schema(db)
+            db.execute('INSERT INTO issuer_result_publications VALUES(?,?,?,?,?,?,?,?,?)',
+                       ('k', 'MU', 'https://www.sec.gov/x', 'Q1 FY2027', json.dumps({'researchId': 'ir-flash-1', 'titleEn': 'MU'}),
+                        '2026-12-17T21:00:00+00:00', '2026-12-17T21:00:00+00:00', 1, 'v'))
+            ids = [s['id'] for s in article.note_sources(db, self.reference)]
+        self.assertNotIn('ir-flash-1', ids)
+        self.assertEqual([i for i in ids if not i.startswith(('ir-result-', 'ir-release-'))], ['nbis-palantir-2026-09-08', 'nbis-capacity-2026'])
+
+    def test_earnings_articles_leave_the_offered_list_but_stay_readable_once_saved(self):
+        with research.connect(self.path) as db:
+            article.schema(db)
+            for note_id, meta in (('ir-flash-9', {'kind': 'earnings', 'category': 'earnings'}), ('ir-result-8', {'kind': 'earnings', 'category': 'earnings'}),
+                                  ('ir-release-7', {'kind': 'partnership', 'category': 'partnership'})):
+                event = {'ticker': 'ORCL', 'title': {'ja': '見出し', 'en': 'Headline'}, 'url': 'https://www.oracle.com/news/x', 'publishedOn': '2026-12-16',
+                         **meta}
+                db.execute('INSERT INTO research_note_articles(note_id,source_sha,state,article,reason,checked_at,model,checks,meta) VALUES(?,?,?,?,?,?,?,?,?)',
+                           (note_id, 's', 'ok', json.dumps({'announced': {'ja': 'a', 'en': 'a'}}), None, '2026-12-18T00:00:00+00:00', 'm', article.CHECKS,
+                            json.dumps(event)))
+            db.commit()
+            self.assertEqual([i['id'] for i in article.public_view(db)], ['ir-release-7'])
+            self.assertEqual(sorted(i['id'] for i in article.saved_only_view(db)), ['ir-flash-9', 'ir-result-8'])
+        service = (Path(__file__).resolve().parents[1] / 'scripts/research/service.py').read_text()
+        self.assertIn('"savedOnly": saved_only', service)
+
+    def test_a_release_without_an_issuer_note_gets_the_checked_headline_as_its_title(self):
+        reply = copy.deepcopy(REPLY)
+        reply['headline'] = {'ja': 'グーグル、米政府の量子後暗号移行指針を支持', 'en': "Google backs the U.S. guidance on moving to post-quantum cryptography"}
+        written = article.validate(reply, BODY, 'GOOGL', needs_headline=True)
+        self.assertEqual(written['headline']['ja'], 'グーグル、米政府の量子後暗号移行指針を支持')
+        self.assertNotIn('headline', article.validate(reply, BODY, 'GOOGL'))
+        reply['headline']['ja'] = 'グーグル、2031年までに移行'  # a year the text does not state
+        with self.assertRaisesRegex(ValueError, 'number-not-in-text'):
+            article.validate(reply, BODY, 'GOOGL', needs_headline=True)
+        self.assertIn('headline', article.response_schema()['required'])
+
+
+
+class Dec19CollectedDiagnosisTests(Dec19OfficialReleaseTests):
+    """Dec 19 (#1561 live, no ir-release note): an undecided newsroom title was dropped. It now waits for the relevance lane's verdict,
+    and each run logs every company's count at each step."""
+
+    def test_an_undecided_title_waits_for_the_relevance_verdict_and_each_stage_is_counted(self):
+        import research_note_selection as selection
+        with research.connect(self.path) as db:
+            self.add(db, 'META', 'https://about.fb.com/news/2026/12/meta-llama-enterprise/', 'Introducing Llama for enterprises')
+            self.add(db, 'META', 'https://about.fb.com/news/2026/12/holiday-gift-guide/', 'Our holiday gift guide for families')
+            stats, waiting = {}, []
+            self.assertEqual(article.collected_releases(db, self.reference, stats, waiting), [])
+            self.assertEqual([w['title'] for w in waiting], ['Introducing Llama for enterprises'])
+            self.assertEqual(stats['META'], {'rows': 2, 'afterUrl': 2, 'afterTitle': 2, 'afterBody': 2, 'afterWindow': 2, 'afterRule': 0})
+            self.assertEqual(stats['ORCL']['rows'], 0)
+            selection.release_schema(db)
+            db.execute('INSERT INTO research_note_release_relevance VALUES(?,?,?,?,?,?)',
+                       (waiting[0]['id'], waiting[0]['sha'], 1, 'product', '2026-12-19T06:00:00+00:00', 'm'))
+            stats, waiting = {}, []
+            [found] = article.collected_releases(db, self.reference, stats, waiting)
+        self.assertEqual((found['meta']['category'], waiting, stats['META']['afterRule']), ('product', [], 1))
+
+    def test_the_relevance_lane_judges_a_waiting_release(self):
+        import research_note_selection as selection
+        with research.connect(self.path) as db:
+            self.add(db, 'META', 'https://about.fb.com/news/2026/12/meta-llama-enterprise/', 'Introducing Llama for enterprises')
+        sent = []
+
+        def transport(payload, key):
+            sent.append(json.loads(payload['input']))
+            return reply({'relevant': True, 'category': 'product'})
+        self.assertEqual(selection.run_once(self.path, transport, HEADLINE_ENV, self.reference.timestamp()), 'done')
+        self.assertEqual(sent[0]['sourceTitle'], 'Introducing Llama for enterprises')
+        with research.connect(self.path) as db:
+            [found] = article.collected_releases(db, self.reference)
+            self.assertEqual(found['meta']['category'], 'product')
+        self.assertEqual(selection.run_once(self.path, transport, HEADLINE_ENV, self.reference.timestamp() + 60), 'idle')
+        self.assertEqual(len(sent), 1)
+
+    def test_each_writer_run_logs_the_counts(self):
+        with research.connect(self.path) as db:
+            self.add(db, 'META', 'https://about.fb.com/news/2026/12/meta-llama-enterprise/', 'Introducing Llama for enterprises')
+        out = io.StringIO()
+        with redirect_stdout(out):
+            article.run_once(self.path, lambda payload, key: None, ENV, self.reference.timestamp())
+        lines = [json.loads(line) for line in out.getvalue().splitlines() if line.startswith('{')]
+        [line] = [l for l in lines if l.get('event') == 'research-note-collected']
+        self.assertEqual(line['perTicker']['META']['afterWindow'], 1)
+
+
 if __name__ == '__main__':
     unittest.main()
 
@@ -503,3 +653,288 @@ class LaneThreadTests(unittest.TestCase):
         self.assertIn('"lane":"research-note-article-unavailable"', output)
         self.assertNotIn('private text', output)
         self.assertEqual(wait, 60)
+
+
+MU_BODY = (Path(__file__).resolve().parent / 'fixtures/micron-ex991-q1fy27-full.txt').read_text()
+MU_REPLY = json.loads((FIXTURES / 'mu-fq1-fy27-reply.json').read_text())
+MU_TITLE = 'MU FQ1 FY27 earnings: Revenue $63.61B'
+
+
+class Dec18RejectionTests(unittest.TestCase):
+    """Dec 18: no article since Dec 9 (production, Dec 12-18, ~80 attempts: number-not-in-text 22, repeated 16, copy-bounds 9,
+    unquoted 8, number-not-in-quote 7, announced-sentences 5, empty-phrase 4, number-unquoted 3, ...). Each cause, replayed."""
+
+    def test_the_mu_fq1_fy27_article_passes_with_amounts_read_from_its_tables(self):
+        # Production: MU (ir-flash-481086341133) number-not-in-text ["136.43","458.95","472.11","542.29","636.13"]: 「636.13億ドル」 for the
+        # table's 63,613 under "(in millions, except per share amounts)".
+        written = article.validate(MU_REPLY, MU_BODY, 'MU', MU_TITLE)
+        self.assertTrue(600 <= article.article_length(written) <= 950)
+        self.assertIn('636.13億ドル', written['announced']['ja'])
+        # The figure box quoting the table row is read with the table's unit too.
+        self.assertEqual([n['value']['ja'] for n in written['numbers']], ['636.1億ドル', '472.11億ドル', '360億ドル'])
+
+    def test_table_units_count_only_exact_amounts(self):
+        facts = article.stated_facts(MU_BODY)
+        for faithful in ('636.13億ドル', '136億4300万ドル', '$63,613 million', '209.09億ドル'):
+            self.assertEqual(article.unstated(faithful, facts), [], faithful)
+        for invented in ('636億ドル', '637.13億ドル', '4119万ドル'):  # rounded, changed, a per-share figure scaled
+            self.assertNotEqual(article.unstated(invented, facts), [], invented)
+        # Without a declared unit, a bare table number is still only itself.
+        self.assertEqual(article.unstated('36億6100万ドル', article.stated_facts('Revenue 3,661 2,950')), ['36', '6100'])
+        self.assertEqual(article.unstated('36億6100万ドル', article.stated_facts('(in millions)\nRevenue 3,661 2,950')), [])
+        self.assertEqual(article.unstated('36億6100万円', article.stated_facts('（単位：百万円）\n売上高 3,661')), [])
+
+    def test_a_short_fiscal_year_and_the_source_title_count_as_stated(self):
+        # ir-result-8533 ["2027"]: 「2027年度」 for "FY27" / "FQ1-27".
+        for text in ('Results for FY27', "fiscal '27 outlook", 'FQ1-27 FQ4-26', 'Q2 FY27 guidance', '1Q27 revenue'):
+            self.assertEqual(article.unstated('2027年度', article.stated_facts(text)), [], text)
+        self.assertEqual(article.unstated('2028年度', article.stated_facts('Results for FY27')), ['2028'])
+        self.assertEqual(article.unstated('2027年', article.stated_facts('Revenue grew 12%')), ['2027'])  # a year never written
+        # The writer is given the title with the text: a number the title states counts; its quotes still must come from the text.
+        reply = copy.deepcopy(MU_REPLY)
+        reply['points'][2]['ja'] = reply['points'][2]['ja'].replace('次に確かめたい点は', 'FQ1 FY27に続き、次に確かめたい点は')
+        reply['points'][2]['ja'] = reply['points'][2]['ja'].replace('2027年度第2四半期', '2028年度第2四半期')
+        with self.assertRaisesRegex(ValueError, 'number-not-in-text'):
+            article.validate(reply, MU_BODY, 'MU', MU_TITLE)
+        title_quote = copy.deepcopy(MU_REPLY)
+        title_quote['announced']['quotes'] = [MU_TITLE]
+        with self.assertRaisesRegex(ValueError, 'unquoted'):
+            article.validate(title_quote, MU_BODY, 'MU', MU_TITLE)
+
+    def test_glued_heading_words_still_count(self):
+        facts = article.stated_facts('MICRON REPORTS RECORD RESULTS FOR THEFIRST QUARTER')
+        self.assertEqual(article.unstated('第1四半期', facts), [])
+        self.assertEqual(article.unstated('10回', article.stated_facts('It often ships late.')), ['10'])  # "often" is not "of ten"
+        key = article.word_key('MICRON TECHNOLOGY, INC. REPORTS RECORD RESULTS FOR THEFIRST QUARTER OF FISCAL 2027')
+        self.assertTrue(article.quoted('reports record results for the first quarter of fiscal 2027', key))
+        self.assertTrue(article.quoted('Highlights • Revenue of $63.61 billion versus $54.23 billion', article.word_key('Highlights•Revenue of $63.61 billion versus $54.23 billion')))
+        self.assertTrue(article.quoted('Fiscal Q1 2027 Highlights Revenue of $63.61 billion', article.word_key(MU_BODY)))
+        # Still verbatim: other words, or too few letters to be sure, are refused.
+        self.assertFalse(article.quoted('reports strong results for the first quarter of fiscal 2027', key))
+        self.assertFalse(article.quoted('for the first quarter', article.word_key('FOR THEFIRST QUARTER')))
+
+    def test_a_count_of_one_follows_the_texts_a_or_one(self):
+        # ir-result-6770 ["1"]: 「1社」 for "a customer".
+        self.assertEqual(article.unstated('1社と契約した', article.stated_facts('The company signed an agreement with a customer.')), [])
+        self.assertEqual(article.unstated('1社と契約した', article.stated_facts('同社は顧客と契約した。')), ['1'])
+        self.assertEqual(article.unstated('6社と契約した', article.stated_facts('The company signed an agreement with a customer.')), ['6'])
+        self.assertEqual(article.unstated('1億ドル', article.stated_facts('The company signed an agreement with a customer.')), ['1'])
+
+    def test_a_japanese_texts_own_amounts_count_for_the_english_copy(self):
+        # ir-result-8370 ["440000", ...]: "440,000 units" for 「44万台」.
+        facts = article.stated_facts('当社は当期に44万台を出荷し、売上高は36億6100万円となった。')
+        self.assertEqual(article.unstated('440,000 units and 3,661 million yen', facts), [])
+        self.assertEqual(article.unstated('450,000 units', facts), ['450000'])
+
+    def test_english_sentences_are_compared_by_their_words(self):
+        # The GOOGL article's own different sentences scored 0.58 by letter pairs against the 0.6 limit.
+        first = 'The guidance urges organizations to move to the algorithms in the NIST PQC standards and to accelerate the migration as soon as possible.'
+        other = 'Since the other signers back the same guidance, the post does not present early migration as something unique to Google.'
+        self.assertFalse(article.too_similar(first, other))
+        self.assertTrue(article.too_similar('Google said it has been championing this transition since 2015 and has accelerated its own timeline to 2029.',
+                                            'Google has championed the transition since 2015 and moved its own timeline forward to 2029.'))
+        self.assertTrue(article.repeated([OLD_SUMMARY, OLD_FACT]))  # Japanese unchanged
+
+    def test_a_long_figure_label_drops_only_its_box(self):
+        reply = copy.deepcopy(MU_REPLY)
+        reply['numbers'][2]['label']['ja'] = '取締役会が承認した自社株買いプログラムの授権枠の増加額'
+        written = article.validate(reply, MU_BODY, 'MU', MU_TITLE)
+        self.assertEqual(len(written['numbers']), 2)
+        for box in reply['numbers']:
+            box['label']['ja'] = 'あ' * 25
+        with self.assertRaisesRegex(ValueError, 'copy-bounds'):
+            article.validate(reply, MU_BODY, 'MU', MU_TITLE)
+
+    def test_the_retry_names_the_empty_ending_and_the_short_point(self):
+        reply = copy.deepcopy(MU_REPLY)
+        reply['points'][2]['ja'] = reply['points'][2]['ja'].replace('説明している。', '説明しており、今後の動きが注目される。')
+        with self.assertRaisesRegex(ValueError, 'empty-phrase') as caught:
+            article.validate(reply, MU_BODY, 'MU', MU_TITLE)
+        self.assertIn('注目される', caught.exception.detail)
+        reply = copy.deepcopy(MU_REPLY)
+        reply['points'][1]['ja'] = '競合の名前はない。'
+        with self.assertRaisesRegex(ValueError, 'point-too-short') as caught:
+            article.validate(reply, MU_BODY, 'MU', MU_TITLE)
+        self.assertEqual(caught.exception.detail, 'Point 2 ja had 9 characters.')
+
+    def test_the_policy_gives_each_limit_the_checks_apply(self):
+        for rule in ('each ending with 。, and at most 450 characters', 'label (at most 20 characters)', 'value (at most 36 characters)',
+                     'each 60 to 240 Japanese characters', 'not from sourceTitle', 'Do not round to fewer digits, and do not compute',
+                     'must not restate a figure or sentence of announced', 'No web addresses', 'no price targets'):
+            self.assertIn(rule, article.POLICY)
+        self.assertIn('exactly equal', article.FEEDBACK['number-not-in-text'])
+
+    def test_safety_is_unchanged_an_invented_figure_or_paraphrased_quote_is_still_refused(self):
+        reply = copy.deepcopy(MU_REPLY)
+        reply['points'][0]['ja'] = reply['points'][0]['ja'].replace('209.09億ドル', '210億ドル')
+        with self.assertRaisesRegex(ValueError, 'number-not-in-text'):
+            article.validate(reply, MU_BODY, 'MU', MU_TITLE)
+        reply = copy.deepcopy(MU_REPLY)
+        reply['announced']['quotes'] = ['Micron announced record results for the first quarter of its fiscal year 2027']
+        with self.assertRaisesRegex(ValueError, 'unquoted'):
+            article.validate(reply, MU_BODY, 'MU', MU_TITLE)
+
+
+class Dec18RetryTests(unittest.TestCase):
+    """Each text rejected in the last 14 days before Dec 18 is written once more (one attempt, at most two calls); never again after."""
+    transport = GenerationTests.transport
+    feed = GenerationTests.feed
+
+    def setUp(self):
+        GenerationTests.setUp(self)
+        self.sources = [{'id': 'ir-flash-481086341133', 'ticker': 'MU', 'url': 'https://investors.micron.com/x', 'title': MU_TITLE, 'body': MU_BODY,
+                         'meta': {'ticker': 'MU', 'kind': 'earnings', 'category': 'earnings', 'title': {'ja': 'MU 2027年度第1四半期決算', 'en': 'MU FQ1 FY27'},
+                                  'summary': None, 'url': 'https://investors.micron.com/x', 'sourceTitle': 'FQ1 FY27 earnings', 'publisher': 'MU IR',
+                                  'publishedOn': '2026-12-17', 'dateBasis': 'publication'}}]
+
+    def reject(self, source, checked_at, checks=None):
+        with research.connect(self.path) as db:
+            article.schema(db)
+            db.execute("INSERT INTO research_note_articles(note_id,source_sha,state,article,reason,checked_at,model,checks) VALUES(?,?,?,?,?,?,?,?)",
+                       (source['id'], article.source_sha(source), 'rejected', None, 'number-not-in-text', checked_at, 'm', checks or article.CHECKS))
+            db.commit()
+
+    def test_a_note_rejected_within_14_days_is_written_once_more_and_logged(self):
+        self.reject(self.sources[0], '2026-12-17T23:10:00+00:00')
+        now = article.datetime(2026, 12, 19, 3, tzinfo=article.timezone.utc).timestamp()
+        out = io.StringIO()
+        with redirect_stdout(out):
+            self.assertEqual(article.run_once(self.path, self.transport(MU_REPLY), ENV, now), 'ok')
+            self.assertEqual(article.run_once(self.path, self.transport(MU_REPLY), ENV, now + 60), 'idle')
+        self.assertEqual(len(self.calls), 1)
+        self.assertEqual(json.loads(self.calls[0]['input'])['sourceTitle'], MU_TITLE)
+        accepted = json.loads(out.getvalue().strip().splitlines()[1])
+        self.assertEqual(accepted, {'event': 'research-note-article-accepted', 'note': 'ir-flash-481086341133', 'ticker': 'MU',
+                                    'headline': 'MU 2027年度第1四半期決算'})
+        with research.connect(self.path) as db:
+            [row] = db.execute('SELECT state, checked_at FROM research_note_articles').fetchall()
+            marks = db.execute('SELECT marker, outcome FROM research_note_article_retries').fetchall()
+        # Kept at the rejection's time: the app orders it by its own announcement date (Dec 17), never as new.
+        self.assertEqual(tuple(row), ('ok', '2026-12-17T23:10:00+00:00'))
+        self.assertEqual([tuple(m) for m in marks], [(article.RETRY_MARKER, 'ok')])
+        # Dec 19: an earnings article is not offered; it stays readable for a member who saved it.
+        self.assertEqual(self.feed(), [])
+        with research.connect(self.path) as db:
+            [item] = article.saved_only_view(db)
+        self.assertEqual(item['event']['publishedOn'], '2026-12-17')
+
+    def test_the_retry_is_one_attempt_of_at_most_two_calls(self):
+        self.reject(self.sources[0], '2026-12-16T10:00:00+00:00')
+        now = article.datetime(2026, 12, 19, 3, tzinfo=article.timezone.utc).timestamp()
+        bad = copy.deepcopy(MU_REPLY)
+        bad['points'][0]['ja'] = bad['points'][0]['ja'].replace('209.09億ドル', '210億ドル')
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(article.run_once(self.path, self.transport(bad, bad), ENV, now), 'rejected')
+            self.assertEqual(article.run_once(self.path, self.transport(MU_REPLY), ENV, now + 86400), 'idle')
+        self.assertEqual(len(self.calls), 2)
+
+    def test_older_rejections_and_new_ones_get_no_extra_attempt(self):
+        self.reject(self.sources[0], '2026-12-01T10:00:00+00:00')  # more than 14 days before
+        now = article.datetime(2026, 12, 19, 3, tzinfo=article.timezone.utc).timestamp()
+        self.assertEqual(article.run_once(self.path, self.transport(MU_REPLY), ENV, now), 'idle')
+        self.assertEqual(self.calls, [])
+        # A text first rejected under the Dec 18 checks is final for that text, as before.
+        self.sources[0] = {**self.sources[0], 'body': MU_BODY + ' '}
+        bad = copy.deepcopy(MU_REPLY)
+        bad['announced']['quotes'] = ['not in the text at all, made up by the writer']
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(article.run_once(self.path, self.transport(bad, bad), ENV, now), 'rejected')
+            self.assertEqual(article.run_once(self.path, self.transport(MU_REPLY), ENV, now + 86400), 'idle')
+        self.assertEqual(len(self.calls), 2)
+        self.assertEqual(article.status(self.path, ENV, now + 86400)['pending'], 0)
+
+
+ORCL_BODY = (Path(__file__).resolve().parent / 'fixtures/oracle-q2fy27-exhibit.txt').read_text()
+ORCL_REPLY = json.loads((FIXTURES / 'orcl-q2-fy27-reply.json').read_text())
+ORCL_TITLE = 'ORCL Q2 FY2027 earnings: Revenue $22.1B'
+
+
+class Dec19SecondRoundTests(unittest.TestCase):
+    """Dec 19: after the Dec 18 retry about half still failed. The shapes, from the SEC exhibits of the notes that failed."""
+
+    # Snowflake Q3 FY2027 (ir-flash-30867074790939, ["16","3537","8172"]) and Credo Q2 FY2027 (ir-flash-83697077732844, ["4018"]): tables
+    # "(in thousands)"; 1,735,375 thousand written 「17億3537万ドル」 (the 5,000 below 万 left off).
+    SNOW = '(in thousands, except per share data)\nRevenue\n1,735,375\n1,212,300\nProduct revenue\n1,681,723\n'
+    CRDO = '(In thousands, except per share amounts)\nRevenue\n$\n540,189\n$\n268,027\n'
+    # Palo Alto Networks Q1 FY2027 (ir-flash-53681579702569, ["34.44"]): "$3.44 billion" and 3,445 in millions.
+    PANW = 'Total revenue for the fiscal first quarter 2027 grew 39% year over year to $3.44 billion.\n(In millions, except per share data)\nTotal revenue\n3,445\n2,474\n'
+
+    def test_an_amount_written_to_its_last_man_is_the_stated_amount(self):
+        snow = article.stated_facts(self.SNOW)
+        self.assertEqual(article.unstated('売上高は17億3537万ドル、製品売上高は16億8172万ドル', snow), [])
+        self.assertEqual(article.unstated('$1,735.4 million', snow), [])
+        self.assertEqual(article.unstated('売上高は5億4018万ドル', article.stated_facts(self.CRDO)), [])
+        # Another amount, or one that drops more than its last unit, is still refused.
+        self.assertEqual(article.unstated('17億3637万ドル', snow), ['17', '3637'])
+        self.assertEqual(article.unstated('17億3527万ドル', snow), ['17', '3527'])
+        self.assertEqual(article.unstated('$1,736 million', snow), ['1736'])
+
+    def test_a_short_rounded_or_wrong_figure_is_still_refused(self):
+        panw = article.stated_facts(self.PANW)
+        self.assertEqual(article.unstated('34.4億ドル', panw), [])
+        self.assertEqual(article.unstated('34.45億ドル', panw), [])
+        self.assertEqual(article.unstated('34.44億ドル', panw), ['34.44'])  # $3.44 billion is 34.4億, 3,445 million is 34.45億
+        self.assertEqual(article.unstated('約4.2億ドル', article.stated_facts(ORCL_BODY)), ['4.2'])  # ORCL's rejection stays one
+
+    def test_digits_after_man_are_the_ones(self):
+        # ir-result-8370 ["440452"].
+        facts = article.stated_facts('出荷台数は44万452台だった。')
+        self.assertEqual(article.unstated('44万452台', facts), [])
+        self.assertEqual(article.unstated('440,452 units', facts), [])
+        self.assertEqual(article.unstated('44万453台', facts), ['453'])
+
+    def test_the_length_rejection_says_how_far_off(self):
+        reply = copy.deepcopy(MU_REPLY)
+        reply['points'] = reply['points'][:2]
+        with self.assertRaisesRegex(ValueError, 'length') as caught:
+            article.validate(reply, MU_BODY, 'MU', MU_TITLE)
+        self.assertRegex(caught.exception.detail, r'^It had \d+ characters; add about \d+ characters of facts the text states\.$')
+
+    def test_the_oracle_q2_fy2027_release_supports_an_article(self):
+        # ORCL Q2 FY2027 (ir-flash-151899328188211, the owner's priority) was refused for "4.2", a figure its release does not write.
+        written = article.validate(ORCL_REPLY, ORCL_BODY, 'ORCL', ORCL_TITLE)
+        self.assertTrue(600 <= article.article_length(written) <= 950)
+        self.assertIn('グーグル（GOOGL）', written['why']['ja'])
+        bad = copy.deepcopy(ORCL_REPLY)
+        bad['points'][0]['ja'] = bad['points'][0]['ja'].replace('900億〜950億ドルは', '約4.2億ドルは')
+        with self.assertRaisesRegex(ValueError, 'number-not-in-text'):
+            article.validate(bad, ORCL_BODY, 'ORCL', ORCL_TITLE)
+
+    def test_the_prompt_shows_the_last_unit_and_the_decimal_rule(self):
+        self.assertIn('17億3537万ドル', article.POLICY)
+        self.assertIn('never 34.44億ドル', article.POLICY)
+
+
+class Dec19RetryTests(Dec18RetryTests):
+    """Every text still rejected gets one more attempt under the Dec 19 marker: those the Dec 18 retry rejected (whatever their date) and
+    those rejected in the last 14 days; never a second time."""
+
+    def mark(self, source, marker, outcome):
+        with research.connect(self.path) as db:
+            article.schema(db)
+            db.execute('INSERT INTO research_note_article_retries(note_id,source_sha,marker,at,outcome) VALUES(?,?,?,?,?)',
+                       (source['id'], article.source_sha(source), marker, '2026-12-19T05:00:00+00:00', outcome))
+            db.commit()
+
+    def test_a_text_the_dec_18_retry_rejected_is_written_once_more(self):
+        self.assertEqual(article.RETRY_MARKER, 'checks-2026-12-19')
+        self.reject(self.sources[0], '2026-12-01T10:00:00+00:00')  # older than 14 days, but tried and rejected on Dec 18
+        self.mark(self.sources[0], 'checks-2026-12-18', 'rejected')
+        now = article.datetime(2026, 12, 19, 6, tzinfo=article.timezone.utc).timestamp()
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(article.run_once(self.path, self.transport(MU_REPLY), ENV, now), 'ok')
+            self.assertEqual(article.run_once(self.path, self.transport(MU_REPLY), ENV, now + 60), 'idle')
+        self.assertEqual(len(self.calls), 1)
+        with research.connect(self.path) as db:
+            self.assertEqual(db.execute('SELECT checked_at FROM research_note_articles').fetchone()[0], '2026-12-01T10:00:00+00:00')
+
+    def test_one_attempt_only_then_final(self):
+        self.reject(self.sources[0], '2026-12-17T10:00:00+00:00')
+        self.mark(self.sources[0], 'checks-2026-12-18', 'rejected')
+        now = article.datetime(2026, 12, 19, 6, tzinfo=article.timezone.utc).timestamp()
+        bad = copy.deepcopy(MU_REPLY)
+        bad['points'][0]['ja'] = bad['points'][0]['ja'].replace('209.09億ドル', '210億ドル')
+        with redirect_stdout(io.StringIO()):
+            self.assertEqual(article.run_once(self.path, self.transport(bad, bad), ENV, now), 'rejected')
+            self.assertEqual(article.run_once(self.path, self.transport(MU_REPLY), ENV, now + 86400), 'idle')
+        self.assertEqual(len(self.calls), 2)

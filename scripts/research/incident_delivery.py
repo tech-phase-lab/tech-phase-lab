@@ -225,6 +225,8 @@ EARNINGS_PATROL_TEXT = {
     "guidance-mismatch": "サイトのガイダンスがSECの発表と合いません",
     "dive-mismatch": "決算の深掘りの数値が発表と合いません",
     "dive-stale": "決算の深掘りが新しい発表に変わっていません",
+    "dive-thin": "決算の深掘りが前回より薄くなっています",
+    "dive-thin-2h": "決算の深掘りが発表から2時間たっても薄いままです",
     "site-unreadable": "サイトの決算ページが読めません",
     "site-route-unavailable": "サイトの決算データの窓口が応答しません",
     "source-missing": "SECで最新の決算発表が見つかりません",
@@ -472,6 +474,8 @@ OWNER_PUSH = (
     ("translation", r"translation-failure-rate:(?:headline|x):(?:[5-9]\d|1\d\d)", CRITICAL, "速報の翻訳の過半が失敗", 0),
     ("earnings-figures", r"(?:earnings-)?figures-missing:.*", CRITICAL, "決算速報に数値が出ない", 0),
     ("earnings-patrol", r"section-stale", CRITICAL, "決算の欄が新しい発表に変わらない", 0),
+    # Dec 18 (pc-card-dive-patrol item 4): a deep dive thinner than its previous quarter, still so two hours after the patrol first saw it
+    ("earnings-patrol", r"dive-thin-2h", ANY_SEVERITY, "決算の深掘りが発表から2時間たっても薄い", 0),
     ("cron-check", r"daily:earnings-gaps", CRITICAL, "決算を出した会社の速報がサイトにない", 0),
     ("cron-check", r"daily:watch-(?:homeBand|news)", CRITICAL, "ホームの速報帯・ハイテク速報が読めない", 0),
     ("cron-check", r"daily:watch-earningsResults", CRITICAL, "決算カレンダーの結果が読めない", 0),

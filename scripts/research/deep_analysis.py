@@ -16,6 +16,7 @@ import os
 import re
 import sqlite3
 import time
+from urllib.parse import urlsplit
 
 import brief_generator
 import direction_clauses
@@ -28,6 +29,8 @@ import monitor
 MAX_ATTEMPTS = 3
 # Bump when the prompt/check logic changes so analyses held under the old logic are tried again (attempts restart at 0).
 VERSION = 14  # 14: short, figure-free question headline with one targeted re-ask (owner, Dec 15); 13: research-note structure (Nov 18)
+# Dec 18 (決算の深掘り, new design): an earnings reply also carries `dive` (deep_dive_copy) in the same call. VERSION is deliberately NOT
+# bumped for it: a bump retries every analysis held under an older version (a paid call each), and the owner allows no extra calls.
 RETRY_SECONDS = 120
 DEFAULT_DAILY_LIMIT = 40
 EARNINGS_RESERVE = 12  # calls of the daily limit kept for earnings only (one call per release since Nov 15: room for a heavy earnings day)
@@ -114,7 +117,8 @@ def schema(db):
       at REAL NOT NULL, source_ref TEXT NOT NULL, model TEXT NOT NULL, ok INTEGER NOT NULL)''')
 
 
-def response_schema():
+def response_schema(kind='indicator'):
+    """The reply's schema; an earnings release adds the 決算の深掘り cards (`dive`, deep_dive_copy.schema) to the same reply."""
     ids = {'type': 'array', 'minItems': 1, 'maxItems': 3, 'items': {'type': 'string'}}
     copy_item = {'type': 'object', 'additionalProperties': False, 'required': ['ja', 'en'],
                  'properties': {'ja': {'type': 'string'}, 'en': {'type': 'string'}}}
@@ -125,13 +129,18 @@ def response_schema():
     scenario = {'type': 'object', 'additionalProperties': False, 'required': ['case', 'ja', 'en', 'evidenceIds'],
                 'properties': {'case': {'type': 'string', 'enum': list(SCENARIO_CASES)}, 'ja': {'type': 'string'}, 'en': {'type': 'string'},
                                'evidenceIds': ids}}
-    return {'type': 'object', 'additionalProperties': False,
-            'required': ['headline', 'summary', 'sections', 'scenarios', 'unknowns', 'next'],
-            'properties': {'headline': cited, 'summary': cited,
-                           'sections': {'type': 'array', 'minItems': 3, 'maxItems': 5, 'items': section},
-                           'scenarios': {'type': 'array', 'minItems': 0, 'maxItems': 3, 'items': scenario},
-                           'unknowns': {'type': 'array', 'minItems': 1, 'maxItems': 3, 'items': copy_item},
-                           'next': {'type': 'array', 'minItems': 1, 'maxItems': 4, 'items': cited}}}
+    out = {'type': 'object', 'additionalProperties': False,
+           'required': ['headline', 'summary', 'sections', 'scenarios', 'unknowns', 'next'],
+           'properties': {'headline': cited, 'summary': cited,
+                          'sections': {'type': 'array', 'minItems': 3, 'maxItems': 5, 'items': section},
+                          'scenarios': {'type': 'array', 'minItems': 0, 'maxItems': 3, 'items': scenario},
+                          'unknowns': {'type': 'array', 'minItems': 1, 'maxItems': 3, 'items': copy_item},
+                          'next': {'type': 'array', 'minItems': 1, 'maxItems': 4, 'items': cited}}}
+    if kind == 'earnings':
+        import deep_dive_copy
+        out['required'] = out['required'] + ['dive']
+        out['properties']['dive'] = deep_dive_copy.schema()
+    return out
 
 
 SCENARIO_CASES = ('base', 'upside', 'reassessment')
@@ -240,6 +249,8 @@ BANNED = tuple((code, re.compile(pattern, re.I), always) for code, pattern, alwa
     ('impact-size', r'影響(?:は|が|も)(?:小さ|大き|限定的|軽微|甚大)|(?:小さな|大きな|限定的な|軽微な)影響|\b(?:small|limited|minor|large|big|significant|huge|modest) (?:impact|effect)s?\b', False),
     ('likely', r'可能性(?:が|は)(?:高|大き|低)|見込みが(?:高|大き)|\blikely\b|\bprobabl[ey]\b', False),
     ('appearance', r'[きしちにひみりぎじびぴえけせねへめれげぜでべ一-龥]そう(?:だ|です|な|に|。|、|$)|\b(?:looks|seems|appears) (?:likely|set|poised) to\b', False),
+    # INSTRUCTIONS 3 (owner, Dec 18): the company's outlook is compared only as 「予想を3.4%上回る」 (midpoint of last quarter's range).
+    ('comparison-wording', r'今回比|見通しの上限を.{0,16}上回', True),
 ))
 
 
@@ -385,7 +396,7 @@ def earnings_sources(db, reference, excerpts=True, *, read_only=False):
                      'observedAt': row.get('observed_at')})
         if excerpts:
             trimmed, trim = trim_release(row['body'])
-            rows[-1].update({'excerpts': official_research.evidence_excerpts(trimmed), 'trim': trim})
+            rows[-1].update({'excerpts': official_research.evidence_excerpts(trimmed), 'trim': trim, '_text': row['body']})
             with_derived(rows[-1], row['body'])
         else:
             rows[-1]['excerpts'] = {}
@@ -566,7 +577,7 @@ def stored_release_sources(db, reference, excerpts=True, skip=(), since=None, ti
                 'title': release_title(row['ticker'], text), 'url': row['url'], 'observedAt': released.isoformat(), 'excerpts': {}}
         if excerpts:
             trimmed, trim = trim_release(text)
-            item.update({'excerpts': official_research.evidence_excerpts(trimmed), 'trim': trim})
+            item.update({'excerpts': official_research.evidence_excerpts(trimmed), 'trim': trim, '_text': text})
             with_derived(item, text)
         found.append(item)
     if cache_key is not None:
@@ -599,7 +610,8 @@ def stored_earnings_source(db, ref):
             if stored_ref(row['url'], parts[2]) == ref and release_text_ok(row['ticker'], row['body']):
                 trimmed, trim = trim_release(row['body'])
                 return [with_derived({'ref': ref, 'kind': 'earnings', 'subject': row['ticker'], 'sha': parts[2], 'title': release_title(row['ticker'], row['body']),
-                         'url': row['url'], 'observedAt': row['detected'], 'excerpts': official_research.evidence_excerpts(trimmed), 'trim': trim}, row['body'])]
+                         'url': row['url'], 'observedAt': row['detected'], 'excerpts': official_research.evidence_excerpts(trimmed), 'trim': trim,
+                         '_text': row['body']}, row['body'])]
         return []
     if len(parts) != 3 or parts[0] != 'event' or not parts[1].isdigit():
         return []
@@ -611,7 +623,7 @@ def stored_earnings_source(db, ref):
         return []
     trimmed, trim = trim_release(row['body'])
     return [with_derived({'ref': ref, 'kind': 'earnings', 'subject': row['ticker'], 'sha': row['sha'], 'title': row['title'], 'url': row['url'],
-             'observedAt': None, 'excerpts': official_research.evidence_excerpts(trimmed), 'trim': trim}, row['body'])]
+             'observedAt': None, 'excerpts': official_research.evidence_excerpts(trimmed), 'trim': trim, '_text': row['body']}, row['body'])]
 
 
 def indicator_sources(db, reference):
@@ -820,18 +832,40 @@ def money_units(item):
 # names). The model gets the list for the release's company; before the checks every exact source term in the Japanese is rewritten to its
 # Japanese name, and Japanese that still carries a run of English words is rejected (english-in-ja).
 SEGMENT_GLOSSARY = {
+    # Dec 18 (決算の深掘り, new design): every one of the 22 watched companies has its own entry; Alphabet's segments are written in
+    # katakana (no English in Japanese text). Micron's units keep the MU earnings card's names (release_extras.MU_UNITS).
     'MU': (('Cloud Memory Business Unit', 'クラウドメモリー部門'), ('Core Data Center Business Unit', 'コアデータセンター部門'),
            ('Mobile and Client Business Unit', 'モバイル・クライアント部門'), ('Automotive and Embedded Business Unit', '車載・組み込み部門'),
            ('Cloud Memory', 'クラウドメモリー'), ('Core Data Center', 'コアデータセンター'), ('Mobile and Client', 'モバイル・クライアント'),
-           ('Mobile & Client', 'モバイル・クライアント'), ('Automotive and Embedded', '車載・組み込み'), ('Auto & Embedded', '車載・組み込み')),
+           ('Mobile & Client', 'モバイル・クライアント'), ('Automotive and Embedded', '車載・組み込み'), ('Auto & Embedded', '車載・組み込み'),
+           ('strategic customer agreements', '戦略的顧客契約'), ('remaining performance obligations', '残りの受注残'),
+           ('days of inventory', '在庫日数'), ('trade ratio', 'ウエハー倍率')),
+    'SKHY': (('Operating profit', '営業利益'), ('Operating margin', '営業利益率')),
+    'SNDK': (('Datacenter', 'データセンター向け'), ('Edge', 'PC・スマホ向け'), ('Consumer', '一般消費者向け')),
+    'NBIS': (('AI cloud', 'AIクラウド事業'), ('annualized run-rate revenue', '年換算の売上ペース'), ('contracted power', '契約済みの電力')),
+    'NVDA': (('Gaming', 'ゲーミング'), ('Professional Visualization', '業務用グラフィックス'), ('Automotive', '車載'),
+             ('OEM and Other', 'OEM・その他'), ('Compute', '演算'), ('Networking', 'ネットワーク')),
     'AMD': (('Client and Gaming', 'クライアント・ゲーム'), ('Embedded', '組み込み')),
-    'AVGO': (('Semiconductor solutions', '半導体ソリューション'), ('Infrastructure software', 'インフラソフトウェア')),
-    'NVDA': (('Gaming', 'ゲーミング'),),
-    'VRT': (('Asia Pacific', 'アジア太平洋'), ('Americas', '米州'), ('EMEA', '欧州・中東・アフリカ')),
-    'GEV': (('Electrification', '電化'), ('Power', 'パワー'), ('Wind', '風力')),
+    'AVGO': (('Semiconductor solutions', '半導体ソリューション'), ('Infrastructure software', 'インフラソフトウェア'), ('AI revenue', 'AI関連売上')),
     'ARM': (('License and other revenue', 'ライセンスその他の売上'), ('Royalty revenue', 'ロイヤルティ売上')),
-    'GOOGL': (('Google Services', 'Googleサービス'), ('Google Cloud', 'Googleクラウド')),
-    'PLTR': (('U.S. commercial revenue', '米国の民間企業向け売上'),),
+    'TSM': (('High Performance Computing', '高性能計算'), ('Smartphone', 'スマホ'), ('Internet of Things', 'IoT'), ('Automotive', '車載'),
+            ('Digital Consumer Electronics', 'デジタル家電')),
+    'ASML': (('Net system sales', '装置売上'), ('Installed Base Management', '保守・改造売上'), ('net bookings', '受注額')),
+    'MRVL': (('Data center', 'データセンター'), ('Communications and other', '通信・その他')),
+    'ANET': (('Product', '製品'), ('Service', '保守サービス'), ('Cloud titans', '大手クラウド顧客')),
+    'CRDO': (('Product', '製品'), ('IP license', '知的財産ライセンス')),
+    'CRWV': (('Revenue backlog', '受注残'), ('active power', '稼働中の電力'), ('contracted power', '契約済みの電力')),
+    'VRT': (('Asia Pacific', 'アジア太平洋'), ('Americas', '米州'), ('EMEA', '欧州・中東・アフリカ'), ('Book-to-bill', '受注÷売上の比率'),
+            ('Organic orders', '既存事業の受注'), ('Backlog', '受注残')),
+    'GEV': (('Electrification', '電化'), ('Power', 'パワー'), ('Wind', '風力'), ('Orders', '受注')),
+    'BE': (('Product revenue', '製品売上'), ('Service revenue', 'サービス売上'), ('Installation revenue', '設置工事の売上')),
+    'LITE': (('Components', '部品'), ('Systems', 'システム'), ('Cloud and Networking', 'クラウド・ネットワーク')),
+    'MSFT': (('Productivity and Business Processes', '業務ソフト部門'), ('Intelligent Cloud', 'クラウド部門'),
+             ('More Personal Computing', 'PC・ゲーム部門'), ('Microsoft Cloud', 'マイクロソフトのクラウド'), ('Azure', 'アジュール')),
+    'GOOGL': (('Google Services', 'グーグルサービス'), ('Google Cloud', 'グーグルクラウド'), ('Other Bets', 'その他の事業')),
+    'ALAB': (('Scorpio', 'スコーピオ'), ('Aries', 'アリエス'), ('Taurus', 'トーラス')),
+    'PLTR': (('U.S. commercial revenue', '米国の民間企業向け売上'), ('U.S. government revenue', '米国の政府向け売上'),
+             ('Commercial', '民間向け'), ('Government', '政府向け'), ('Rule of 40', 'ルール・オブ・40')),
 }
 COMMON_GLOSSARY = (('Data Center', 'データセンター'), ('Datacenter', 'データセンター'))
 
@@ -1067,13 +1101,136 @@ def same_release_done(db, row, reference):
                            (row['subject'], (seen - timedelta(days=2)).isoformat(), (seen + timedelta(days=2)).isoformat())).fetchone())
 
 
+DIVE_MATERIALS_ENV = 'RESEARCH_DIVE_IR_MATERIALS'
+MAX_MATERIAL_EXCERPTS = 18
+
+
+def prior_release_text(path, source):
+    """{'url', 'text'} of the company's previous results release, from the analyses already done (one at least 30 days older than this
+    release) and the stored page text; None when there is none."""
+    try:
+        with connect(path) as db:
+            seen = source.get('observedAt') or datetime.now(timezone.utc).isoformat()
+            row = db.execute("SELECT source_url FROM deep_analyses WHERE kind='earnings' AND subject=? AND state='done' AND source_url IS NOT NULL "
+                             "AND julianday(created_at) <= julianday(?) - 30 ORDER BY created_at DESC LIMIT 1", (source['subject'], seen)).fetchone()
+            if not row:
+                return None
+            text = db.execute('SELECT extracted_text FROM source_revisions WHERE url=? ORDER BY observed_at DESC LIMIT 1', (row[0],)).fetchone()
+            return {'url': row[0], 'text': text[0]} if text and text[0] else None
+    except sqlite3.Error:
+        return None
+
+
+def with_dive_evidence(path, source, env=None, get=None, materials=None):
+    """The 決算の深掘り figures of this release (dive_evidence.from_release: read and computed by code, no model), added to the source as one
+    more evidence excerpt (the service's calculations), and the company's own IR material (ir_materials: prepared remarks, commentary,
+    letter or presentation, read through the monitor's approved hosts) as further excerpts. Returns the facts (stored with the analysis
+    for the site), or None; never raises. No model call."""
+    env = os.environ if env is None else env
+    try:
+        import dive_evidence
+        import earnings_dive_generate as gen
+        import official_research
+        ticker, text = source['subject'], source.get('_text') or ''
+        if not text:
+            return None
+        release = {'url': source['url'], 'text': text, 'title': source.get('title') or '', 'releasedOn': None}
+        prior_dive, previous = gen.previous_dive(ticker), dive_evidence.stored_facts(ticker)
+        prior = prior_release_text(path, source)
+        first = dive_evidence.from_release(ticker, release, prior=prior, prior_dive=prior_dive, previous_facts=previous)
+        if not first:
+            return None
+        found = list(materials or [])
+        if materials is None and env.get(DIVE_MATERIALS_ENV, 'true').strip().lower() not in ('false', '0', 'no'):
+            import ir_materials
+            found = ir_materials.materials(ticker, first['period'], text, get=get, path=path, ref=source.get('ref'))
+        facts = dive_evidence.from_release(ticker, release, prior=prior, prior_dive=prior_dive, materials=found, previous_facts=previous) if found else first
+        lines = dive_evidence.evidence_lines(facts, dive_evidence.derived(facts))
+        excerpts = source.setdefault('excerpts', {})
+        if lines:
+            excerpts[str(len(excerpts))] = lines
+        added = 0
+        for material in found if materials is None else []:  # given materials are added to the excerpts by the caller
+            for chunk in official_research.evidence_excerpts(material['text']).values():
+                if added >= MAX_MATERIAL_EXCERPTS:
+                    break
+                excerpts[str(len(excerpts))] = chunk
+                added += 1
+        return facts
+    except Exception:  # noqa: BLE001 - the analysis goes on with the release alone (a figure that cannot be read is left out)
+        return None
+
+
+def shown_figures(facts):
+    """The figures of the six numbers as the Japanese page writes them (the bullets must not repeat them)."""
+    if not facts:
+        return ()
+    out = []
+    rev = (facts.get('revenue') or {}).get('current')
+    if rev:
+        out.append(format(Decimal(str(rev)) / 100, ',.1f'))
+    eps = (facts.get('eps') or {}).get('value')
+    if eps is not None:
+        out.append('%.2f' % eps)
+    for key in ('operating', 'freeCashFlow'):
+        value = (facts.get('cash') or {}).get(key)
+        if value:
+            out.append(format(Decimal(str(value)) / 100, ',.1f'))
+    return tuple(out)
+
+
+def dive_note(value, source, facts, diagnose=None):
+    """The `dive` part of a stored analysis: the code's facts and the checked cards (deep_dive_copy.bind). Always returned (the facts
+    alone make the conclusion's six numbers); never raises."""
+    import deep_dive_copy
+    excerpts = source.get('excerpts') or {}
+    evidence = '\n'.join(excerpts.values())
+
+    def cite(ids):
+        return cited_quote({'evidenceIds': ids if isinstance(ids, list) else []}, excerpts)
+
+    def passes_text(item, quote, hypothesis=False):
+        localized(item, source['subject'])
+        money_units(item)
+        if not hypothesis:
+            checked(item, quote, evidence)
+            return
+        # a supposition (「在庫日数が115日を上回ったら」, every branch condition): its figures must be figures of the evidence (any excerpt:
+        # the release, the company's material, the service's computed values), its wording passes the banned list, and both languages
+        # carry the same figures; its direction is supposed, so it is not matched against the source's directions (Dec 18 batch:
+        # unsupported-number / changed-direction on thresholds that were this quarter's own figures)
+        for lang in ('ja', 'en'):
+            text = item.get(lang)
+            if not isinstance(text, str) or not text.strip():
+                raise ValueError('invalid-copy')
+            if len(text) > MAX_COPY_CHARS:
+                raise ValueError('copy-too-long')
+            code = banned_wording(text, quote)
+            if code:
+                raise ValueError('banned-wording:' + code)
+            factual_validation.validate_numbers(text, table_scaled_figures(evidence, within=evidence) + '\n' + evidence)
+        factual_validation.validate_pair(item['ja'], item['en'], polarity=False)
+
+    try:
+        copy = deep_dive_copy.bind(value, cite, passes_text, source['subject'], shown_figures(facts), diagnose)
+    except Exception:  # noqa: BLE001
+        copy = None
+    return {'version': 1, 'facts': facts,
+            **(copy or {'headline': None, 'bullets': [], 'themes': [], 'branches': []})}
+
+
 def request_payload(source, model):
-    return {'model': model, 'store': False, 'max_output_tokens': 6000, 'instructions': POLICY,
-            'prompt_cache_key': 'tech-phase-deep-analysis-v%d' % VERSION,
-            'text': {'format': {'type': 'json_schema', 'name': 'deep_analysis', 'strict': True, 'schema': response_schema()}},
-            'input': json.dumps({'kind': source['kind'], 'subject': source['subject'], 'title': sec_spacing(source['title'] or ''),
-                                 'japaneseGlossary': {en: ja for en, ja in glossary(source['subject'])},
-                                 'evidenceExcerpts': source['excerpts']}, ensure_ascii=False)}
+    earnings = source['kind'] == 'earnings'
+    import deep_dive_copy
+    data = {'kind': source['kind'], 'subject': source['subject'], 'title': sec_spacing(source['title'] or ''),
+            'japaneseGlossary': {en: ja for en, ja in glossary(source['subject'])}, 'evidenceExcerpts': source['excerpts']}
+    if source.get('evidenceNote'):  # the owner-only draft only (Dec 18): which excerpts are the prepared remarks; the published request is unchanged
+        data['evidenceNote'] = source['evidenceNote']
+    return {'model': model, 'store': False, 'max_output_tokens': 12000 if earnings else 6000,
+            'instructions': POLICY + (deep_dive_copy.POLICY if earnings else ''),
+            'prompt_cache_key': 'tech-phase-deep-analysis-v%d%s' % (VERSION, '-earnings' if earnings else ''),
+            'text': {'format': {'type': 'json_schema', 'name': 'deep_analysis', 'strict': True, 'schema': response_schema(source['kind'])}},
+            'input': json.dumps(data, ensure_ascii=False)}
 
 
 def run_once(path, transport=None, env=None, now=None, reference=None, only_ref=None, fresh=False):
@@ -1135,6 +1292,7 @@ def run_once(path, transport=None, env=None, now=None, reference=None, only_ref=
         db.execute('UPDATE deep_analyses SET attempts=attempts+1 WHERE source_ref=?', (source['ref'],))
         db.execute('INSERT INTO deep_analysis_calls VALUES(?,?,?,0)', (now, source['ref'], model))
         attempts = db.execute('SELECT attempts FROM deep_analyses WHERE source_ref=?', (source['ref'],)).fetchone()[0]
+    facts = with_dive_evidence(path, source) if source['kind'] == 'earnings' else None  # no model call: figures read and computed by code
     # The fixed part comes first and never changes between calls (instructions, then the cache key), so the provider's prompt cache can
     # serve it; everything that differs per release is in `input`, last.
     payload = request_payload(source, model)
@@ -1152,6 +1310,9 @@ def run_once(path, transport=None, env=None, now=None, reference=None, only_ref=
         note = bind(json.loads(brief_generator.output_text(response)), source['excerpts'],
                     diagnose=lambda kind, reason, item, quote: (log_rejected(source, kind, reason, item, quote), save_rejected(path, source, kind, reason, item, quote)),  # every rejection, no extra call: Railway log and the database, never /health
                     headline_failed=headline_failed, subject=source['subject'])
+        if source['kind'] == 'earnings':
+            note['dive'] = dive_note(json.loads(brief_generator.output_text(response)).get('dive'), source, facts,
+                                     diagnose=lambda kind, reason, item, quote: (log_rejected(source, kind, reason, item, quote), save_rejected(path, source, kind, reason, item, quote)))
         if headline_failed:  # one small, targeted re-ask for the headline only (the analysis itself is never asked for again)
             better = reask_headline(path, source['ref'], source['subject'], source['kind'], note, headline_failed[0], model, key, transport, limit, now)
             if better is not None:
@@ -1385,7 +1546,10 @@ def diagnostics(db, now=None):
             'failures': failures, 'version': VERSION, 'notDone': pending, 'published': published, 'roster': roster, 'cost': cost, **({'oldRetry': old_retry} if old_retry else {}),
             # Dec 18: the once-only regenerations and how each ended (refs shortened, no text)
             **({'regenerated': regenerated} if (regenerated := [{'ref': r[0][:16], 'outcome': r[1], 'at': r[2]} for r in db.execute(
-                'SELECT source_ref,outcome,at FROM deep_old_retries WHERE marker=?', (REGENERATE_MARKER,))]) else {})}
+                'SELECT source_ref,outcome,at FROM deep_old_retries WHERE marker=?', (REGENERATE_MARKER,))]) else {}),
+            # Dec 18: the owner-only draft with the prepared remarks (outcome only, no text)
+            **({'remarksDraft': drafted} if (drafted := [{'ref': r[0][:16], 'outcome': r[1], 'at': r[2]} for r in db.execute(
+                'SELECT source_ref,outcome,at FROM deep_old_retries WHERE marker=?', (DRAFT_MARKER,))]) else {})}
 
 
 OLD_RETRY_ENV = 'RESEARCH_DEEP_RETRY_OLD_HOLDS'
@@ -1498,6 +1662,497 @@ def regenerate_once(path, transport=None, env=None, now=None, refs=REGENERATE):
         db.execute('UPDATE deep_old_retries SET outcome=? WHERE source_ref=? AND marker=?', (outcome, ref, REGENERATE_MARKER))
     print(json.dumps({'event': 'deep-analysis-regenerate', 'ref': ref[:24], 'outcome': outcome}), flush=True)
     return outcome
+
+
+# Prepared remarks and the owner-only draft (owner, Dec 18: 「新しくしたMUはそのまま公開して、考察を作り直したバージョンもみてみたい」).
+# Micron posts the prepared remarks of its earnings call as a PDF on its IR file CDN (s25.q4cdn.com, plain HTTPS; investors.micron.com
+# answers 403 behind Cloudflare and is never worked around). The remarks are read once per quarter and kept with the release; a second
+# analysis of the same release, with the remarks as extra citable excerpts, is stored as a DRAFT in its own table. The published analysis
+# (deep_analyses) is never read for writing, replaced or altered, member_view never reads the draft table, and nothing here sends an alert.
+REMARKS_BASE = {'MU': 'https://s25.q4cdn.com/621799436/files/doc_financials/%d/q%d/'}
+REMARKS_PATH = re.compile(r'^/621799436/files/doc_financials/\d{4}/q[1-4]/[^/]+\.pdf$')
+REMARKS_NOT_PUBLISHED = (404, 410)
+REMARKS_GIVE_UP = 16  # not-published answers in a row (backoff up to 6 hours each: about three days) before a release is left without remarks
+QUARTER_WORD = {'first': 1, 'second': 2, 'third': 3, 'fourth': 4}
+RELEASE_PERIOD = re.compile(
+    r'\b(?:(first|second|third|fourth)[ -]quarter(?:\s+and\s+full[ -]year)?\s+of\s+fiscal\s+(?:year\s+)?(20\d\d)'
+    r'|fiscal\s+(first|second|third|fourth)[ -]quarter(?:\s+and\s+full[ -]year)?\s+(20\d\d)'
+    r'|fiscal\s+Q([1-4])\s+(20\d\d))\b', re.I)
+
+
+def release_period(text):
+    """(fiscal year, quarter) the release or remarks text is about: the first period statement near its top, else None."""
+    match = RELEASE_PERIOD.search(sec_spacing(text or '')[:4000])
+    if not match:
+        return None
+    word, year = (match.group(1) or match.group(3)), (match.group(2) or match.group(4) or match.group(6))
+    return int(year), QUARTER_WORD[word.lower()] if word else int(match.group(5))
+
+
+def remarks_candidates(ticker, fiscal_year, quarter):
+    """The few file names the company has used for its prepared remarks (FQ1 FY27 Q1FY27-…, FQ4 FY26 Q4-FY26-…, FQ1 FY26 Micron_Q1-2026-…,
+    FQ1 FY25 FY25-Q1-…, FQ3 FY24 FY24-Q3-…-FINAL), newest naming first. Prepared remarks only, never the slide deck."""
+    base = REMARKS_BASE.get(ticker)
+    if base is None or not (2000 <= fiscal_year <= 2099 and 1 <= quarter <= 4):
+        return []
+    yy = fiscal_year % 100
+    names = ('Q%dFY%02d-Prepared-Remarks.pdf' % (quarter, yy), 'Q%d-FY%02d-Prepared-Remarks.pdf' % (quarter, yy),
+             'Micron_Q%d-%d-Prepared-Remarks.pdf' % (quarter, fiscal_year), 'FY%02d-Q%d-Prepared-Remarks.pdf' % (yy, quarter),
+             'FY%02d-Q%d-Prepared-Remarks-FINAL.pdf' % (yy, quarter))
+    return [base % (fiscal_year, quarter) + name for name in names]
+
+
+def remarks_text(extracted):
+    """The remarks without the page header repeated on every page (company, title, copyright line): kept once, at the top."""
+    lines = (extracted or '').replace('\x00', '').split('\n')
+    counts = {}
+    for line in lines:
+        counts[line.strip()] = counts.get(line.strip(), 0) + 1
+    seen, kept = set(), []
+    for line in lines:
+        key = line.strip()
+        if key and counts[key] >= 3:
+            if key in seen:
+                continue
+            seen.add(key)
+        kept.append(line)
+    return '\n'.join(kept).strip()
+
+
+def remarks_schema(db):
+    db.execute('''CREATE TABLE IF NOT EXISTS prepared_remarks(
+      ticker TEXT NOT NULL, fiscal_year INTEGER NOT NULL, quarter INTEGER NOT NULL, release_ref TEXT NOT NULL, state TEXT NOT NULL,
+      url TEXT, sha256 TEXT, text TEXT, failures INTEGER NOT NULL DEFAULT 0, next_at REAL NOT NULL DEFAULT 0, failure TEXT, checked_at REAL,
+      PRIMARY KEY(ticker, fiscal_year, quarter))''')
+    db.execute('''CREATE TABLE IF NOT EXISTS deep_analysis_drafts(
+      source_ref TEXT PRIMARY KEY, kind TEXT NOT NULL, subject TEXT NOT NULL, state TEXT NOT NULL, model TEXT, payload TEXT, failure TEXT,
+      detail TEXT, remarks_url TEXT, source_url TEXT, source_title TEXT, released_at TEXT, created_at TEXT NOT NULL)''')
+
+
+def prepared_remarks(path, ticker, period, release_ref, now=None, fetcher=None, extract=None):
+    """The stored remarks text and URL of one quarter: {'state': 'ok', 'text', 'url'}, else {'state': 'not-published' | 'error' | 'wait' |
+    'none'}. Each candidate is asked through the monitor's own fetch (approved hosts, courtesy pace, conditional cache): a 404 or 410 means
+    not published yet and the next name is tried; only a 200 PDF (starting %PDF-) whose text names the same fiscal quarter is kept. When no
+    name answered, the quarter waits by the monitor's backoff (source_retry_seconds) before it is asked again."""
+    from urllib.error import HTTPError
+    now = time.time() if now is None else now
+    if period is None or not remarks_candidates(ticker, *period):
+        return {'state': 'none'}
+    fetcher = fetcher or monitor.fetch
+    extract = extract or monitor.extract_pdf_text
+    with connect(path) as db:
+        remarks_schema(db)
+        row = db.execute('SELECT * FROM prepared_remarks WHERE ticker=? AND fiscal_year=? AND quarter=?', (ticker, *period)).fetchone()
+    if row is not None and row['state'] == 'ok':
+        return {'state': 'ok', 'text': row['text'], 'url': row['url']}
+    if row is not None and (row['next_at'] > now or (row['state'] == 'not-published' and row['failures'] >= REMARKS_GIVE_UP)):
+        return {'state': 'wait' if row['failures'] < REMARKS_GIVE_UP else 'not-published'}
+    found, error, hint = None, None, None
+    for url in remarks_candidates(ticker, *period):
+        try:
+            if not REMARKS_PATH.match(urlsplit(monitor.safe_url(url, ticker)).path) or monitor.article_url(url, ticker) != url:
+                raise ValueError('remarks-url-not-approved')
+            content, content_type = fetcher(url, ticker)
+        except HTTPError as exc:
+            if exc.code in REMARKS_NOT_PUBLISHED:
+                continue
+            error, hint = monitor.source_error_code(exc) or 'http-%d' % exc.code, monitor.retry_after_seconds(exc)
+            break
+        except Exception as exc:  # noqa: BLE001 - a network or content failure waits for the backoff
+            error = (monitor.source_error_code(exc) if not isinstance(exc, ValueError) else None) or str(exc)[:60] or type(exc).__name__
+            break
+        if content_type != 'application/pdf' or not isinstance(content, (bytes, bytearray)) or not bytes(content).startswith(b'%PDF-'):
+            continue  # an HTML error page or anything that is not the PDF: never stored
+        try:
+            text = remarks_text(extract(bytes(content)))
+        except Exception as exc:  # noqa: BLE001
+            error = str(exc)[:60] if isinstance(exc, ValueError) else type(exc).__name__
+            break
+        if len(text) < 2000 or not re.search(r'prepared remarks', text[:600], re.I) or release_period(text) != tuple(period):
+            error = 'remarks-other-quarter'
+            continue
+        found = (url, text, hashlib.sha256(bytes(content)).hexdigest())
+        break
+    with connect(path) as db:
+        failures = (row['failures'] if row is not None else 0) + (0 if found else 1)
+        if found:
+            state, wait = 'ok', 0
+        else:
+            state = 'error' if error else 'not-published'
+            wait = monitor.source_retry_seconds(error or 'not-published', failures, hint)
+        db.execute('''INSERT INTO prepared_remarks(ticker,fiscal_year,quarter,release_ref,state,url,sha256,text,failures,next_at,failure,checked_at)
+          VALUES(?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(ticker,fiscal_year,quarter) DO UPDATE SET release_ref=excluded.release_ref,state=excluded.state,
+          url=excluded.url,sha256=excluded.sha256,text=excluded.text,failures=excluded.failures,next_at=excluded.next_at,failure=excluded.failure,
+          checked_at=excluded.checked_at''',
+                   (ticker, period[0], period[1], release_ref, state, found[0] if found else None, found[2] if found else None,
+                    found[1] if found else None, failures, now + wait, error, now))
+    print(json.dumps({'event': 'prepared-remarks', 'ticker': ticker, 'period': '%d-Q%d' % tuple(period), 'state': state,
+                      **({'failure': error} if error else {})}), flush=True)
+    return {'state': state, 'text': found[1], 'url': found[0]} if found else {'state': state}
+
+
+def with_remarks(source, text):
+    """The release's excerpts followed by the remarks' excerpts (ids continue), and the note saying which ids are the remarks."""
+    import official_research
+    excerpts = dict(source['excerpts'])
+    first = len(excerpts)
+    for _, chunk in sorted(official_research.evidence_excerpts(trim_release(text)[0]).items(), key=lambda item: int(item[0])):
+        excerpts[str(len(excerpts))] = chunk
+    ids = [str(i) for i in range(first, len(excerpts))]
+    note = ('Excerpts %s to %s are the company\'s prepared remarks for its earnings call on this release (management\'s own words, published '
+            'by the company); the others are the earnings release. Cite them like any other excerpt.' % (ids[0], ids[-1])) if ids else None
+    return {**source, 'excerpts': excerpts, 'evidenceNote': note}
+
+
+MU_FQ1_FY27 = REGENERATE[0]  # event 8768: the release the first draft is for, once a new analysis prompt is ready
+# Nothing is drafted yet (owner, Dec 18: the analysis style itself is being redesigned). The redesign lists its refs here and sets
+# DRAFT_POLICY to its prompt; until then the worker's draft_once is idle and makes no request of any kind.
+DRAFTS = ()
+DRAFT_POLICY = None  # None: the published POLICY
+DRAFT_MARKER = 'remarks-draft-2026-12-18'
+
+
+def draft_once(path, transport=None, env=None, now=None, refs=None, remarks=None, policy=None):
+    """One owner-only draft for the next listed ref not yet drafted: the model and checks of the published analysis, with the prepared
+    remarks added as citable excerpts and `policy` (else DRAFT_POLICY, else the published POLICY) as the prompt. Stored in
+    deep_analysis_drafts only. Returns 'idle' (nothing listed or left, no budget, or the remarks are not there yet), 'drafted', or why no
+    draft was kept ('rejected:…', 'not-done', 'source-unavailable', 'no-remarks')."""
+    refs = DRAFTS if refs is None else refs
+    policy = policy or DRAFT_POLICY or POLICY
+    if not refs:
+        return 'idle'
+    config = configuration(env)
+    if not config:
+        return 'idle'
+    key, model, limit = config
+    now = time.time() if now is None else now
+    with connect(path) as db:
+        remarks_schema(db)
+        done = {r[0] for r in db.execute('SELECT source_ref FROM deep_old_retries WHERE marker=?', (DRAFT_MARKER,))}
+        ref = next((r for r in refs if r not in done), None)
+        if ref is None or used_today(db, now) >= limit - earnings_reserve(limit):
+            return 'idle'
+        saved = db.execute('SELECT state,created_at FROM deep_analyses WHERE source_ref=?', (ref,)).fetchone()
+        sources = [] if saved is None or saved['state'] != 'done' else (
+            [row for row in earnings_sources(db, datetime.fromtimestamp(now, timezone.utc)) if row['ref'] == ref] or stored_earnings_source(db, ref))
+    outcome = None
+    if saved is None or saved['state'] != 'done':
+        outcome = 'not-done'  # a draft is only a comparison with a published analysis
+    elif not sources:
+        outcome = 'source-unavailable'
+    if outcome is None:
+        source = sources[0]
+        period = release_period((source['title'] or '') + '\n' + '\n'.join(source['excerpts'].get(str(i), '') for i in range(2)))
+        found = (remarks or prepared_remarks)(path, source['subject'], period, ref, now=now)
+        if found['state'] in ('wait', 'error') or (found['state'] == 'not-published'
+                                                   and not _remarks_given_up(path, source['subject'], period)):
+            return 'idle'  # asked again after the backoff; the marker is not written, so the draft follows once they are published
+        if found['state'] != 'ok':
+            outcome = 'no-remarks'
+    if outcome is not None:
+        with connect(path) as db:
+            db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)', (ref, DRAFT_MARKER, now, outcome))
+        return outcome
+    draft_ref = ref + ':draft'
+    with connect(path) as db:
+        # recorded before the call, so a restart never repeats it
+        db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)', (ref, DRAFT_MARKER, now, 'started'))
+        db.execute('INSERT INTO deep_analysis_calls VALUES(?,?,?,0)', (now, draft_ref, model))
+    # the 決算の深掘り figures of the release (code only), with the remarks as the company's own material (Dec 18)
+    facts = with_dive_evidence(path, source, materials=[{'url': found['url'], 'title': '%s prepared remarks' % source['subject'], 'text': found['text']}]) \
+        if source['kind'] == 'earnings' else None
+    source = with_remarks(source, found['text'])
+    logged = {**source, 'ref': draft_ref}
+    transport = transport or (lambda payload, api_key: brief_generator.request_response(payload, api_key, timeout=REQUEST_TIMEOUT_SECONDS))
+    note, failure, detail = None, None, None
+    try:
+        payload = request_payload(source, model)
+        if policy is not POLICY:  # a new prompt has its own cache key
+            payload.update(instructions=policy, prompt_cache_key='tech-phase-deep-draft-%s' % hashlib.sha256(policy.encode()).hexdigest()[:12])
+        response = transport(payload, key)
+        with connect(path) as db:
+            llm_cost.record(db, 'deep-analysis', draft_ref, model, response, now=now)
+        if response.get('status') != 'completed':
+            raise ValueError('incomplete')
+        headline_failed = []
+        note = bind(json.loads(brief_generator.output_text(response)), source['excerpts'],
+                    diagnose=lambda kind, reason, item, quote: (log_rejected(logged, kind, reason, item, quote), save_rejected(path, logged, kind, reason, item, quote)),
+                    headline_failed=headline_failed)
+        if source['kind'] == 'earnings':
+            note['dive'] = dive_note(json.loads(brief_generator.output_text(response)).get('dive'), source, facts,
+                                     diagnose=lambda kind, reason, item, quote: (log_rejected(logged, kind, reason, item, quote), save_rejected(path, logged, kind, reason, item, quote)))
+        if headline_failed:
+            better = reask_headline(path, draft_ref, source['subject'], source['kind'], note, headline_failed[0], model, key, transport, limit, now)
+            if better is not None:
+                note['headline'] = better
+        outcome = 'drafted'
+    except Exception as exc:  # noqa: BLE001 - a failed draft changes nothing members see
+        failure = (str(exc) if isinstance(exc, ValueError) else type(exc).__name__)[:80]
+        detail = json.dumps(exc.detail, ensure_ascii=False, sort_keys=True) if isinstance(exc, Unchecked) else None
+        outcome = 'rejected:' + failure[:60]
+    with connect(path) as db:
+        if note is not None:
+            db.execute('UPDATE deep_analysis_calls SET ok=1 WHERE source_ref=? AND at=?', (draft_ref, now))
+        db.execute('''INSERT OR REPLACE INTO deep_analysis_drafts(source_ref,kind,subject,state,model,payload,failure,detail,remarks_url,source_url,
+          source_title,released_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                   (ref, source['kind'], source['subject'], 'done' if note is not None else 'held', model,
+                    json.dumps(note, ensure_ascii=False) if note is not None else None, failure, detail, found['url'], source['url'],
+                    source['title'], saved['created_at'], datetime.fromtimestamp(now, timezone.utc).isoformat(timespec='seconds')))
+        db.execute('UPDATE deep_old_retries SET outcome=? WHERE source_ref=? AND marker=?', (outcome, ref, DRAFT_MARKER))
+    print(json.dumps({'event': 'deep-analysis-remarks-draft', 'ref': ref[:24], 'outcome': outcome}), flush=True)
+    return outcome
+
+
+# The one-time 決算の深掘り batch (owner, Dec 18: all 22 companies at MU's level now, not at the next earnings). For each listed company,
+# its newest finished earnings analysis's release is sent ONCE more through the same single call (same model, same POLICY + dive policy,
+# same checks), with the service's computed figures and the company's IR material as evidence, and the reply is stored as an owner-only
+# draft (deep_analysis_drafts, served on /deep-analysis-drafts, never in /deep-analyses). No headline re-ask: exactly one paid call per
+# listed company, counted in deep_analysis_calls like every call, so it shares the daily limit and never uses the calls kept for
+# earnings (earnings_reserve). Nothing is listed: idle, no request of any kind, until the owner approves the list.
+# Owner approval, Dec 18 (「21社分作ってよい」): the 21 companies besides Micron (Micron has its reviewed draft), 21 paid calls at most.
+DIVE_BATCH = ('SKHY', 'SNDK', 'NBIS', 'NVDA', 'AMD', 'AVGO', 'ARM', 'TSM', 'ASML', 'MRVL', 'ANET', 'CRDO', 'CRWV', 'VRT', 'GEV', 'BE', 'LITE',
+              'MSFT', 'GOOGL', 'ALAB', 'PLTR')
+DIVE_BATCH_MARKER = 'dive-batch-2026-12-18'
+
+
+# The second run (Dec 18): only the companies whose first result lacked a part (or LITE, whose release could not be rebuilt), once each,
+# under the fixed checks (a supposition's thresholds, three branches). Empty until the owner approves the list: no request of any kind.
+# Owner approval pending (the 14-company plan): the companies whose first result lacked a part, LITE (skipped), and those that lost a
+# branch to the checks. 14 paid calls at most, one per company.
+DIVE_BATCH_RETRY = ('SKHY', 'BE', 'CRWV', 'ANET', 'MRVL', 'ARM', 'NBIS', 'SNDK', 'LITE', 'ALAB', 'GEV', 'GOOGL', 'MSFT', 'PLTR')
+DIVE_BATCH_RETRY_MARKER = 'dive-batch-retry-2026-12-18'
+DIVE_PARTS = ('headline', 'bullets', 'themes', 'mix', 'cycle', 'cash', 'branches')
+
+
+def batch_source(db, ticker):
+    """(analysis row, source) of the newest finished earnings analysis whose release can be rebuilt and reads as a results release; the
+    stored page text of its URL when the event or revision is no longer stored. (None, None) when none fits (Dec 18: LITE)."""
+    import official_research
+    rows = db.execute("SELECT source_ref,created_at,source_url,source_title FROM deep_analyses WHERE kind='earnings' AND subject=? AND state='done' "
+                      "ORDER BY created_at DESC LIMIT 6", (ticker,)).fetchall()
+    for row in rows:
+        sources = stored_earnings_source(db, row['source_ref'])
+        if sources and release_text_ok(ticker, (sources[0].get('_text') or '')[:160000]):
+            return row, sources[0]
+    for row in rows:
+        if not row['source_url']:
+            continue
+        found = db.execute('SELECT extracted_text,sha256 FROM source_revisions WHERE url=? ORDER BY observed_at DESC LIMIT 1', (row['source_url'],)).fetchone()
+        text = found[0] if found else None
+        if text and release_text_ok(ticker, text[:160000]):
+            trimmed, trim = trim_release(text)
+            return row, with_derived({'ref': row['source_ref'], 'kind': 'earnings', 'subject': ticker, 'sha': found[1], 'url': row['source_url'],
+                                      'title': row['source_title'] or release_title(ticker, text), 'observedAt': row['created_at'],
+                                      'excerpts': official_research.evidence_excerpts(trimmed), 'trim': trim, '_text': text}, text)
+    return None, None
+
+
+def dive_batch_once(path, transport=None, env=None, now=None, tickers=None):
+    """One listed company per call: 'idle' (nothing listed or left, no budget), 'drafted', or why nothing was kept."""
+    return _dive_batch(path, transport, env, now, DIVE_BATCH if tickers is None else tickers, DIVE_BATCH_MARKER, 'batch:', ':dive-batch')
+
+
+def dive_batch_retry_once(path, transport=None, env=None, now=None, tickers=None):
+    """The second run for the listed companies only (DIVE_BATCH_RETRY): the same single call, its parts merged over the first result."""
+    return _dive_batch(path, transport, env, now, DIVE_BATCH_RETRY if tickers is None else tickers, DIVE_BATCH_RETRY_MARKER, 'retry:', ':dive-batch-2')
+
+
+def _merged(ticker, db, note):
+    """A part the second run did not keep comes from the first run's result (never a step back)."""
+    row = db.execute("SELECT payload FROM deep_analysis_drafts WHERE subject=? AND state='done' AND source_ref LIKE '%:dive-batch' ORDER BY created_at DESC LIMIT 1",
+                     (ticker,)).fetchone()
+    try:
+        before = (json.loads(row[0]) or {}).get('dive') or {} if row else {}
+    except (TypeError, ValueError):
+        before = {}
+    for key in DIVE_PARTS:
+        if not note['dive'].get(key) and before.get(key):
+            note['dive'][key] = before[key]
+    return note
+
+
+def _dive_batch(path, transport, env, now, tickers, marker, prefix, suffix):
+    if not tickers:
+        return 'idle'
+    config = configuration(env)
+    if not config:
+        return 'idle'
+    key, model, limit = config
+    now = time.time() if now is None else now
+    event = 'deep-dive-batch' if prefix == 'batch:' else 'deep-dive-batch-retry'
+    with connect(path) as db:
+        remarks_schema(db)
+        rows = {r[0]: r[1] for r in db.execute('SELECT source_ref,outcome FROM deep_old_retries WHERE marker=?', (marker,))}
+        ticker = next((t for t in tickers if prefix + t not in rows), None)
+        if ticker is None:
+            if prefix + 'summary' not in rows:  # one summary line when every listed company has its result (never twice)
+                outcomes = [batch_outcome(rows.get(prefix + t, '')) for t in tickers]
+                db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)', (prefix + 'summary', marker, now, 'logged'))
+                print(json.dumps({'event': event + '-summary', 'companies': len(tickers), 'stored': outcomes.count('stored'),
+                                  'rejected': outcomes.count('rejected'), 'skipped': outcomes.count('skipped')}), flush=True)
+            return 'idle'
+        if used_today(db, now) >= limit - earnings_reserve(limit):
+            return 'idle'
+        row, source = batch_source(db, ticker)
+        # recorded before the call, so a restart never repeats it
+        db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)',
+                   (prefix + ticker, marker, now, 'started' if source else 'source-unavailable'))
+    if not source:
+        print(json.dumps({'event': event, 'ticker': ticker, 'outcome': 'skipped', 'parts': [], 'reason': 'no-release-to-rebuild'}), flush=True)
+        return 'source-unavailable'
+    ref = row['source_ref']
+    facts = with_dive_evidence(path, source, env=env)
+    batch_ref = ref + suffix
+    with connect(path) as db:
+        db.execute('INSERT INTO deep_analysis_calls VALUES(?,?,?,0)', (now, batch_ref, model))
+    transport = transport or (lambda payload, api_key: brief_generator.request_response(payload, api_key, timeout=REQUEST_TIMEOUT_SECONDS))
+    logged = {**source, 'ref': batch_ref}
+    rejected = {}
+
+    def diagnose(kind, reason, item, quote):
+        if kind.startswith('dive-'):
+            rejected.setdefault(kind, []).append(str(reason)[:60])
+        log_rejected(logged, kind, reason, item, quote)
+        save_rejected(path, logged, kind, reason, item, quote)
+
+    note, failure = None, None
+    try:
+        response = transport(request_payload(source, model), key)
+        with connect(path) as db:
+            llm_cost.record(db, 'deep-analysis', batch_ref, model, response, now=now)
+        if response.get('status') != 'completed':
+            raise ValueError('incomplete')
+        reply = json.loads(brief_generator.output_text(response))
+        try:
+            note = bind(reply, source['excerpts'], diagnose=diagnose, subject=source['subject'])
+        except (ValueError, TypeError, KeyError):
+            note = {'headline': None, 'summary': None, 'sections': [], 'scenarios': [], 'unknowns': [], 'next': [], 'points': [], 'watch': None}
+        note['dive'] = dive_note(reply.get('dive'), source, facts, diagnose=diagnose)
+        if prefix == 'retry:':
+            with connect(path) as db:
+                note = _merged(ticker, db, note)
+        if not any(note['dive'].get(k) for k in ('headline', 'bullets', 'themes', 'branches')):
+            failure, note = 'dive-rejected', None
+    except Exception as exc:  # noqa: BLE001 - a failed batch item changes nothing members see
+        failure = (str(exc) if isinstance(exc, ValueError) else type(exc).__name__)[:80]
+    outcome = 'drafted' if note is not None else 'rejected:' + str(failure)[:60]
+    with connect(path) as db:
+        if note is not None:
+            db.execute('UPDATE deep_analysis_calls SET ok=1 WHERE source_ref=? AND at=?', (batch_ref, now))
+            db.execute('''INSERT OR REPLACE INTO deep_analysis_drafts(source_ref,kind,subject,state,model,payload,failure,detail,remarks_url,source_url,
+              source_title,released_at,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)''',
+                       (batch_ref, 'earnings', ticker, 'done', model, json.dumps(note, ensure_ascii=False), None, None, None, source['url'],
+                        source['title'], row['created_at'], datetime.fromtimestamp(now, timezone.utc).isoformat(timespec='seconds')))
+        db.execute('UPDATE deep_old_retries SET outcome=? WHERE source_ref=? AND marker=?', (outcome, prefix + ticker, marker))
+    # one line per company (no text): stored / rejected, which of the words' parts passed, and why each rejected part was rejected
+    parts = [k for k in DIVE_PARTS if note and note['dive'].get(k)]
+    print(json.dumps({'event': event, 'ticker': ticker, 'outcome': batch_outcome(outcome), 'parts': parts, 'rejected': rejected}), flush=True)
+    return outcome
+
+
+# The batch's words, for the coordinator's check before the owner reads them (Dec 18): each stored batch draft is written to the log
+# ONCE (its own marker per company), Japanese text only, in lines short enough for the log service; no figures beyond the checked
+# text, no secrets, nothing members can see.
+DIVE_TEXT_LOG_MARKER = 'dive-batch-text-log-2026-12-18'
+DIVE_TEXT_LINE_CHARS = 3000
+
+
+def _clip(text, limit=400):
+    text = ' '.join(str(text or '').split())
+    return text if len(text) <= limit else text[:limit] + '[…]'
+
+
+def batch_text_lines(ticker, dive):
+    """The log lines of one stored batch draft: {"event": "deep-dive-batch-text", "ticker", "part": n, ...} with the headline, the bullets,
+    the themes (title and readings) and the branches (kind, conditions and reading), Japanese only, split so that each line stays under
+    DIVE_TEXT_LINE_CHARS."""
+    ja = lambda item: _clip((item or {}).get('ja')) if isinstance(item, dict) else ''  # noqa: E731
+    fields = [('headline', ja(dive.get('headline'))), ('bullets', [ja(b) for b in dive.get('bullets') or []])]
+    fields += [('themes', [{'title': ja(t.get('title')), 'read': ' / '.join(ja(r) for r in t.get('readings') or [])}]) for t in dive.get('themes') or []]
+    for key in ('mix', 'cycle', 'cash'):
+        part = dive.get(key) or {}
+        if part.get('readings'):
+            fields.append((key, ' / '.join(ja(r) for r in part['readings'])))
+    fields += [('branches', [{'kind': b.get('case'), 'if': ' / '.join(ja(c) for c in b.get('conditions') or []), 'read': ja(b.get('reading'))}])
+               for b in dive.get('branches') or []]
+    lines, current = [], {}
+
+    def emit():
+        if current:
+            lines.append({'event': 'deep-dive-batch-text', 'ticker': ticker, 'part': len(lines) + 1, **current})
+
+    for key, value in fields:
+        trial = dict(current)
+        if isinstance(value, list) and key in ('themes', 'branches'):
+            trial[key] = list(trial.get(key) or []) + value
+        else:
+            trial[key] = value
+        if current and len(json.dumps(trial, ensure_ascii=False)) > DIVE_TEXT_LINE_CHARS:
+            emit()
+            current = {key: value} if not (isinstance(value, list) and key in ('themes', 'branches')) else {key: list(value)}
+        else:
+            current = trial
+    emit()
+    return [json.dumps(line, ensure_ascii=False) for line in lines]
+
+
+def log_batch_texts_once(path):
+    """Write each stored batch draft's words to the log once (a marker per company); returns how many companies were written."""
+    written = 0
+    with connect(path) as db:
+        remarks_schema(db)
+        done = {r[0] for r in db.execute('SELECT source_ref FROM deep_old_retries WHERE marker=?', (DIVE_TEXT_LOG_MARKER,))}
+        # the first run (:dive-batch) and the second run (:dive-batch-2), each once per company; the second run's lines say run 2
+        rows = db.execute("SELECT source_ref,subject,payload FROM deep_analysis_drafts WHERE state='done' AND (source_ref LIKE '%:dive-batch' "
+                          "OR source_ref LIKE '%:dive-batch-2') ORDER BY created_at").fetchall()
+        for row in rows:
+            second = row['source_ref'].endswith(':dive-batch-2')
+            mark = ('text2:' if second else 'text:') + row['subject']
+            if mark in done:
+                continue
+            try:
+                dive = (json.loads(row['payload']) or {}).get('dive') or {}
+            except (TypeError, ValueError):
+                dive = {}
+            for line in batch_text_lines(row['subject'], dive):
+                if second:
+                    line = json.dumps({**json.loads(line), 'run': 2}, ensure_ascii=False)
+                print(line, flush=True)
+            db.execute('INSERT OR REPLACE INTO deep_old_retries(source_ref,marker,at,outcome) VALUES(?,?,?,?)',
+                       (mark, DIVE_TEXT_LOG_MARKER, time.time(), 'logged'))
+            done.add(mark)
+            written += 1
+    return written
+
+
+def batch_outcome(outcome):
+    """The batch log's word for a stored outcome: stored, rejected or skipped."""
+    return 'stored' if outcome == 'drafted' else 'skipped' if outcome in ('source-unavailable', 'started', '') else 'rejected'
+
+
+def _remarks_given_up(path, ticker, period):
+    if period is None:
+        return True
+    with connect(path) as db:
+        remarks_schema(db)
+        row = db.execute('SELECT failures FROM prepared_remarks WHERE ticker=? AND fiscal_year=? AND quarter=?', (ticker, *period)).fetchone()
+    return row is None or row['failures'] >= REMARKS_GIVE_UP
+
+
+def draft_view(db, subject, limit=3):
+    """The owner's drafts of one company (the monitor's /deep-analysis-drafts, read only by the site's owner-only route): the member item shape
+    plus draft=True and the remarks URL. Never part of member_view."""
+    remarks_schema(db)
+    items = []
+    for row in db.execute("SELECT * FROM deep_analysis_drafts WHERE state='done' AND subject=? ORDER BY created_at DESC LIMIT ?", (subject, limit)):
+        try:
+            note = json.loads(row['payload'])
+        except (TypeError, ValueError):
+            continue
+        items.append({'id': hashlib.sha256(('draft:' + row['source_ref']).encode()).hexdigest()[:16], 'kind': row['kind'], 'subject': row['subject'],
+                      'sourceUrl': row['source_url'], 'sourceTitle': row['source_title'] or '', 'publishedAt': row['created_at'],
+                      'releasedAt': row['released_at'], 'model': row['model'], 'draft': True, 'remarksUrl': row['remarks_url'], **short_headline(note)})
+    return items
 
 
 BACKFILL_ENV = 'RESEARCH_DEEP_BACKFILL_ROSTER'

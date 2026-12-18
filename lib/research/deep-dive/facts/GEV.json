@@ -1,0 +1,103 @@
+{
+ "version": 1,
+ "ticker": "GEV",
+ "period": "Q3 2026",
+ "periodEnd": "2026-09-30",
+ "currency": "USD",
+ "revenue": {
+  "current": 12642,
+  "previous": 11104,
+  "yearAgo": 9969
+ },
+ "eps": null,
+ "grossMargin": null,
+ "guidance": null,
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-09-30",
+   "revenue": 9969
+  },
+  {
+   "label": "Q4",
+   "end": "2025-12-31",
+   "revenue": 10956
+  },
+  {
+   "label": "Q1",
+   "end": "2026-03-31",
+   "revenue": 9339
+  },
+  {
+   "label": "Q2",
+   "end": "2026-06-30",
+   "revenue": 11104
+  },
+  {
+   "label": "Q3 2026",
+   "end": "2026-09-30",
+   "revenue": 12642
+  }
+ ],
+ "segments": [
+  {
+   "key": "power",
+   "nameJa": "パワー",
+   "nameEn": "Power",
+   "current": 6067,
+   "previous": 5477
+  },
+  {
+   "key": "electrification",
+   "nameJa": "電化",
+   "nameEn": "Electrification",
+   "current": 3862,
+   "previous": 3637
+  },
+  {
+   "key": "wind",
+   "nameJa": "風力",
+   "nameEn": "Wind",
+   "current": 2741,
+   "previous": 2026
+  }
+ ],
+ "priorGuidance": null,
+ "cash": null,
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000162/gevpressrelease3q26.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000147/gevpressrelease2q26.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000162/gevpressrelease3q26.htm",
+   "quote": "are) 2026 2025 Year-on-Year 2026 2025 Year-on-Year GAAP Metrics Total revenues $12,642 $9,969 27% $33,084 $27,112 22% Net income (loss) $1,289 $453 $836 $6,687 $1,209"
+  },
+  {
+   "field": "segments.power.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000162/gevpressrelease3q26.htm",
+   "quote": "nths ended September 30 2026 2025 V% 2026 2025 V% 2026 2025 V bps Power (GAAP) $6,067 $4,863 25% $1,297 $651 99% 21.4% 13.4% 800bps Less: Acquisitions — Less: Busine"
+  },
+  {
+   "field": "segments.electrification.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000162/gevpressrelease3q26.htm",
+   "quote": "AAP) $6,061 $4,858 25% $1,271 $619 F 21.0% 12.7% 830bps Electrification (GAAP) $3,862 $2,565 51% $739 $387 91% 19.1% 15.1% 400bps Less: Acquisitions 945 1 212 (3) Le"
+  },
+  {
+   "field": "segments.wind.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1996810/000199681026000162/gevpressrelease3q26.htm",
+   "quote": "anic (Non-GAAP) $2,914 $2,518 16% $521 $332 57% 17.9% 13.2% 470bps Wind (GAAP) $2,741 $2,647 4% $72 $(61) F 2.6% (2.3)% 490 bps Less: Acquisitions — Less: Business d"
+  }
+ ],
+ "releasedOn": "2026-10-28"
+}

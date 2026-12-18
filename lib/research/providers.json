@@ -8,6 +8,7 @@
     "allowedHosts": [
       "data.sec.gov",
       "investors.micron.com",
+      "s25.q4cdn.com",
       "www.micron.com",
       "www.sec.gov"
     ],
@@ -15,6 +16,10 @@
       {
         "host": "investors.micron.com",
         "pattern": "^/news/press-release/.+"
+      },
+      {
+        "host": "s25.q4cdn.com",
+        "pattern": "^/621799436/files/doc_financials/\\d{4}/q[1-4]/[^/]+\\.pdf$"
       },
       {
         "host": "www.sec.gov",

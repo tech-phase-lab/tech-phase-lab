@@ -14,6 +14,7 @@ import { companyDiveForMember } from "@/lib/research/company-dive";
 import { newerReport } from "@/lib/research/dive-staleness";
 import { loadEffectiveDive, loadLiveRelease } from "@/lib/research/company-earnings-live.server";
 import { isOwnerAccount } from "@/lib/membership/entitlements";
+import { loadDeepDive } from "@/lib/research/deep-dive.server";
 import rawSnapshot from "@/lib/research/intake-snapshot.json";
 import { firstCardWithin } from "@/lib/research/card-first-paint";
 import { buildCoverageCompanies, coverageCompanyIssues, providers, snapshotIssues, type IntakeSnapshot } from "@/lib/research/intake";
@@ -53,7 +54,10 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
   const companyOptions = coverageCompanies.map(({ ticker, name }) => ({ ticker, name }));
   if (ticker === "MU") {
     const initialCard = await card, initialNow = requestTime();
-    return <MuWatch companies={companyOptions} cards={muWatchForMember(member)} titles={muWatchTitles} facts={muWatchFacts} source={muWatchSource} initialCard={initialCard} initialNow={initialNow}/>;
+    // The new 決算の深掘り (owner, Dec 18): the owner accounts only until lib/research/deep-dive/release.json is switched on; null for anyone else.
+    const deepDive = await loadDeepDive({ ticker, name: "Micron", member: verified, dive: null, card: initialCard,
+      labels: { margin: { ja: "調整後粗利益率", en: "Adj. gross margin" }, eps: { ja: "調整後EPS", en: "Adjusted EPS" } } });
+    return <MuWatch companies={companyOptions} cards={muWatchForMember(member)} titles={muWatchTitles} facts={muWatchFacts} source={muWatchSource} initialCard={initialCard} initialNow={initialNow} deepDive={deepDive}/>;
   }
   // The reviewed deep dive (lib/research/dives/<TICKER>.json) replaces the legacy cards once it exists and passes the check; a file
   // that fails is dropped for this ticker only (logged by the loader) and the legacy view stays as the fallback.
@@ -69,5 +73,7 @@ export default async function CompanyPage({ params }: { params: Promise<{ ticker
   const stale = newerReport(ticker, live?.releasedOn ?? shown.releasedOn);
   if (stale) console.warn(`[company-dive] ${ticker}: the page shows ${shown.period} (released ${shown.releasedOn}, ${dive ? "dive file" : "legacy view"}) but a newer release on ${stale.on}${stale.period ? ` (${stale.period})` : ""} is known from the ${stale.source}`);
   const initialCard = await card, initialNow = requestTime();
-  return <CompanyWatch key={ticker} companies={companyOptions} watch={watch} dive={dive} live={live} titles={watchTitles} stale={stale} ownerNotice={isOwnerAccount(verified.userId)} initialCard={initialCard} initialNow={initialNow}/>;
+  // The new 決算の深掘り replaces 直近決算 and the old cards for the owner accounts only until the switch is on (null for anyone else).
+  const deepDive = file ? await loadDeepDive({ ticker, name: file.name, member: verified, dive: file, card: initialCard, labels: file.labels }) : null;
+  return <CompanyWatch key={ticker} companies={companyOptions} watch={watch} dive={dive} live={live} titles={watchTitles} stale={stale} ownerNotice={isOwnerAccount(verified.userId)} initialCard={initialCard} initialNow={initialNow} deepDive={deepDive}/>;
 }

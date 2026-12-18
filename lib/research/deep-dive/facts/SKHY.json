@@ -1,0 +1,55 @@
+{
+ "version": 1,
+ "ticker": "SKHY",
+ "period": "Q3 2026",
+ "periodEnd": "2026-09-30",
+ "currency": "KRW",
+ "revenue": {
+  "current": 104615500,
+  "previous": 79318700,
+  "yearAgo": 24448900
+ },
+ "eps": null,
+ "grossMargin": null,
+ "guidance": null,
+ "quarters": [
+  {
+   "label": "Q3",
+   "end": "2025-09-30",
+   "revenue": 24448900
+  },
+  {
+   "label": "Q4",
+   "end": "2025-12-31",
+   "revenue": 32826700
+  },
+  {
+   "label": "Q1",
+   "end": "2026-03-31",
+   "revenue": 52576300
+  },
+  {
+   "label": "Q2",
+   "end": "2026-06-30",
+   "revenue": 79318700
+  },
+  {
+   "label": "Q3 2026",
+   "end": "2026-09-30",
+   "revenue": 104615500
+  }
+ ],
+ "segments": null,
+ "priorGuidance": null,
+ "cash": null,
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/2120882/000119312526434994/d162547d6k.htm",
+   "title": "Results release",
+   "kind": "release"
+  }
+ ],
+ "evidence": [],
+ "releasedOn": "2026-10-28"
+}

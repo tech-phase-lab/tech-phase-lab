@@ -1,0 +1,139 @@
+{
+ "version": 1,
+ "ticker": "MRVL",
+ "period": "Q2 FY2027",
+ "periodEnd": "2026-08-01",
+ "currency": "USD",
+ "revenue": {
+  "current": 2739.3,
+  "previous": 2417.8,
+  "yearAgo": 2006.1
+ },
+ "eps": {
+  "value": 0.94,
+  "adjusted": true
+ },
+ "grossMargin": {
+  "current": 58.9,
+  "previous": 58.9
+ },
+ "guidance": {
+  "low": 2992.5,
+  "high": 3307.5
+ },
+ "quarters": [
+  {
+   "label": "Q2",
+   "end": "2025-08-02",
+   "revenue": 2006.1
+  },
+  {
+   "label": "Q3",
+   "end": "2025-11-01",
+   "revenue": 2074.5
+  },
+  {
+   "label": "Q4",
+   "end": "2026-01-31",
+   "revenue": 2218.7
+  },
+  {
+   "label": "Q1",
+   "end": "2026-05-02",
+   "revenue": 2417.8
+  },
+  {
+   "label": "Q2 FY2027",
+   "end": "2026-08-01",
+   "revenue": 2739.3
+  }
+ ],
+ "segments": null,
+ "priorGuidance": {
+  "epsLow": 0.88,
+  "epsHigh": 0.98,
+  "grossMargin": 58.75
+ },
+ "cash": {
+  "operating": 605.5,
+  "capex": 126.7,
+  "operatingPrevious": 638.8,
+  "capexPrevious": 155.7
+ },
+ "inventoryDays": null,
+ "sources": [
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000022/q227_8kx812026ex-991.htm",
+   "title": "Results release",
+   "kind": "release"
+  },
+  {
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000014/q127_8kx522026ex-991.htm",
+   "title": "Previous results release",
+   "kind": "prior-release"
+  }
+ ],
+ "evidence": [
+  {
+   "field": "revenue.current",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000022/q227_8kx812026ex-991.htm",
+   "quote": "1, 2026 May 2, 2026 August 2, 2025 August 1, 2026 August 2, 2025 Net revenue $ 2,739.3 $ 2,417.8 $ 2,006.1 $ 5,157.1 $ 3,901.4 Cost of goods sold 1,283.7 1,157.0 995."
+  },
+  {
+   "field": "revenue.previous",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000022/q227_8kx812026ex-991.htm",
+   "quote": "ay 2, 2026 August 2, 2025 August 1, 2026 August 2, 2025 Net revenue $ 2,739.3 $ 2,417.8 $ 2,006.1 $ 5,157.1 $ 3,901.4 Cost of goods sold 1,283.7 1,157.0 995.5 2,440.7"
+  },
+  {
+   "field": "eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000022/q227_8kx812026ex-991.htm",
+   "quote": "ross margin •Q2 Diluted income per share: $0.33 GAAP diluted income per share; $0.94 non-GAAP diluted income per share Santa Clara, Calif. (August 27, 2026) - Marve"
+  },
+  {
+   "field": "grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000022/q227_8kx812026ex-991.htm",
+   "quote": "— % — % — % Other cost of goods sold — % — % — % — % — % Non-GAAP gross margin 58.9 % 58.9 % 59.4 % 59.0 % 59.6 % Marvell Technology, Inc. Reconciliations from GAA"
+  },
+  {
+   "field": "guidance.low",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000022/q227_8kx812026ex-991.htm",
+   "quote": "hare amounts) Outlook for Three Months Ended October 31, 2026 GAAP net revenue $3,150 +/- 5% Special items: — Non-GAAP net revenue $3,150 +/- 5% GAAP gross margin 52"
+  },
+  {
+   "field": "guidance.high",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000022/q227_8kx812026ex-991.htm",
+   "quote": "hare amounts) Outlook for Three Months Ended October 31, 2026 GAAP net revenue $3,150 +/- 5% Special items: — Non-GAAP net revenue $3,150 +/- 5% GAAP gross margin 52"
+  },
+  {
+   "field": "priorGuidance.eps",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000014/q127_8kx522026ex-991.htm",
+   "quote": "to be $0.37 +/- $0.05 per share.•Non-GAAP diluted net income per share is expected to be $0.93 +/- $0.05 per share. GAAP diluted EPS is calculated using basic weighted-average shares o"
+  },
+  {
+   "field": "priorGuidance.grossMargin",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000014/q127_8kx522026ex-991.htm",
+   "quote": "AP gross margin is expected to be 52.1% to 53.1%.•Non-GAAP gross margin is expected to be 58.25% to 59.25%.•GAAP operating expenses are expected to be approximately $960 million.•Non-GA"
+  },
+  {
+   "field": "cash.operating",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000022/q227_8kx812026ex-991.htm",
+   "quote": "ies and other non-current liabilities 88.2 167.3 41.9 140.9 Net cash provided by operating activities 605.5 461.6 1,244.3 794.5 Cash flows from investing activities: P"
+  },
+  {
+   "field": "cash.capex",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000022/q227_8kx812026ex-991.htm",
+   "quote": "s: Purchases of technology licenses (4.5) (1.1) (5.0) (2.2) Purchases of property and equipment (126.7) (47.5) (282.4) (166.3) Proceeds from sales of property and"
+  },
+  {
+   "field": "cash.operatingPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000014/q127_8kx522026ex-991.htm",
+   "quote": "liabilities and other non-current liabilities (46.3) (26.4) Net cash provided by operating activities 638.8 332.9 Cash flows from investing activities: Purchases of te"
+  },
+  {
+   "field": "cash.capexPrevious",
+   "url": "https://www.sec.gov/Archives/edgar/data/1835632/000183563226000014/q127_8kx522026ex-991.htm",
+   "quote": "ng activities: Purchases of technology licenses (0.5) (1.1) Purchases of property and equipment (155.7) (118.8) Proceeds from sales of property and equipment — 25."
+  }
+ ],
+ "releasedOn": "2026-08-27"
+}

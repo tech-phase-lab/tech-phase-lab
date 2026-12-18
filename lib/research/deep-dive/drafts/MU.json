@@ -1,0 +1,85 @@
+{
+ "ticker": "MU",
+ "period": "FQ1 2027",
+ "note": "Owner-review draft of the 決算の深掘り words for Micron FQ1 FY27, written by the code side from the release and the prepared remarks (owner sample, Dec 18; reference/MU-sample-by-code-side.md). Shown only to the owner accounts until the owner approves (lib/research/deep-dive/release.json). Every figure is in the release [R], the prepared remarks [P] or computed by code [calc]; see `sources`.",
+ "sources": [
+  {"key": "R", "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000042/a2027q1ex991-pressrelease.htm", "title": "Micron FQ1 FY27 results release (SEC 8-K Exhibit 99.1)"},
+  {"key": "P", "url": "https://s25.q4cdn.com/621799436/files/doc_financials/2027/q1/Q1FY27-Prepared-Remarks.pdf", "title": "Micron FQ1 FY27 prepared remarks"},
+  {"key": "R4", "url": "https://www.sec.gov/Archives/edgar/data/723125/000072312526000018/a2026q4ex991-pressrelease.htm", "title": "Micron FQ4 FY26 results release"}
+ ],
+ "copy": {
+  "headline": {"ja": "売上とEPSは予想超え 伸びは加速", "en": "Revenue and EPS beat the outlook; growth sped up", "from": "calc"},
+  "bullets": [
+   {"ja": "前期比 +17.3%は鈍化に見えるが前期は14週で今期は13週だった", "en": "The +17.3% rise from last quarter looks slower, but last quarter had 14 weeks and this one 13", "from": "R,calc"},
+   {"ja": "次期の売上は前期比 +6.9%の見通しで焦点は値上げの勢いがどこで落ち着くか", "en": "Next quarter's revenue outlook is +6.9% from this quarter; the question is where the price rises settle", "from": "R,calc"}
+  ],
+  "themes": [
+   {"kind": "compare2", "title": {"ja": "DRAMとNAND", "en": "DRAM and NAND"}, "subtitle": {"ja": "同じ値上げでも 中身が違う", "en": "The same price rises, different substance"},
+    "columns": [
+     {"title": {"ja": "DRAM", "en": "DRAM"}, "value": {"ja": "465億ドル", "en": "$46.5B"}, "note": {"ja": "売上の73%", "en": "73% of revenue"},
+      "rows": [{"label": {"ja": "価格", "en": "Price"}, "value": {"ja": "約+10%", "en": "about +10%"}, "tone": "up"},
+               {"label": {"ja": "出荷量", "en": "Bits shipped"}, "value": {"ja": "1桁半ばの増加", "en": "up mid-single digits"}, "tone": "up"}],
+      "verdict": {"ja": "量も価格も伸びる", "en": "Both volume and price grow"}, "tone": "up"},
+     {"title": {"ja": "NAND", "en": "NAND"}, "value": {"ja": "166億ドル", "en": "$16.6B"}, "note": {"ja": "前期比 +18%", "en": "+18% from last quarter"},
+      "rows": [{"label": {"ja": "価格", "en": "Price"}, "value": {"ja": "20%台前半の上昇", "en": "up low twenties %"}, "tone": "up"},
+               {"label": {"ja": "出荷量", "en": "Bits shipped"}, "value": {"ja": "1桁前半の減少", "en": "down low-single digits"}, "tone": "down"}],
+      "verdict": {"ja": "量は減り 価格頼み", "en": "Volume down, price-driven"}, "tone": "down"}
+    ],
+    "points": [], "stats": [],
+    "bullets": [{"ja": "データセンター向けSSDは約130億ドルで前期比 約+30% NAND売上の4分の3超", "en": "Data center SSD revenue was nearly $13B, up about 30% from last quarter, more than three quarters of NAND revenue"}],
+    "readings": [{"ja": "NAND価格の前期比が1桁に落ちるか下落に転じたら見方を変える合図", "en": "If NAND prices rise only by single digits or fall next quarter, that is the signal to change the reading"}],
+    "from": "P"},
+   {"kind": "timeline", "title": {"ja": "メモリー需給 2027〜2028年", "en": "Memory supply and demand, 2027–2028"}, "subtitle": {"ja": "需要は上方修正 供給は三重の制約", "en": "Demand raised; supply held back three ways"},
+    "columns": [], "stats": [],
+    "bullets": [
+     {"ja": "HBMは2027年分が完売 価格と数量も確定済み", "en": "HBM for 2027 is sold out, with price and volume agreed"},
+     {"ja": "顧客の需要は2027年も2028年も供給可能量を上回る", "en": "Customer demand exceeds what Micron can supply in both 2027 and 2028"},
+     {"ja": "HBMは通常のDRAMよりウエハーを使いその倍率は約3倍から次世代で4倍近く", "en": "HBM uses more wafers than standard DRAM: about 3 times now, nearly 4 times in the next generation"}
+    ],
+    "points": [
+     {"when": {"ja": "2027年半ば", "en": "Mid-2027"}, "label": {"ja": "アイダホ1棟目 初出荷", "en": "Idaho fab 1, first output"}},
+     {"when": {"ja": "2028年後半", "en": "Late 2028"}, "label": {"ja": "アイダホ2棟目 クリーンルーム", "en": "Idaho fab 2, cleanroom"}},
+     {"when": {"ja": "2030年", "en": "2030"}, "label": {"ja": "ニューヨーク1棟目", "en": "New York fab 1"}}
+    ],
+    "readings": [
+     {"ja": "新工場が効いてくるのは2028年以降供給が絞られた状態は続くと読める", "en": "New fabs add supply only from 2028, so it reads as supply staying tight until then"},
+     {"ja": "崩れるとしたら入り口はDRAMではなくNANDと消費者向け", "en": "If the balance breaks, it would start with NAND and consumer devices, not DRAM"}
+    ],
+    "from": "P"},
+   {"kind": "stats3", "title": {"ja": "顧客が前払いで供給を押さえている", "en": "Customers are paying ahead to secure supply"}, "subtitle": {"ja": "引き取り保証つきの複数年契約", "en": "Multi-year agreements with committed purchases"},
+    "columns": [], "points": [], "bullets": [],
+    "stats": [
+     {"label": {"ja": "戦略的顧客契約", "en": "Strategic customer agreements"}, "value": {"ja": "29件", "en": "29"}, "note": {"ja": "前期末は19件", "en": "19 a quarter ago"}},
+     {"label": {"ja": "残りの受注残", "en": "Remaining performance obligations"}, "value": {"ja": "約1,720億ドル", "en": "about $172B"}, "note": {"ja": "最低価格で計算した額", "en": "at minimum prices"}},
+     {"label": {"ja": "今期の預かり金", "en": "Customer deposits this quarter"}, "value": {"ja": "137億ドル", "en": "$13.7B"}, "note": {"ja": "フリーキャッシュフローには含まない", "en": "not in free cash flow"}}
+    ],
+    "readings": [{"ja": "現金を先に払って供給枠を確保している不況時の売上の急減を和らげる仕組みと読める", "en": "Cash paid in advance to secure supply reads as a cushion against the sharp revenue drops of a downturn"}],
+    "from": "P,R"}
+  ],
+  "mix": {"readings": [
+   {"ja": "出荷量そのもので伸びたのはクラウドメモリーだけでデータセンター向けに生産を振り向けていると読める", "en": "Only Cloud Memory grew by volume; it reads as output being steered to data centers"},
+   {"ja": "モバイル・PCは前期比 +3%にとどまりスマホとPCの台数減を値上げで補っている形", "en": "Mobile and PC rose only 3%: price rises are making up for fewer phones and PCs"}
+  ], "from": "P,R"},
+  "cycle": {"title": {"ja": "2027年のシクリカル", "en": "The 2027 cycle"}, "subtitle": {"ja": "伸びの鈍化・設備投資・在庫の3つを見る", "en": "Watch three things: slowing growth, capital spending, inventory"},
+   "readings": [
+    {"ja": "設備投資の売上比が上がり始めたら供給が増える側へ傾くと読める", "en": "If capital spending starts rising as a share of revenue, it reads as supply tilting toward growth"},
+    {"ja": "粗利益率が87%を下回り始めたら需給が緩み始めた合図と読める", "en": "If gross margin starts falling below 87%, it reads as the first sign of supply and demand loosening"}
+   ], "from": "R,P,calc"},
+  "cash": {"subtitle": {"ja": "フリーキャッシュフローをほぼそのまま自社株買いの枠に", "en": "Free cash flow goes almost whole into the buyback authorization"},
+   "notes": [
+    {"key": "held", "note": {"ja": "実質無借金 1,144億ドル", "en": "net cash $114.4B"}},
+    {"key": "buybackAdded", "note": {"ja": "残りの枠は約520億ドル", "en": "about $52B remaining"}},
+    {"key": "dividendPerShare", "note": {"ja": "1株あたり 据え置き", "en": "per share, unchanged"}}
+   ],
+   "readings": [{"ja": "株数が約11.5億株から約11.3億株へ減る今後はEPSの伸びに株数の減り方も効く", "en": "If the share count falls from about 1.15B to about 1.13B, the shrinking share count becomes part of EPS growth"}],
+   "from": "P,R"},
+  "branches": [
+   {"case": "base", "conditions": [{"ja": "次期売上が見通しの範囲内", "en": "Next quarter's revenue lands within the outlook range"}, {"ja": "粗利益率が87%前後を保つ", "en": "Gross margin holds around 87%"}],
+    "reading": {"ja": "値上げの勢いは緩やかに落ち着くがDRAMの逼迫は続く", "en": "Price rises ease gradually while DRAM stays tight"}},
+   {"case": "upside", "conditions": [{"ja": "売上が予想の上限695億ドルを再び超える", "en": "Revenue again tops the $69.5B top of the outlook"}, {"ja": "DRAM価格が今期並みを保つ", "en": "DRAM prices rise as much as this quarter"}],
+    "reading": {"ja": "今回の予想は慎重に出されたものと読める", "en": "This outlook would read as a cautious one"}},
+   {"case": "reassessment", "conditions": [{"ja": "NAND価格の上昇が1桁に縮む", "en": "NAND price rises shrink to single digits"}, {"ja": "在庫日数が115日を上回る", "en": "Days of inventory exceed 115"}, {"ja": "モバイル・PCの粗利益率が90%から下がる", "en": "Mobile and PC gross margin falls from 90%"}],
+    "reading": {"ja": "価格のピークが近いという見方に切り替える", "en": "Switch to the reading that prices are near their peak"}}
+  ]
+ }
+}
