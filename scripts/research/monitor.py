@@ -5627,6 +5627,11 @@ def body_mirror_url(url, ticker):
 # plus the release title, so each FOMC statement and minutes page failed article-response-title-mismatch (MACRO-FED: 3 backfilled
 # releases, no body). Its article rules admit only the monetary press releases and the FOMC minutes.
 TITLE_UNCHECKED_ARTICLE_HOSTS = frozenset({"www.sec.gov", "www.federalreserve.gov"})
+# Hosts whose visible h1 is decorated, so it is not compared with the listed title; the page must instead declare its own canonical
+# address (checked against the article address by validate) and an og:title equal to the listed title. Dec 19: OpenAI's "How we
+# built Intelligent UI in ChatGPT" h1 carries inline annotation text ("How we builtbuiltverb → interface Intelligent UI ..."), so
+# the page failed article-response-title-mismatch although its canonical address and og:title match the post exactly.
+CANONICAL_TITLE_ARTICLE_HOSTS = frozenset({"openai.com"})
 
 
 def collect_source(row, transport=fetch):
@@ -5685,11 +5690,20 @@ def collect_source(row, transport=fetch):
             raise ValueError("Source returned an error or verification page")
         # A mirrored page may name its own address as canonical (GlobeNewswire's rss host for Coherent); the mirror rule derives
         # that address from the article's own path on an approved host, so either address identifies the same release.
+        article_host = urlsplit(row["url"]).hostname
         document_identity = validate_article_document(
             decode_html_document(content, declared_encoding), row["url"],
-            None if urlsplit(row["url"]).hostname in TITLE_UNCHECKED_ARTICLE_HOSTS else row["title"],
+            None if article_host in TITLE_UNCHECKED_ARTICLE_HOSTS | CANONICAL_TITLE_ARTICLE_HOSTS else row["title"],
             mirror=fetched_url if fetched_url != row["url"] else None,
         )
+        if article_host in CANONICAL_TITLE_ARTICLE_HOSTS:
+            from article_document import normalized_title
+            if not document_identity.canonicals:
+                raise ValueError("article-response-identity-mismatch")
+            expected_title = normalized_title(row["title"] or "")
+            if (not expected_title or not document_identity.titles
+                    or any(normalized_title(value) != expected_title for value in document_identity.titles)):
+                raise ValueError("article-response-title-mismatch")
     extracted = extract_text(content, content_type, declared_encoding)
     is_sec_html = content_type == "text/html" and urlsplit(row["url"]).hostname == "www.sec.gov"
     if not extracted.strip() and not is_sec_html:
