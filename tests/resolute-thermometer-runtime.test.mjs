@@ -72,3 +72,15 @@ test('synthetic provider closes flow through calculation and durable SQL to inde
   assert.equal(result.asOf,'2026-10-26');
  }finally{await db.close();}
 });
+test('a weekend read keeps its answer and stays cheap: the New York formatters are built once (Dec 19, ~1 s per read on 0.25 vCPU)',async()=>{
+ // Saturday morning in Tokyo after Friday's close: the open page expires at Monday's eligible close.
+ const db={query:async()=>({rows:[{snapshot:{...snapshot(),asOf:'2026-12-18',nas100:{...reading('nas100'),asOf:'2026-12-18'},sox:{...reading('sox'),asOf:'2026-12-18'},vix:{status:'ready',asOf:'2026-12-18',level:20,percentile:55}}}]})};
+ const result=await readThermometer(db,new Date('2026-12-18T23:34:30Z'));
+ assert.equal(result.asOf,'2026-12-18');assert.equal(result.validUntil,Date.parse('2026-12-21T22:00:00Z'));
+ const session=await readFile(new URL('../lib/research/us-market-session.ts',import.meta.url),'utf8');
+ const usMarket=session.slice(session.indexOf('export function usMarketSession'),session.indexOf('export type MarketPhase'));
+ assert.doesNotMatch(usMarket,/new Intl\.DateTimeFormat/);
+ const runtime=await readFile(new URL('../lib/resolute/thermometer-runtime.ts',import.meta.url),'utf8');
+ const sessionFn=runtime.slice(runtime.indexOf('export function thermometerSession'),runtime.indexOf('export function unavailableSnapshot'));
+ assert.doesNotMatch(sessionFn,/new Intl\.DateTimeFormat/);
+});

@@ -104,7 +104,7 @@ test("the guard hides the landing page before paint on a device that remembers a
 });
 
 test("the entry page routes through the gate and the quiz comes first, once", () => {
-  const entry = read("../app/resolute/page.tsx");
+  const entry = read("../app/resolute/(entry)/page.tsx");
   assert.match(entry, /<EntryGate visitor=\{visitor\} landing=\{english \? <LandingEn embedded \/> : <Landing embedded \/>\}>/);
   const gate = read("../app/resolute/entry-gate.tsx");
   assert.match(gate, /router\.replace\(.*"\/resolute\/diagnosis"\)/);
@@ -113,7 +113,7 @@ test("the entry page routes through the gate and the quiz comes first, once", ()
 });
 
 test("the owner opens RESOLUTE like a visitor; the sandbox home is behind ?view=review", () => {
-  const entry = read("../app/resolute/page.tsx");
+  const entry = read("../app/resolute/(entry)/page.tsx");
   assert.match(entry, /params\.view === "review" && canReviewResolute\(userId\)/);
   assert.ok(!/^ if\(canReviewResolute/m.test(entry));
 });

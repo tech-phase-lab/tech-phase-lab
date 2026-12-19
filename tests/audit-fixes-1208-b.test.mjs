@@ -65,7 +65,7 @@ test("B5: every page has a name in its tab, the same ending, and RESOLUTE in the
     ["/resolute", "RESOLUTE | あなたの投資ルール", "RESOLUTE | Your investing rules"], ["/resolute/settings", "RESOLUTE | 言語とタイムゾーン", "RESOLUTE | Settings"]]) {
     assert.equal(resoluteTitle(path, "ja"), ja); assert.equal(resoluteTitle(path, "en"), en);
     // The page's own (Japanese) title is the same one.
-    const page = read(`app${path === "/resolute" ? "/resolute" : path}/page.tsx`);
+    const page = read(`app${path === "/resolute" ? "/resolute/(entry)" : path}/page.tsx`);
     assert.ok(page.includes(ja), path);
   }
   assert.match(read("app/resolute/tool-shell.tsx"), /useResoluteTitle\(locale\);/);

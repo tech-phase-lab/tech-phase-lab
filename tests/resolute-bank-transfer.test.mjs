@@ -489,7 +489,7 @@ test('LP: bank allowed → the sheet has 銀行振込 and that row posts the ban
 });
 
 test('entry, checkout, PC menu and return pages lead a waiting bank order to お振込のご案内', () => {
-  const entry = read('../app/resolute/page.tsx'), checkout = read('../app/resolute/checkout/page.tsx'), parts = read('../app/resolute/lp/parts.tsx'),
+  const entry = read('../app/resolute/(entry)/page.tsx'), checkout = read('../app/resolute/checkout/page.tsx'), parts = read('../app/resolute/lp/parts.tsx'),
     pc = read('../app/resolute/lp/pc-buy.tsx'), billing = read('../app/research/account/billing/screen.tsx'), thanks = read('../app/resolute/thanks/screen.tsx');
   assert.match(entry, /if\(waiting\) redirect\(`\/resolute\/bank\?order=\$\{waiting\}`\);/);
   assert.match(checkout, /if\(waiting\) redirect\(`\/resolute\/bank\?order=\$\{waiting\}`\);/);
