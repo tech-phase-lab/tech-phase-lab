@@ -82,7 +82,7 @@ class SkhynixServiceRoutingTests(unittest.TestCase):
                                                   'RESEARCH_TICKERS': ''}))
         self.app = service.AutomaticMonitor(self.path, Path(self.tmp.name) / 'snapshot.json')
         self.assertEqual(self.app.tickers, service.configured_tickers(''))
-        self.assertEqual(len(self.app.tickers), 61)  # Dec 18: 50 and the 11 Research Note-only companies
+        self.assertEqual(len(self.app.tickers), 63)  # Dec 18: 50 and the 11 Research Note-only companies; Dec 19: Anthropic, OpenAI
         self.now = datetime.now(timezone.utc) - timedelta(seconds=5)
         self.original_check = signals.check
         self.enterContext(patch.object(signals, 'build_opener', side_effect=AssertionError('network forbidden')))

@@ -2821,5 +2821,60 @@
         "pattern": "^/Archives/edgar/data/1101239/.+"
       }
     ]
+  },
+  {
+    "ticker": "ANT",
+    "name": "Anthropic",
+    "sector": "software",
+    "scope": "notes",
+    "indexUrl": "https://www.anthropic.com/news",
+    "format": "html",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0002130357.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0002130357",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "www.anthropic.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/2130357/.+"
+      },
+      {
+        "host": "www.anthropic.com",
+        "pattern": "^/news/(?!(?:announcements|features|partnerships|policy|product|safeguards|security|research|societal-impacts|economic-research)/?$)[a-z0-9]+(?:-[a-z0-9]+)*/?$"
+      }
+    ]
+  },
+  {
+    "ticker": "OPENAI",
+    "name": "OpenAI",
+    "sector": "software",
+    "scope": "notes",
+    "indexUrl": "https://openai.com/news/rss.xml",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "feedItemLimit": 40,
+    "allowedHosts": [
+      "openai.com"
+    ],
+    "articleRules": [
+      {
+        "host": "openai.com",
+        "pattern": "^/index/[a-z0-9]+(?:-[a-z0-9]+)*/?$"
+      }
+    ]
   }
 ]
