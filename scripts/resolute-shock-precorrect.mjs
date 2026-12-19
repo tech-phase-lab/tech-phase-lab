@@ -27,6 +27,7 @@ import {japaneseSummary} from '../services/resolute-api/shock-candidates.mjs';
 import {withClosingQuestion} from '../services/resolute-api/risk-job.mjs';
 import {parseRiskArticle,parseRiskMarket,formatReading} from '../lib/resolute/risk.ts';
 import {redoLineIssues} from '../lib/resolute/shock-redo.ts';
+import {storyFigureCheck} from '../lib/resolute/shock-figures.ts';
 import {newsOf} from '../lib/resolute/today-plan-facts.ts';
 import {todayDirection} from '../lib/resolute/today-plan.ts';
 
@@ -241,8 +242,13 @@ export function replacedArticles(old,spec,candidates,session){
    // The service's line rules (informational: an owner line is published as written, redoPublishedArticles never gates it).
    let measured=[];try{measured=formatReading(b.market,'ja');}catch{measured=[];}
    const lineRules=redoLineIssues(rizel,{title:ja.title,summary:ja.summary,measured,others:old.filter((_,j)=>j!==i).map(o=>o?.rizel?.ja).filter(Boolean)});
-   checks.push({place:i+1,...c,rizelParse:validRizel(rizel),lineRules,titleLength:[...ja.title].length});
-   if(!c.ok)throw Object.assign(new FixError('copy-rules'),{checks});
+   // Owner, Dec 19 (「一時8%近く下落」 over MU 終値 −6.2% / 一番下げた時 −11.1%): a figure for the story's own stock that the day's reading
+   // contradicts is refused like the copy rules, with the claimed and measured numbers in `checks` (shock-figures.ts).
+   const f=storyFigureCheck({ja:{title:ja.title,content:ja.summary},en:{title:en.title},market:b.market});
+   const figures={ok:!f.mismatches.length,row:f.row,close:f.close,extreme:f.extreme,
+    mismatches:f.mismatches.map(m=>({field:m.field,text:m.text,percent:m.percent,direction:m.direction,kind:m.kind,reason:m.reason})),info:f.info.map(m=>({field:m.field,text:m.text}))};
+   checks.push({place:i+1,...c,ok:c.ok&&figures.ok,figures,rizelParse:validRizel(rizel),lineRules,titleLength:[...ja.title].length});
+   if(!c.ok||!figures.ok)throw Object.assign(new FixError('copy-rules'),{checks});
    if(!validRizel(rizel))throw Object.assign(new FixError('rizel-line'),{checks});
    b={...b,ja:withClosingQuestion({...a.ja,title:ja.title,content:ja.summary},'ja'),en:withClosingQuestion({...a.en,title:en.title,content:en.summary},'en'),rizel};
   }
