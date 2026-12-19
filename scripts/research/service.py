@@ -147,6 +147,10 @@ NOTE_BODY_WINDOW = timedelta(days=30)
 NOTE_BODY_POLL_SECONDS = 30.0
 NOTE_BODY_LIMIT = 2
 NOTE_BODY_MIN_CHARS = 1200
+# Dec 19 (#1597 live: note-body-lane chose the same MACRO-FED page every 30-60 s for 20 minutes): a page the lane has read that is still
+# shorter than NOTE_BODY_MIN_CHARS is a short page (the Fed's brief announcements), not a missing body. The lane reads each page at most
+# once per NOTE_BODY_RETRY, and logs each page's outcome (note-body-row).
+NOTE_BODY_RETRY = 6 * 3600.0
 # Nov 17: how often the scheduled demo notice (PUSH_DEMO_TARGET_AT) is checked; the first check is right after boot.
 PUSH_DEMO_CHECK_SECONDS = 5
 # Waits before a push request that found the database locked is tried again (Nov 16: preferences answered 503, then 200 on a retry).
@@ -3597,14 +3601,18 @@ class AutomaticMonitor:
         now = now or datetime.now(timezone.utc)
         db = self.read_only_connection()
         try:
-            rows = db.execute(
-                "SELECT s.*,e.detected_at AS release_detected_at FROM release_events e JOIN sources s ON s.url=e.url "
-                "WHERE s.ticker IN (%s) AND s.source_mode='remote' AND s.status NOT IN ('held','rejected') "
-                "AND (s.sha256 IS NULL OR coalesce(s.extracted_chars,0)<?) "
-                "AND julianday(e.detected_at)>=julianday(?) "
-                "AND (s.next_fetch_at IS NULL OR julianday(s.next_fetch_at)<=julianday(?)) "
-                "ORDER BY julianday(e.detected_at) DESC LIMIT 40" % ",".join("?" for _ in tickers),
-                (*tickers, NOTE_BODY_MIN_CHARS, (now - NOTE_BODY_WINDOW).isoformat(), now.isoformat())).fetchall()
+            # Dec 19: read per source, so one source's many short pages (MACRO-FED) cannot fill the list and starve the others.
+            rows = []
+            for ticker in tickers:
+                rows += db.execute(
+                    "SELECT s.*,e.detected_at AS release_detected_at FROM release_events e JOIN sources s ON s.url=e.url "
+                    "WHERE s.ticker=? AND s.source_mode='remote' AND s.status NOT IN ('held','rejected') "
+                    "AND (s.sha256 IS NULL OR coalesce(s.extracted_chars,0)<?) "
+                    "AND julianday(e.detected_at)>=julianday(?) "
+                    "AND (s.next_fetch_at IS NULL OR julianday(s.next_fetch_at)<=julianday(?)) "
+                    "ORDER BY julianday(e.detected_at) DESC LIMIT 60",
+                    (ticker, NOTE_BODY_MIN_CHARS, (now - NOTE_BODY_WINDOW).isoformat(), now.isoformat())).fetchall()
+            rows.sort(key=lambda row: row["release_detected_at"] or "", reverse=True)
             blocked = active_body_host_backoffs(db, now.isoformat())
         finally:
             db.close()
@@ -3999,6 +4007,13 @@ class AutomaticMonitor:
             else:
                 monitor.resolve_body_incident_if_recovered(db, row["ticker"])
             self.snapshot_dirty.set()  # Dec 2: written by run_snapshot_writer, not under the lock (see SNAPSHOT_WRITE_SECONDS)
+        if batch.get("notes"):
+            # Dec 19: each page the note body lane read, with what came of it (no page text, no address query string).
+            chars = (result or {}).get("extractedChars") if error is None else None
+            print(json.dumps({"event": "note-body-row", "ticker": row["ticker"], "host": monitor.source_hostname(row["url"]),
+                              "outcome": outcome or "error", "chars": chars,
+                              **({"error": monitor.source_error_code(error)} if error is not None else {}),
+                              **({"short": True} if isinstance(chars, int) and chars < NOTE_BODY_MIN_CHARS else {})}), flush=True)
         batch["completed"].append(completed)
         batch["saved_outcomes"][row["url"]] = outcome
         batch["saved_at"][row["url"]] = utc_now()
@@ -4676,6 +4691,7 @@ class AutomaticMonitor:
         in_flight = {}
         body_futures = {}
         body_batches = []
+        note_tried = {}  # url -> monotonic time the note body lane last chose it (NOTE_BODY_RETRY)
         last_lane = "body"
         pool = ThreadPoolExecutor(max_workers=self.workers, thread_name_prefix="source")
         try:
@@ -4761,9 +4777,14 @@ class AutomaticMonitor:
                 if time.monotonic() >= next_note_body:
                     next_note_body = time.monotonic() + NOTE_BODY_POLL_SECONDS
                     busy_hosts = {monitor.source_hostname(row["url"]) for row in body_rows}
+                    tried_since = time.monotonic() - NOTE_BODY_RETRY
+                    for url in [url for url, at in note_tried.items() if at < tried_since]:
+                        del note_tried[url]
                     try:
-                        note_rows = [row for row in self.note_body_rows(excluded_urls={row["url"] for row in body_rows})
+                        note_rows = [row for row in self.note_body_rows(excluded_urls={row["url"] for row in body_rows} | set(note_tried))
                                      if monitor.source_hostname(row["url"]) not in busy_hosts]
+                        for row in note_rows:
+                            note_tried[row["url"]] = time.monotonic()
                     except Exception as exc:
                         print(json.dumps({"event": "note-body-lane-failed", "error": type(exc).__name__}), flush=True)
                         note_rows = []
