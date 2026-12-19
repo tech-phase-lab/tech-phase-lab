@@ -138,6 +138,15 @@ WEB_PUSH_POLL_SECONDS = 5
 # Dec 17: how recent a detected release must be for the earnings body lane (earnings_body_rows), and how often that lane looks.
 EARNINGS_BODY_WINDOW = timedelta(hours=2)
 EARNINGS_BODY_POLL_SECONDS = 2.0
+# Dec 19 (#1594 live; OpenAI 13 releases afterBody 0, MACRO-FED 3 backfilled events with no body): the Research Note's own sources
+# (providers.json scope "notes") read the page of a release detected within NOTE_BODY_WINDOW that has no body, or only a feed teaser
+# shorter than NOTE_BODY_MIN_CHARS, by a small lane of their own, ahead of the general backlog (where an already-extracted teaser ranks as a
+# routine recheck and an unread release waits behind thousands of others). At most NOTE_BODY_LIMIT pages every NOTE_BODY_POLL_SECONDS,
+# one per host; each page keeps its own retry wait and its host's access circuit.
+NOTE_BODY_WINDOW = timedelta(days=30)
+NOTE_BODY_POLL_SECONDS = 30.0
+NOTE_BODY_LIMIT = 2
+NOTE_BODY_MIN_CHARS = 1200
 # Nov 17: how often the scheduled demo notice (PUSH_DEMO_TARGET_AT) is checked; the first check is right after boot.
 PUSH_DEMO_CHECK_SECONDS = 5
 # Waits before a push request that found the database locked is tried again (Nov 16: preferences answered 503, then 200 on a retry).
@@ -3580,6 +3589,36 @@ class AutomaticMonitor:
             db.close()
         return [row for row in rows if row["url"] not in excluded_urls][:limit]
 
+    def note_body_rows(self, excluded_urls=(), limit=NOTE_BODY_LIMIT, now=None):
+        """The Research Note sources' releases still without a full body (NOTE_BODY_* above), newest first, one per host."""
+        tickers = sorted(t for t, provider in monitor.PROVIDERS.items() if provider.get("scope") == "notes")
+        if not tickers:
+            return []
+        now = now or datetime.now(timezone.utc)
+        db = self.read_only_connection()
+        try:
+            rows = db.execute(
+                "SELECT s.*,e.detected_at AS release_detected_at FROM release_events e JOIN sources s ON s.url=e.url "
+                "WHERE s.ticker IN (%s) AND s.source_mode='remote' AND s.status NOT IN ('held','rejected') "
+                "AND (s.sha256 IS NULL OR coalesce(s.extracted_chars,0)<?) "
+                "AND julianday(e.detected_at)>=julianday(?) "
+                "AND (s.next_fetch_at IS NULL OR julianday(s.next_fetch_at)<=julianday(?)) "
+                "ORDER BY julianday(e.detected_at) DESC LIMIT 40" % ",".join("?" for _ in tickers),
+                (*tickers, NOTE_BODY_MIN_CHARS, (now - NOTE_BODY_WINDOW).isoformat(), now.isoformat())).fetchall()
+            blocked = active_body_host_backoffs(db, now.isoformat())
+        finally:
+            db.close()
+        chosen, hosts = [], set()
+        for row in rows:
+            host = monitor.source_hostname(row["url"])
+            if row["url"] in excluded_urls or not host or host in blocked or host in hosts or host in monitor.SEC_HOSTS:
+                continue
+            chosen.append(row)
+            hosts.add(host)
+            if len(chosen) >= limit:
+                break
+        return chosen
+
     BODY_SELECTION_TABLES = ("sources", "release_events", "body_host_backoff")
 
     def body_selection_db(self):
@@ -4394,6 +4433,7 @@ class AutomaticMonitor:
         next_body_fetch = 0.0
         body_admission_due = 0.0
         next_earnings_body = 0.0
+        next_note_body = 0.0
         # Off-hours pacing state: when the usual speed resumes, waits scheduled at the slower pace are pulled in at once.
         pacing = getattr(self, "pacing", None) or off_hours.Pacing(env={"RESEARCH_OFF_HOURS_ENABLED": "false"})
         was_off_hours = pacing.off_hours()
@@ -4436,6 +4476,13 @@ class AutomaticMonitor:
                 released = 0
             if released:
                 print(json.dumps({"event": "sec-backoff-released", "filings": released}), flush=True)
+            try:
+                hosts, pages = monitor.release_verification_backoffs(db)
+            except sqlite3.OperationalError as exc:
+                print(json.dumps({"event": "verification-backoff-release-deferred", "error": type(exc).__name__}), flush=True)
+                hosts, pages = 0, 0
+            if hosts or pages:
+                print(json.dumps({"event": "verification-backoff-released", "hosts": hosts, "pages": pages}), flush=True)
             monitor.write_snapshot(db, self.snapshot_path)
         with self.state_lock:
             self.state["discoveryCache"].update({
@@ -4711,6 +4758,25 @@ class AutomaticMonitor:
                         body_rows += urgent_rows
                         print(json.dumps({"event": "earnings-body-lane", "tickers": sorted({row["ticker"] for row in urgent_rows}),
                                           "rows": len(urgent_rows)}), flush=True)
+                if time.monotonic() >= next_note_body:
+                    next_note_body = time.monotonic() + NOTE_BODY_POLL_SECONDS
+                    busy_hosts = {monitor.source_hostname(row["url"]) for row in body_rows}
+                    try:
+                        note_rows = [row for row in self.note_body_rows(excluded_urls={row["url"] for row in body_rows})
+                                     if monitor.source_hostname(row["url"]) not in busy_hosts]
+                    except Exception as exc:
+                        print(json.dumps({"event": "note-body-lane-failed", "error": type(exc).__name__}), flush=True)
+                        note_rows = []
+                    if note_rows:
+                        body_batches.insert(0, {
+                            "cycle_started": time.monotonic(), "polled_at": utc_now(), "rows": list(note_rows),
+                            "pending": self.state.get("pendingBodies", 0), "probe_urls": set(), "probe_eligible_at": {},
+                            "completed": [], "saved_outcomes": {}, "saved_at": {}, "failed": False,
+                            "remaining": list(note_rows), "in_flight": 0, "notes": True,
+                        })
+                        body_rows += note_rows
+                        print(json.dumps({"event": "note-body-lane", "tickers": sorted({row["ticker"] for row in note_rows}),
+                                          "rows": len(note_rows)}), flush=True)
                 capacity = self.body_batch - len(body_rows)
                 if capacity > 0 and time.monotonic() >= next_body_fetch:
                     try:
