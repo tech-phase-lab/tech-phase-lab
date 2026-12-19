@@ -133,7 +133,7 @@ test("every other page that was noindex keeps its literal noindex in both states
     "app/research/inbox-key/page.tsx", "app/research/write/page.tsx", "app/research/companies/page.tsx", "app/research/companies/[ticker]/page.tsx",
     "app/research/themes/[id]/page.tsx", "app/research/treasure-hunt/page.tsx", "app/research/whales/page.tsx", "app/research/radar/page.tsx",
     "app/research/weekly/page.tsx", "app/research/qa/page.tsx", "app/research/qa/answered/page.tsx", "app/research/capital-map/sample/page.tsx",
-    "app/resolute/page.tsx", "app/resolute/news/owner/page.tsx", "app/resolute/rizel-admin/page.tsx", "app/resolute/thanks/page.tsx",
+    "app/resolute/(entry)/page.tsx", "app/resolute/news/owner/page.tsx", "app/resolute/rizel-admin/page.tsx", "app/resolute/thanks/page.tsx",
     "app/resolute/receive/page.tsx", "app/resolute/bank/page.tsx", "app/resolute/checkout/page.tsx", "app/resolute/checkout/setup/page.tsx",
     "app/resolute/settings/page.tsx", "app/resolute/review/page.tsx", "app/resolute/news/page.tsx",
   ];

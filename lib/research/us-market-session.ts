@@ -27,8 +27,11 @@ const EARLY_CLOSE = new Set(["2026-11-27", "2026-12-24", "2027-11-26"]);
 /** The regular session's close on a New York date ("2026-11-27"), in minutes after midnight New York time: 13:00 on an early-close day, else 16:00. */
 export const regularCloseMinutes = (date: string) => EARLY_CLOSE.has(date) ? 13 * 60 : 16 * 60;
 
+// Built once: creating an Intl.DateTimeFormat costs far more than formatting with it, and readThermometer asks for the session
+// thousands of times per request (a weekend read took about 1 s of the RESOLUTE API's 0.25 vCPU, Dec 19 incident).
+const NEW_YORK_SESSION_PARTS = new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
 export function usMarketSession(at: Date): MarketSession | null {
-  const parts = Object.fromEntries(new Intl.DateTimeFormat("en-US", { timeZone: "America/New_York", year: "numeric", month: "2-digit", day: "2-digit", weekday: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+  const parts = Object.fromEntries(NEW_YORK_SESSION_PARTS
     .formatToParts(at).map(part => [part.type, part.value]));
   const year = Number(parts.year);
   if (year < 2026 || year > 2027) return null;
