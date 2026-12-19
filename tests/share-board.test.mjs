@@ -336,7 +336,7 @@ test("QR code to techphase.app, drawn in the browser with the library the site a
   const qr = read("app/research/share-board/share-qr.tsx");
   assert.match(qr, /from "qrcode-generator"/);
   assert.match(read("package.json"), /"qrcode-generator": "2\.0\.4"/);
-  assert.match(read("app/research/share-board/share-board.module.css"), /\.qr \{[^}]*width:56px; height:56px;[^}]*background:#fff/);
+  assert.match(read("app/research/share-board/share-board.module.css"), /\.qr \{[^}]*width:58px; height:58px;[^}]*background:#fff/);
   assert.ok(56 / CARD_WIDTH * 1080 >= 160, "at least 160px in the saved image");
 });
 test("画像で保存: a 1080px PNG of the card only, shared when the browser can share files, downloaded otherwise", () => {
