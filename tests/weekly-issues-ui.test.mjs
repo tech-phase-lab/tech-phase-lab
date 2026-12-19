@@ -219,7 +219,8 @@ test("the photo pair stands in one column on phones at the same text sizes, and 
   assert.ok(css.includes(".photos figcaption small{order:1;margin-left:auto;min-width:0;text-align:right;font-size:10.5px"), "the credit keeps its size");
   const screen = read("app/research/weekly/issues.tsx");
   const takeaways = screen.slice(screen.indexOf("function BreadthBar"), screen.indexOf("/** Result / forecast / previous"));
-  assert.match(takeaways, /Tech Phase が追う\$\{value\.total\}銘柄の今週/);
+  assert.match(takeaways, /Tech Phase が追う\$\{value\.watched \?\? value\.total\}銘柄の今週/, "the owner's 22, not only those counted");
+  assert.match(takeaways, /は米国の終値がないため、\$\{value\.total\}銘柄で数えています/, "what is counted, said under the bar");
   assert.match(takeaways, /part\.breadth && part\.breadth\.total > 0 \? <BreadthBar/);
   assert.ok(takeaways.includes("</ol>{breadth}</>") && takeaways.includes("</p>{breadth}</>"), "shown under the cards and under edited lines alike");
   for (const name of [".breadth{", ".breadthBar{", ".breadthUp{", ".breadthDown{"]) assert.ok(css.includes(name), name);

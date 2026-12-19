@@ -16,7 +16,8 @@ test("weekly: the takeaways, lead and schedule notes flow (no phrase-only wrappi
   const screen = read("app/research/weekly/issues.tsx");
   assert.ok(!screen.includes("<Phrases"), "no keep-all phrase wrapping on the weekly page");
   assert.match(screen, /function flowing\(text: string\): ReactNode \{/);
-  assert.match(screen, /const cut = end - 4;/);
+  assert.match(screen, /let cut = end - 4;/);
+  assert.match(screen, /while \(cut > end - 8\)/, "the kept tail never starts inside a word (12/19: 「分けて見」⏎「る週です。」)");
   for (const use of ["flowing(item.text)", "flowing(issue.lead)", "flowing(item.comment)", "flowing(photo.caption.ja)"]) assert.ok(screen.includes(use), use);
 });
 

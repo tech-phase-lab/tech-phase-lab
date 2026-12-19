@@ -101,6 +101,7 @@
 .breadthBar i{display:block;flex-basis:0;min-width:0}.breadthUp{background:#3f9f6b}.breadthFlat{background:#4a5262}.breadthDown{background:#c4575c}
 .breadth p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;margin:8px 0 0;font-size:14px;color:#a9b3bd}
 .breadth p b{font:600 16px ui-monospace,monospace}
+.breadthNote{display:block;margin:8px 0 0;font-size:13px;line-height:1.6;color:#8e98a3;overflow-wrap:anywhere}
 .compare{display:grid;gap:12px;margin-top:14px}
 .compare figure{margin:0;padding:12px 14px;border:1px solid #4a3d20;border-radius:16px;background:#0b0e14}
 .compare figcaption{margin:0 0 8px;font-size:14px;color:#cfd6df;overflow-wrap:anywhere}

@@ -86,7 +86,11 @@ class LabelTests(unittest.TestCase):
         market = rally_market()
         self.assertEqual(wm.figure_count("SOXXは11.2%、SMHは+10.2%、売上高は11.2億ドル、2026年", market), 2)
         self.assertEqual(wm.figure_count("売上は111.2%増", market), 0, "a longer number is not a chart figure")
-        self.assertEqual(wm.breadth(market), {"total": 21, "up": 17, "down": 4})
+        self.assertEqual(wm.breadth(market), {"total": 21, "up": 17, "down": 4, "watched": 22, "left": ["SKHY"]})
+        import deep_analysis
+        self.assertEqual(sorted((*wm.COVERED, *wm.NO_US_CLOSE)), sorted(deep_analysis.ROSTER), "the owner's 22 companies, SK hynix shown as not counted")
+        market["missing"], market["covered"] = ["DELL"], 20
+        self.assertEqual(wm.breadth(market)["left"], ["SKHY", "DELL"], "a stock without this week's close is named too")
 
 
 class LeadTests(Base):
@@ -156,10 +160,11 @@ class TakeawayTests(Base):
         _, _, parts, _, _ = self.compose(output)
         summary = parts[0]
         self.assertEqual(summary["section"], "summary")
-        self.assertEqual(summary["breadth"], {"total": 21, "up": 17, "down": 4})
+        self.assertEqual(summary["breadth"], {"total": 21, "up": 17, "down": 4, "watched": 22, "left": ["SKHY"]})
         stored = weekly.validate({"date": "2026-11-21", "headline": "h", "lead": "l", "parts": [summary], "sources": []})
         self.assertEqual(stored["parts"][0]["breadth"], summary["breadth"])
-        for bad in ({"total": 3, "up": 2, "down": 2}, {"total": 0, "up": 0, "down": 0}, {"total": 3, "up": "2", "down": 1}, [1, 2]):
+        for bad in ({"total": 3, "up": 2, "down": 2}, {"total": 0, "up": 0, "down": 0}, {"total": 3, "up": "2", "down": 1}, [1, 2],
+                    {**summary["breadth"], "watched": 23}, {**summary["breadth"], "left": ["sk"]}):
             with self.assertRaises(ValueError):
                 weekly.validate({"date": "2026-11-21", "headline": "h", "lead": "l", "parts": [{**summary, "breadth": bad}], "sources": []})
 

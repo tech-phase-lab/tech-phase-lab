@@ -451,9 +451,16 @@ def once(text):
     return "".join(out)
 
 
+# The owner's watch list is 22 companies (deep_analysis.ROSTER); SK hynix has no US listing on the provider, so it is never counted.
+NO_US_CLOSE = ("SKHY",)
+WATCHED = len(COVERED) + len(NO_US_CLOSE)
+
+
 def breadth(market):
-    """How the covered stocks went this week: {total, up, down} (owner, Dec 19: one more element; the bars show only the biggest movers)."""
+    """How the watched stocks went this week (owner, Dec 19: one more element; the bars show only the biggest movers): {total: those counted,
+    up, down, watched: the owner's list (22), left: the watched ones not counted, i.e. SK hynix and any stock without this week's close}."""
     total = (market or {}).get("covered") or 0
     if not total or "risen" not in market:
         return None
-    return {"total": total, "up": market["risen"], "down": market["fallen"]}
+    return {"total": total, "up": market["risen"], "down": market["fallen"], "watched": WATCHED,
+            "left": [*NO_US_CLOSE, *sorted(market.get("missing") or [])]}

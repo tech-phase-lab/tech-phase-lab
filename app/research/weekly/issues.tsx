@@ -55,7 +55,15 @@ function flowing(text: string): ReactNode {
   const chars = Array.from(text);
   let end = chars.length;
   while (end > 0 && /[。、．，！？」』）)]/u.test(chars[end - 1])) end--;
-  const cut = end - 4;
+  let cut = end - 4;
+  // The kept tail never starts inside a word (12/19 check: 「…分けて見」⏎「る週です。」): a kanji keeps its okurigana and the kanji before it,
+  // and a katakana, Latin or digit run stays whole (at most eight characters kept together).
+  const kind = (c?: string) => !c ? "" : /[\u4e00-\u9fff々]/u.test(c) ? "kanji" : /[\u3040-\u309f]/u.test(c) ? "hira" : /[\u30a0-\u30ffー]/u.test(c) ? "kata" : /[A-Za-z0-9.%]/.test(c) ? "latin" : "other";
+  while (cut > end - 8) {
+    const before = kind(chars[cut - 1]), after = kind(chars[cut]);
+    if ((before === "kanji" && (after === "hira" || after === "kanji")) || (before === after && (before === "kata" || before === "latin"))) cut--;
+    else break;
+  }
   if (cut < 8 || chars.slice(cut).some(c => /\s/.test(c))) return text;
   return <>{chars.slice(0, cut).join("")}<span style={{ whiteSpace: "nowrap" }}>{chars.slice(cut).join("")}</span></>;
 }
@@ -73,15 +81,19 @@ function KindIcon({ kind }: { kind: "earnings" | "indicators" | "market" }) {
   return <svg {...common}><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg>;
 }
 /** How many of the covered stocks rose and fell this week, computed from closing prices (owner, Dec 19: one more element above the figures). */
-type Breadth = { total: number; up: number; down: number };
+// total: the stocks counted (a US close this week and last); watched: the owner's list (22); left: the watched ones not counted.
+type Breadth = { total: number; up: number; down: number; watched?: number; left?: string[] };
+const LEFT_NAMES: Record<string, [string, string]> = { SKHY: ["SKハイニックス", "SK hynix"] };
 function BreadthBar({ value, ja }: { value: Breadth; ja: boolean }) {
   const flat = Math.max(0, value.total - value.up - value.down);
+  const left = value.left ?? [];
   const label = ja ? `上昇${value.up}・下落${value.down}${flat ? `・横ばい${flat}` : ""}` : `${value.up} up, ${value.down} down${flat ? `, ${flat} flat` : ""}`;
   return <figure className={styles.breadth}>
-    <figcaption>{ja ? `Tech Phase が追う${value.total}銘柄の今週` : `The ${value.total} stocks Tech Phase follows, this week`}</figcaption>
+    <figcaption>{ja ? `Tech Phase が追う${value.watched ?? value.total}銘柄の今週` : `The ${value.watched ?? value.total} stocks Tech Phase follows, this week`}</figcaption>
     <div className={styles.breadthBar} role="img" aria-label={label}>
       <i className={styles.breadthUp} style={{ flexGrow: value.up }} /><i className={styles.breadthFlat} style={{ flexGrow: flat }} /><i className={styles.breadthDown} style={{ flexGrow: value.down }} />
     </div>
+    {left.length > 0 && <small className={styles.breadthNote}>{ja ? `${left.map(t => LEFT_NAMES[t]?.[0] ?? t).join("・")}は米国の終値がないため、${value.total}銘柄で数えています` : `${left.map(t => LEFT_NAMES[t]?.[1] ?? t).join(", ")}: no U.S. close, so ${value.total} are counted`}</small>}
     <p aria-hidden="true"><span className={styles.val_up}>{ja ? "上昇" : "Up"} <b>{value.up}</b></span>{flat > 0 && <span>{ja ? "横ばい" : "Flat"} <b>{flat}</b></span>}<span className={styles.val_down}>{ja ? "下落" : "Down"} <b>{value.down}</b></span></p>
   </figure>;
 }
