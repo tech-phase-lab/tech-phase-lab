@@ -9,6 +9,7 @@ import {editionAt,inEdition,isRecapHeadline,percentMismatch} from '../../lib/res
 import {selectArticleForReview} from './rizel-worker.mjs';
 import {judgePool,marketWraps,ruleJudgement} from './shock-judge.mjs';
 import {duringSession} from '../../lib/resolute/risk-market.ts';
+import {storyFigureCheck} from '../../lib/resolute/shock-figures.ts';
 
 /** The session a candidate is measured on (risk-market.ts storySession: the move AFTER publication) and its index: the same
  * rule that later fills the stars. Single-company news is measured on its rostered company and industry basket (`basket`);
@@ -359,12 +360,27 @@ function safeCounts(counts){
  return out;
 }
 
-/** articles=null records a failed day; an empty array is a verified quiet day. Never overwrites a ready day. */
-export async function saveRiskDay(pool,day,articles,now=new Date()){
+/** articles=null records a failed day; an empty array is a verified quiet day. Never overwrites a ready day.
+ * Each published story whose title or summary states a move of its own stock that its measured reading contradicts (owner, Dec 19:
+ * 「一時8%近く下落」 over a table of 終値 −6.2% / 一番下げた時 −11.1%) is logged as RIZEL_SHOCK_FIGURE_MISMATCH. It never blocks the
+ * publish (an empty edition is worse); the owner mail names it, and HQ fixes it with the precorrect replace. */
+export async function saveRiskDay(pool,day,articles,now=new Date(),log=console.log){
  if(!pool)return;
  const state=articles===null?'failed':'ready';
  await pool.query(`INSERT INTO resolute.risk_days(day,state,articles,updated_at) VALUES($1,$2,$3,$4)
   ON CONFLICT(day) DO UPDATE SET state=EXCLUDED.state,articles=EXCLUDED.articles,updated_at=EXCLUDED.updated_at WHERE resolute.risk_days.state<>'ready'`,[day,state,JSON.stringify(articles??[]),now.toISOString()]);
+ for(const e of figureMismatchEvents(day,articles))log(JSON.stringify(e));
+}
+/** RIZEL_SHOCK_FIGURE_MISMATCH lines for a day's stories (shock-figures.ts storyFigureCheck): the story, what its copy claims and the
+ * measured close and intraday extreme of its row. Never throws. */
+export function figureMismatchEvents(day,articles){
+ if(!Array.isArray(articles))return [];
+ return articles.flatMap(a=>{
+  let c;try{c=storyFigureCheck(a);}catch{return [];}
+  if(!c.mismatches.length)return [];
+  return [{event:'RIZEL_SHOCK_FIGURE_MISMATCH',level:'warning',day,articleId:typeof a?.id==='string'?a.id:null,title:typeof a?.ja?.title==='string'?a.ja.title:null,
+   claimed:c.mismatches.map(m=>({field:m.field,text:m.text,percent:m.percent,direction:m.direction,kind:m.kind,reason:m.reason})),measured:{row:c.row,close:c.close,extreme:c.extreme}}];
+ });
 }
 
 /** True when a stored day breaks the current rules (Nov 25): a stored star that the published thresholds no longer give, a story
