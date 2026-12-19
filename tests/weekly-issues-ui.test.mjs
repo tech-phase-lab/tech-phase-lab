@@ -169,6 +169,12 @@ test("making another draft by hand asks first and says it costs money; nothing e
   assert.match(make, /window\.confirm\("[^"]*料金[^"]*"\)\) return;\s*setBusy\(true\)/, "the cost confirm comes before the request");
   assert.equal((screen.match(/send\("generate"/g) ?? []).length, 1, "only the owner's button asks for a new draft");
 });
+test("「今すぐ下書きを作る」 asks once only (owner, Dec 19: 「新しく作る⇒確認⇒確認⇒確認ってアホなん？」)", () => {
+  const screen = read("app/research/weekly/issues.tsx");
+  const make = screen.slice(screen.indexOf("const makeNow"), screen.indexOf("const makeAnyway"));
+  assert.equal((make.match(/window\.confirm\(/g) ?? []).length, 1, "one question");
+  assert.match(make, /await request\(true\)/, "sent with confirm, so the 「すでにあります」 step and its second question never come");
+});
 
 test("prices keep two decimals and the week's moves are drawn around zero (owner, Nov 21)", () => {
   assert.equal(formatNumber(79.3, 2), "79.30");
