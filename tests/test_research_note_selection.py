@@ -42,7 +42,7 @@ class RulesTests(unittest.TestCase):
 class CapTests(unittest.TestCase):
     def test_daily_cap_counts_calls_not_titles(self):
         self.assertEqual(selection.daily_cap(600), selection.DAILY_CAP)
-        self.assertEqual(selection.DAILY_CAP * selection.BATCH_SIZE, 480)
+        self.assertEqual(selection.DAILY_CAP * selection.BATCH_SIZE, 1200)
 
 
 class RelevanceCheckTests(unittest.TestCase):
