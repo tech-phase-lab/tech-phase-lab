@@ -81,6 +81,8 @@
 .utilities>button{min-height:44px;border:1px solid #1f2c3d;border-radius:14px;background:#0f1822;color:#aab6c4;font-size:14px}
 .utilities>button:first-child:not(:disabled){border-color:#3a2a33;background:#0f1822;color:#e08894}
 .editor .selected{height:auto;line-height:1.5;margin:12px 0 0;font-size:11px;color:#5d6c80;text-align:center;white-space:normal}
+/* Dec 19 (owner): the line under the sheet says what a tap will do (or what is selected), so it reads clearly. */
+.editor .selected[data-pen-status]{font-size:13px;color:#aab6c4}
 /* ---- Research Note shelf and sticky notes (owner, Dec 2) ---- */
 .editor{display:flex;flex-direction:column}
 .editor::before{order:-2;flex:none}
