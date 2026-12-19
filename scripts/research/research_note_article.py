@@ -620,6 +620,8 @@ def schema(db):
     db.execute('''CREATE TABLE IF NOT EXISTS research_note_article_retries(
       note_id TEXT NOT NULL, source_sha TEXT NOT NULL, marker TEXT NOT NULL, at TEXT NOT NULL, outcome TEXT,
       PRIMARY KEY(note_id, source_sha, marker))''')
+    # Dec 19: which kind of write each model call was for (fresh / first / retry), so the daily cap can keep room for new releases.
+    db.execute('CREATE TABLE IF NOT EXISTS research_note_article_call_kinds(lease TEXT PRIMARY KEY, kind TEXT NOT NULL)')
 
 
 def _table(db, name):
@@ -766,6 +768,9 @@ def release_title_sha(title):
 # within the last BACKFILL_DAYS (not an earnings title, not an SEC filing) gets its release event here, for the Research Note only.
 BACKFILL_DAYS = 7
 BACKFILL_LIMIT = 200
+# Dec 19 (second round): the market-wide sources (FRB, Treasury) publish a few releases a month, and the last FOMC statement (Dec 9) was
+# already older than BACKFILL_DAYS when MACRO-FED was added; theirs reach back the whole NOTE_WINDOW_DAYS.
+MACRO_BACKFILL_DAYS = 30
 
 
 def backfill_note_events(db, reference):
@@ -779,12 +784,14 @@ def backfill_note_events(db, reference):
     tickers = [t for t, provider in monitor.PROVIDERS.items() if provider.get('scope') in ('earnings', 'notes')]
     if not tickers:
         return {}
-    since = (reference - timedelta(days=BACKFILL_DAYS)).date().isoformat()
+    since = (reference - timedelta(days=max(BACKFILL_DAYS, MACRO_BACKFILL_DAYS))).date().isoformat()
+    company_since = (reference - timedelta(days=BACKFILL_DAYS)).date().isoformat()
     rows = db.execute(f'''SELECT s.url, s.ticker, s.title, s.published_on FROM sources s
       WHERE s.ticker IN ({','.join('?' for _ in tickers)}) AND s.status NOT IN ('held','rejected')
       AND s.published_on IS NOT NULL AND substr(s.published_on,1,10)>=? AND substr(s.published_on,1,10)<=?
+      AND (s.ticker LIKE 'MACRO-%' OR substr(s.published_on,1,10)>=?)
       AND NOT EXISTS (SELECT 1 FROM release_events e WHERE e.url=s.url)
-      ORDER BY s.published_on DESC LIMIT ?''', (*tickers, since, reference.date().isoformat(), BACKFILL_LIMIT)).fetchall()
+      ORDER BY s.published_on DESC LIMIT ?''', (*tickers, since, reference.date().isoformat(), company_since, BACKFILL_LIMIT)).fetchall()
     added = {}
     detected_at = reference.isoformat()
     for url, ticker, title, _published_on in rows:
@@ -1075,19 +1082,72 @@ FRESH_DAYS = 3
 def prioritized(db, sources, reference):
     """Dec 19 (owner: the newest releases first): a release dated within FRESH_DAYS that has no result yet comes first, newest first,
     then the other first writes (newest first), and only then the retries of earlier rejections."""
-    fresh_from = (reference - timedelta(days=FRESH_DAYS)).date().isoformat() if reference else ''
-
-    def published(source):
-        meta = source.get('meta')
-        value = meta.get('publishedOn') if isinstance(meta, dict) else None
-        return value[:10] if isinstance(value, str) else ''
-
     def rank(source):
-        written = db.execute('SELECT 1 FROM research_note_articles WHERE note_id=? LIMIT 1', (source['id'],)).fetchone() is not None
-        return (0 if not written and published(source) >= fresh_from and published(source) else 1 if not written else 2)
+        return KINDS_ORDER.index(write_kind(db, source, reference))
 
-    ordered = sorted(sources, key=published, reverse=True)
+    ordered = sorted(sources, key=_published, reverse=True)
     return sorted(ordered, key=rank)
+
+
+KINDS_ORDER = ('fresh', 'first', 'retry')
+
+
+def _published(source):
+    meta = source.get('meta')
+    value = meta.get('publishedOn') if isinstance(meta, dict) else None
+    return value[:10] if isinstance(value, str) else ''
+
+
+def write_kind(db, source, reference):
+    """'fresh': no result yet and dated within FRESH_DAYS; 'first': no result yet; 'retry': a text of this note has a result."""
+    if db.execute('SELECT 1 FROM research_note_articles WHERE note_id=? LIMIT 1', (source['id'],)).fetchone() is not None:
+        return 'retry'
+    fresh_from = (reference - timedelta(days=FRESH_DAYS)).date().isoformat() if reference else ''
+    return 'fresh' if _published(source) and _published(source) >= fresh_from else 'first'
+
+
+# Dec 19 (owner: the newest releases first; the lane spent 162 of its 200 calls a day, mostly on retries of older rejections): a quarter
+# of the daily cap is kept for releases of the last FRESH_DAYS that have no result yet, and retries of earlier results may use at most a
+# quarter of it a day. A fresh release can use the whole cap.
+FRESH_RESERVE_SHARE = 4
+RETRY_SHARE = 4
+
+
+def fresh_reserve(limit):
+    return daily_cap(limit) // FRESH_RESERVE_SHARE
+
+
+def retry_cap(limit):
+    # At least one article's two calls a day, so a small shared limit still lets a retry through.
+    return max(2, daily_cap(limit) // RETRY_SHARE)
+
+
+def budget_counts(db, now):
+    """(shared calls in 24 h, this lane's calls in 24 h, this lane's retry calls in 24 h)."""
+    if not _table(db, 'signal_headline_translation_calls'):
+        return 0, 0, 0
+    used = len(headline_translation.budget_calls(db, now - 86400))
+    own = db.execute("SELECT COUNT(*) FROM signal_headline_translation_calls WHERE at>=? AND source_id LIKE 'note-article:%'",
+                     (now - 86400,)).fetchone()[0]
+    retries = 0
+    if _table(db, 'research_note_article_call_kinds'):
+        retries = db.execute('''SELECT COUNT(*) FROM signal_headline_translation_calls c JOIN research_note_article_call_kinds k USING(lease)
+          WHERE c.at>=? AND c.source_id LIKE 'note-article:%' AND k.kind='retry' ''', (now - 86400,)).fetchone()[0]
+    return used, own, retries
+
+
+def budget_block(kind, used, own, retries, limit):
+    """Why a call of this kind may not be made now ('shared', 'cap', 'fresh-reserve', 'retry-cap'), or None."""
+    cap = daily_cap(limit)
+    if used >= limit:
+        return 'shared'
+    if own >= cap:
+        return 'cap'
+    if kind != 'fresh' and own >= cap - fresh_reserve(limit):
+        return 'fresh-reserve'
+    if kind == 'retry' and retries >= retry_cap(limit):
+        return 'retry-cap'
+    return None
 
 
 def pending(db, sources, *, write=True, reference=None):
@@ -1182,8 +1242,11 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
                 print(json.dumps({'event': 'research-note-backfill-unavailable', 'error': type(exc).__name__}), flush=True)
         sources = prioritized(db, pending(db, note_sources(db, reference, log=not dry_run), write=not dry_run, reference=reference),
                               reference)
+        kind = write_kind(db, sources[0], reference) if sources else None
         db.commit()
     if not sources:
+        if not dry_run:
+            _log_quiet('idle', now, {})
         return 'idle'
     source = sources[0]
     if not source['body'] or len(source['body']) > MAX_BODY_CHARS:
@@ -1197,17 +1260,20 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
     if dry_run:
         return 'would-write'
 
+    blocked = {}
+
     def ask_budget():
         lease = uuid.uuid4().hex
         with official_research.connect(path) as db, db:
             db.execute('BEGIN IMMEDIATE')
-            used = len(headline_translation.budget_calls(db, now - 86400))
-            own = db.execute("SELECT COUNT(*) FROM signal_headline_translation_calls WHERE at>=? AND source_id LIKE 'note-article:%'",
-                             (now - 86400,)).fetchone()[0]
-            if used >= limit or own >= daily_cap(limit):
+            used, own, retries = budget_counts(db, now)
+            reason = budget_block(kind, used, own, retries, limit)
+            if reason:
+                blocked.update(reason=reason, calls24h=own, retryCalls24h=retries, sharedUsed24h=used)
                 return None
             db.execute("INSERT INTO signal_headline_translation_calls(at,source_id,sha,model,state,lease) VALUES(?,?,?,?,'running',?)",
                        (now, 'note-article:' + source['id'], source_sha(source), model, lease))
+            db.execute('INSERT OR REPLACE INTO research_note_article_call_kinds(lease,kind) VALUES(?,?)', (lease, kind))
         return lease
 
     def finish_call(lease, response, ok):
@@ -1224,7 +1290,12 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
 
     state, article, reason, figures = write_one(source, model, key, transport, ask_budget, finish_call)
     if state == 'budget':
+        # Dec 19: a lane held back by its budget says so (at most every QUIET_LOG_SECONDS), so silence never hides it.
+        _log_quiet('budget', now, {'kind': kind, 'note': source['id'], **blocked, 'cap': daily_cap(limit),
+                                   'freshReserve': fresh_reserve(limit), 'retryCap': retry_cap(limit),
+                                   'sharedLimit': limit})
         return 'budget'
+    _quiet.clear()
     if article and 'headline' in article:
         # Dec 19: a release with no issuer note takes its title from the article's checked headline.
         source = {**source, 'meta': {**source['meta'], 'title': article.pop('headline')}}
@@ -1239,6 +1310,19 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
         print(json.dumps({'event': 'research-note-article-accepted', 'note': source['id'], 'ticker': source['ticker'],
                           'headline': headline_ja(source, article)}, ensure_ascii=False), flush=True)
     return state
+
+
+# Dec 19 (03:00-03:30 UTC: no article line for 30 minutes after #1593 went live, read as a stalled lane; the hourly status at 02:59 said
+# pending 0, so the lane was idle): an idle or budget answer is logged when it starts and again every QUIET_LOG_SECONDS while it lasts.
+QUIET_LOG_SECONDS = 1800
+_quiet = {}
+
+
+def _log_quiet(state, now, detail):
+    if _quiet.get('state') == state and now - _quiet.get('at', 0) < QUIET_LOG_SECONDS:
+        return
+    _quiet.update(state=state, at=now)
+    print(json.dumps({'event': f'research-note-article-{state}', **detail}, sort_keys=True), flush=True)
 
 
 def headline_ja(source, article):
@@ -1325,14 +1409,16 @@ def status(path, env=None, now=None):
         states = {}
         for state in latest.values():
             states[state] = states.get(state, 0) + 1
-        own = db.execute("SELECT COUNT(*) FROM signal_headline_translation_calls WHERE at>=? AND source_id LIKE 'note-article:%'",
-                         (now - 86400,)).fetchone()[0] if _table(db, 'signal_headline_translation_calls') else 0
-        used = len(headline_translation.budget_calls(db, now - 86400)) if _table(db, 'signal_headline_translation_calls') else 0
+        used, own, retries = budget_counts(db, now)
+        fresh = sum(1 for s in waiting if write_kind(db, s, datetime.fromtimestamp(now, timezone.utc)) == 'fresh')
     limit = config[2] if config else 0
-    result.update({'candidates': len(sources), 'pending': len(waiting), 'withoutBody': sum(1 for s in waiting if not s['body']),
-                   'states': states, 'served': min(states.get('ok', 0), PUBLIC_LIMIT), 'calls24h': own,
-                   'cap': daily_cap(limit) if config else 0, 'sharedUsed24h': used, 'sharedLimit': limit,
-                   'budgetReached': bool(config) and (used >= limit or own >= daily_cap(limit))})
+    cap = daily_cap(limit) if config else 0
+    result.update({'candidates': len(sources), 'pending': len(waiting), 'pendingFresh': fresh,
+                   'withoutBody': sum(1 for s in waiting if not s['body']),
+                   'states': states, 'served': min(states.get('ok', 0), PUBLIC_LIMIT), 'calls24h': own, 'retryCalls24h': retries,
+                   'cap': cap, 'freshReserve': fresh_reserve(limit) if config else 0, 'retryCap': retry_cap(limit) if config else 0,
+                   'sharedUsed24h': used, 'sharedLimit': limit,
+                   'budgetReached': bool(config) and (used >= limit or own >= cap)})
     try:
         with official_research.connect(path) as db:
             result['freshness'] = sync_freshness(db, now, sum(1 for s in waiting if s['body']), enabled=config is not None)

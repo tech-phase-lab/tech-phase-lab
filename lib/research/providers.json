@@ -2867,6 +2867,7 @@
     "format": "rss",
     "requestTimeoutSeconds": 8,
     "feedItemLimit": 40,
+    "inlineFeedMinChars": 1200,
     "allowedHosts": [
       "openai.com"
     ],

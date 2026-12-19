@@ -3580,6 +3580,37 @@ class AutomaticMonitor:
             db.close()
         return [row for row in rows if row["url"] not in excluded_urls][:limit]
 
+    BODY_SELECTION_TABLES = ("sources", "release_events", "body_host_backoff")
+
+    def body_selection_db(self):
+        """Dec 19 (db-lock-slow: body_candidates held the shared lock 4-6 s per batch after the Research Note backfill, and the members'
+        push polls waited 10-22 s behind it): the selection only reads, so it reads on a read-only connection off the shared lock (WAL:
+        a reader neither waits for nor blocks a writer). Before the schema exists (a new database), it reads under the lock as before."""
+        import contextlib
+
+        @contextlib.contextmanager
+        def reader():
+            db = None
+            try:
+                db = self.read_only_connection()
+                present = {row[0] for row in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+                if not set(self.BODY_SELECTION_TABLES) <= present:
+                    db.close()
+                    db = None
+            except sqlite3.Error:
+                if db is not None:
+                    db.close()
+                db = None
+            if db is None:
+                with self.loop_lock(), monitor.connect(self.db_path) as locked:
+                    yield locked
+                return
+            try:
+                yield db
+            finally:
+                db.close()
+        return reader()
+
     def body_candidates(self, polled_at=None, *, excluded_urls=(),
                         excluded_tickers=(), excluded_hosts=(), max_candidates=None,
                         excluded_sec_tickers=()):
@@ -3589,7 +3620,7 @@ class AutomaticMonitor:
         )
         due = utc_now()
         polled_at = polled_at or due
-        with self.loop_lock(), monitor.connect(self.db_path) as db:
+        with self.body_selection_db() as db:
             backlog = db.execute("""
               SELECT
                 count(*) AS total,
@@ -3764,7 +3795,6 @@ class AutomaticMonitor:
                     if hostname:
                         selected_hosts.add(hostname)
             pending = max(0, eligible_count - host_deferred)
-            monitor.record_body_fetch_poll(db, polled_at, pending)
             rows = []
             if selected_urls:
                 placeholders = ",".join("?" for _ in selected_urls)
@@ -3800,6 +3830,9 @@ class AutomaticMonitor:
                 1 for row in rows
                 if row["sha256"] is not None and int(row["extracted_chars"] or 0) > 0
             )
+        # The heartbeat is the selection's only write: a short hold of the shared lock of its own.
+        with self.loop_lock(), monitor.connect(self.db_path) as db:
+            monitor.record_body_fetch_poll(db, polled_at, pending)
         self.body_probe_urls = probe_urls
         self.body_probe_eligible_at = {
             url: probe_host_state[monitor.source_hostname(url)].isoformat(
