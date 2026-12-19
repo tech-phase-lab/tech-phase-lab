@@ -843,8 +843,9 @@ class Dec18RejectionTests(unittest.TestCase):
         self.assertEqual(caught.exception.detail, 'Point 2 ja had 9 characters.')
 
     def test_the_policy_gives_each_limit_the_checks_apply(self):
-        for rule in ('each ending with 。, and at most 450 characters', 'label (at most 20 characters)', 'value (at most 36 characters)',
-                     'each 60 to 240 Japanese characters', 'not from sourceTitle', 'Do not round to fewer digits, and do not compute',
+        # Dec 19: the parts are asked for at a substantive size within the same limits (announced at most 450, points within 40-260).
+        for rule in ('each ending with 。, 300 to 400 characters (at most 450)', 'label (at most 20 characters)', 'value (at most 36 characters)',
+                     'each 100 to 170 Japanese characters', 'not from sourceTitle', 'Do not round to fewer digits, and do not compute',
                      'must not restate a figure or sentence of announced', 'No web addresses', 'no price targets'):
             self.assertIn(rule, article.POLICY)
         self.assertIn('exactly equal', article.FEEDBACK['number-not-in-text'])
@@ -973,7 +974,8 @@ class Dec19SecondRoundTests(unittest.TestCase):
         reply['points'] = reply['points'][:2]
         with self.assertRaisesRegex(ValueError, 'length') as caught:
             article.validate(reply, MU_BODY, 'MU', MU_TITLE)
-        self.assertRegex(caught.exception.detail, r'^It had \d+ characters; add about \d+ characters of facts the text states\.$')
+        self.assertRegex(caught.exception.detail, r'^It had \d+ characters; add about \d+ characters of facts the text states\. announced had \d+ '
+                                                  r'\(aim 300-400\), the figures \d+, the points \d+ in 2 paragraphs')
 
     def test_the_oracle_q2_fy2027_release_supports_an_article(self):
         # ORCL Q2 FY2027 (ir-flash-151899328188211, the owner's priority) was refused for "4.2", a figure its release does not write.

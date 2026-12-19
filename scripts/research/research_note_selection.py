@@ -37,6 +37,25 @@ BATCH_SIZE = 20
 # statistics and safety posts are not investor news).
 POLICY_VERSION = 2
 LANE = 'research-note-relevance'
+# A tenth of the shared daily limit stays free for the official headlines (Dec 19; see run_once).
+RESERVE_SHARE = 10
+# The lane says what it sees at most once an hour while the budget holds it back (Dec 19: its silence hid for a week that it never
+# asked; idle stays silent, a judged batch logs research-note-relevance). run_once keeps the line; the monitor prints it
+# (take_status), so run_once itself still writes nothing to stdout.
+STATUS_SECONDS = 3600
+_last_status = {'at': None, 'state': None, 'line': None}
+
+
+def _status(now, state, **counts):
+    if _last_status['state'] == state and _last_status['at'] is not None and now - _last_status['at'] < STATUS_SECONDS:
+        return
+    _last_status.update(at=now, state=state, line={'event': 'research-note-relevance-status', 'state': state, **counts})
+
+
+def take_status():
+    """The status line due (a dict, counts only), once; None when none is due."""
+    line, _last_status['line'] = _last_status['line'], None
+    return line
 
 RULES = [
     ('earnings', r"\b(?:financial results|quarterly results|(?:first|second|third|fourth)[- ]quarter(?: and (?:full[- ])?(?:fiscal )?year)?(?: fiscal (?:year )?\d{4})? results|q[1-4] (?:fy)?\d{0,4} ?results|results for the (?:first|second|third|fourth) quarter|reports? (?:record )?(?:first|second|third|fourth)?[- ]?(?:quarter|fiscal|annual)|earnings (?:release|results|report)|(?:raises|lowers|updates|reaffirms|cuts) (?:its )?(?:full[- ]year |annual |fiscal )?(?:guidance|outlook|forecast)|preliminary (?:revenue|results))\b"),
@@ -221,7 +240,6 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
         if not items:
             db.commit()
             return 'idle'
-        pending = headline_translation.diagnostics(db, now=now)['pending']
         db.commit()
         lease = uuid.uuid4().hex
         with db:
@@ -229,7 +247,12 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
             used = len(headline_translation.budget_calls(db, now - 86400))
             own = db.execute("SELECT COUNT(*) FROM signal_headline_translation_calls WHERE at>=? AND source_id LIKE 'relevance:%'",
                              (now - 86400,)).fetchone()[0]
-            if used + pending >= limit or own >= daily_cap(limit):
+            # Dec 19: this lane held back for every listed headline still waiting for its translation (headline_translation's
+            # `pending`, up to 500 items), so it never asked (production Dec 12-19: no research-note-relevance line, the undecided
+            # newsroom titles never judged, 59 of 61 in-window releases dropped). It now keeps RESERVE_SHARE of the shared limit free
+            # for the headlines instead, like the article lane (which stops at the limit itself).
+            if used >= limit - limit // RESERVE_SHARE or own >= daily_cap(limit):
+                _status(now, 'budget', waiting=len(items), used=used, own=own, cap=daily_cap(limit), limit=limit)
                 return 'budget'
             # One ledger row per call (it counts once in the shared budget), named by its first title and its size.
             first = items[0]
@@ -269,4 +292,5 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
                 pass  # Accounting never holds back the verdicts.
     print(json.dumps({'event': 'research-note-relevance', 'asked': len(items), 'judged': len(found),
                       'relevant': sum(1 for relevant, _ in found.values() if relevant)}), flush=True)
+    _last_status.update(at=now, state='done' if found else 'failed')
     return 'done' if found else 'failed'

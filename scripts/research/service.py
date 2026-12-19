@@ -1311,9 +1311,13 @@ class AutomaticMonitor:
                 # Research Note (owner, Dec 2): one model check a minute at most, for an issuer note no rule decides.
                 self._note_relevance_at = time.monotonic()
                 try:
-                    research_note_selection.run_once(self.db_path)
-                except Exception:
-                    print("research-note-relevance-unavailable", flush=True)
+                    state = research_note_selection.run_once(self.db_path)
+                    line = research_note_selection.take_status() if state == "budget" else None
+                    if line:
+                        print(json.dumps(line), flush=True)
+                except Exception as exc:
+                    # Dec 19: with the exception's type (never its message), so the cause is visible.
+                    print(json.dumps({"event": "research-note-relevance-unavailable", "error": type(exc).__name__}), flush=True)
             if not self.stop_event.is_set():
                 wake.wait(5)
 
