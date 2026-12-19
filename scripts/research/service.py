@@ -663,6 +663,52 @@ def release_events_allowed(baseline_ready, ticker, result, inserted, verified_so
     return bool(baseline_ready) and not first_from_source
 
 
+SOURCE_STATUS_INTERVAL_SECONDS = 3600
+
+
+class SourceStatusLog:
+    """Dec 19 (Research Notes showed nothing newer than Dec 16): one discovery-source-status line per company each hour, with every
+    source's outcome counts (ok, reused from cache, failed and the last failure code, the candidates it last listed) and how many URLs
+    became release events or were baselined. A newsroom failing beside a healthy SEC route, or a route whose releases were all
+    baselined, was silent before."""
+
+    def __init__(self, clock=time.monotonic, interval=SOURCE_STATUS_INTERVAL_SECONDS, emit=None):
+        self.clock = clock
+        self.interval = interval
+        self.emit = emit or (lambda line: print(json.dumps(line, sort_keys=True), flush=True))
+        self.lock = threading.Lock()
+        self.tickers = {}
+        self.next_at = clock() + interval
+
+    def record(self, ticker, outcomes, new_events=0, baselined=0, status=None):
+        with self.lock:
+            entry = self.tickers.setdefault(ticker, {"polls": 0, "newEvents": 0, "baselined": 0, "status": None, "sources": {}})
+            entry["polls"] += 1
+            entry["newEvents"] += int(new_events)
+            entry["baselined"] += int(baselined)
+            entry["status"] = status
+            for route, host, code, candidates in outcomes or ():
+                source = entry["sources"].setdefault(f"{route}@{host}", {"ok": 0, "cached": 0, "failed": 0, "lastFailure": None,
+                                                                        "candidates": 0})
+                if code in ("ok", "cached"):
+                    source[code] += 1
+                    source["candidates"] = int(candidates)
+                else:
+                    source["failed"] += 1
+                    source["lastFailure"] = str(code)[:60]
+
+    def emit_if_due(self, force=False):
+        with self.lock:
+            if not force and self.clock() < self.next_at:
+                return 0
+            tickers, self.tickers = self.tickers, {}
+            self.next_at = self.clock() + self.interval
+        for ticker in sorted(tickers):
+            entry = tickers[ticker]
+            self.emit({"event": "discovery-source-status", "ticker": ticker, "windowSeconds": self.interval, **entry})
+        return len(tickers)
+
+
 def discovery_requires_backoff(result):
     """Back off only total discovery failures, not a supplemental-route outage."""
     return result.get("status") == "degraded" and not discovery_has_verified_route(result)
@@ -812,6 +858,7 @@ class AutomaticMonitor:
         self.notification_enabled = bool(self.notification_config.get("enabled"))
         self.web_push_enabled = bool(web_push.configuration()["enabled"])
         self.tickers = configured_tickers(os.environ.get("RESEARCH_TICKERS", ""))
+        self.source_status = SourceStatusLog()
         self.signals_enabled = os.environ.get("RESEARCH_SIGNALS_ENABLED", "").lower() in {"1", "true", "yes"}
         self.x_stream_requested = x_stream_runtime.requested()
         self.x_stream_status = {"mode": "waiting"} if self.x_stream_requested else None
@@ -4318,6 +4365,7 @@ class AutomaticMonitor:
         pacing = getattr(self, "pacing", None) or off_hours.Pacing(env={"RESEARCH_OFF_HOURS_ENABLED": "false"})
         was_off_hours = pacing.off_hours()
         new_source_seen = False
+        source_status = getattr(self, "source_status", None)
         body_admitted_at = float("-inf")
         with self.db_lock, self.discovery_connect() as db:
             invalidated_sources = 0
@@ -4398,6 +4446,7 @@ class AutomaticMonitor:
                     "error": monitor.source_error_code(exc),
                 }
                 links = {}
+            outcomes = result.pop("_sourceOutcomes", None) or []
             failure_streak[job] = (
                 failure_streak[job] + 1 if discovery_requires_backoff(result) else 0
             )
@@ -4430,6 +4479,7 @@ class AutomaticMonitor:
                     cache_changed = source_cache != discovery_caches[ticker]
                     signature = discovery_signature(result, links)
                     new_urls = set(links) - known[ticker]
+                    events, baselined = [], 0
                     if signatures.get(job) != signature or new_urls:
                         inserted = monitor.save_discovery(db, ticker, result, links)
                         known[ticker].update(inserted)
@@ -4444,14 +4494,18 @@ class AutomaticMonitor:
                                     reservation = brief_generator.token_reservation(source["extracted_text"] if source else "")
                                     monitor.queue_generation_job(db, url, reservation)
                             new_count += len(events)
-                        elif discovery_has_verified_route(result):
-                            baseline_ready[job] = True
+                        else:
+                            baselined = len(inserted)
+                            if discovery_has_verified_route(result):
+                                baseline_ready[job] = True
                         changed = True
                     elif cache_changed:
                         monitor.save_discovery_source_cache(db, ticker, source_cache)
                     discovery_caches[ticker] = source_cache
                     result.pop("_sourceCache", None)
                     signatures[job] = signature
+                    if source_status is not None:
+                        source_status.record(ticker, outcomes, len(events), baselined, result["status"])
                     incident_key = f"source:{ticker}" + (":supplemental" if phase == "supplemental" else "")
                     if result["status"] == "degraded":
                         monitor.record_operational_incident(
@@ -4492,6 +4546,8 @@ class AutomaticMonitor:
             ))
             if len(pending_metrics) >= DISCOVERY_METRICS_MAX_CHECKS:
                 flush_discovery_metrics(force=True)
+            if source_status is not None:
+                source_status.emit_if_due()
 
             with self.state_lock:
                 self.state["ready"] = True
