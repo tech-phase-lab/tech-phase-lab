@@ -200,7 +200,7 @@ class LaneVisibilityTests(GenerationTests):
         with redirect_stdout(out):
             self.assertEqual(article.run_once(self.path, self.transport(bad, bad), ENV, NOW.timestamp()), 'rejected')
         line = json.loads(out.getvalue().strip().splitlines()[-1])
-        self.assertEqual(line, {'event': 'research-note-article', 'note': 'ir-result-6984', 'state': 'rejected',
+        self.assertEqual(line, {'event': 'research-note-article', 'note': 'ir-result-6984', 'ticker': 'GOOGL', 'state': 'rejected',
                                 'reason': 'number-not-in-text', 'figures': ['7']})
 
     def test_known_check_codes_are_logged_by_name_not_as_invalid(self):
