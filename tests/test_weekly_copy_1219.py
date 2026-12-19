@@ -51,6 +51,10 @@ SOXX_LEAD = ("半導体ETFのSOXXは週間で11.2%上昇し、半導体ETFのSMH
              "牽引したと報じられています。AI投資の実需と規制リスクを分けて見る週です。")
 
 
+# A headline in words (owner, Dec 19: the headline repeats no chart figure and fits one line at 390px).
+WORDS_HEADLINE = "半導体株に資金が戻る"
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.temp = tempfile.TemporaryDirectory()
@@ -86,36 +90,36 @@ class LabelTests(unittest.TestCase):
         market = rally_market()
         self.assertEqual(wm.figure_count("SOXXは11.2%、SMHは+10.2%、売上高は11.2億ドル、2026年", market), 2)
         self.assertEqual(wm.figure_count("売上は111.2%増", market), 0, "a longer number is not a chart figure")
-        self.assertEqual(wm.breadth(market), {"total": 21, "up": 17, "down": 4, "watched": 22, "left": ["SKHY"]})
+        # SK hynix is counted from its U.S. ADR SKHY (owner, Dec 19: 「SKHYで上場してるのになぜかない判定」).
+        self.assertEqual(wm.breadth(market), {"total": 22, "up": 18, "down": 4, "watched": 22, "left": []})
         import deep_analysis
-        self.assertEqual(sorted((*wm.COVERED, *wm.NO_US_CLOSE)), sorted(deep_analysis.ROSTER), "the owner's 22 companies, SK hynix shown as not counted")
-        market["missing"], market["covered"] = ["DELL"], 20
-        self.assertEqual(wm.breadth(market)["left"], ["SKHY", "DELL"], "a stock without this week's close is named too")
+        self.assertEqual(list(wm.COVERED), deep_analysis.ROSTER, "the owner's 22 companies, in the owner's order, SKHY included")
+        market["missing"], market["covered"] = ["DELL"], 21
+        self.assertEqual(wm.breadth(market)["left"], ["DELL"], "only a stock without this week's close is named")
 
 
 class LeadTests(Base):
     def test_a_lead_that_lists_the_charts_figures_under_the_headline_keeps_only_what_it_adds(self):
-        output = model_output(headline="ナスダック100が週間5.8%高", lead=SOXX_LEAD, parts=[])
+        output = model_output(headline=WORDS_HEADLINE, lead=SOXX_LEAD, parts=[])
         with self.assertRaises(ValueError) as caught:
             self.compose(output, lenient=False)
         self.assertEqual(str(caught.exception), "repeats-chart-figures")
         headline, lead, parts, notes, _ = self.compose(output)
-        self.assertEqual(headline, "ナスダック100が週間5.8%高")
-        self.assertNotIn("11.2%", lead)
-        self.assertNotIn("10.2%", lead)
+        self.assertEqual(headline, WORDS_HEADLINE)
+        self.assertNotIn("QQQは5.8%", lead, "the third figure goes")
         self.assertIn("AI投資の実需と規制リスク", lead)
         self.assertLessEqual(self.copy_figures(headline, lead, parts), wm.MAX_CHART_FIGURES)
         self.assertTrue(any("repeats-chart-figures" in line and line.startswith("【要確認】導入文から") for line in notes), notes)
 
     def test_a_lead_in_words_under_a_headline_with_the_move_is_kept_as_written(self):
         lead = "エヌビディアを先頭に、半導体株へ資金が戻った週でした。輸出規制の報道もあり、実需と規制リスクを分けて見たいところです。"
-        output = model_output(headline="ナスダック100が週間5.8%高", lead=lead, parts=[])
+        output = model_output(headline=WORDS_HEADLINE, lead=lead, parts=[])
         headline, kept, _, notes, _ = self.compose(output, lenient=False)
         self.assertEqual(kept, lead)
         self.assertFalse(any("omits-market-move" in line or "repeats-chart-figures" in line for line in notes))
 
     def test_a_lead_that_says_nothing_about_the_market_is_still_replaced(self):
-        output = model_output(headline="ナスダック100が週間5.8%高", lead="NVDAの決算は強めでした。", parts=[])
+        output = model_output(headline=WORDS_HEADLINE, lead="NVDAの決算は強めでした。", parts=[])
         with self.assertRaises(ValueError):
             self.compose(output, lenient=False)
         headline, lead, parts, notes, _ = self.compose(output)
@@ -125,18 +129,18 @@ class LeadTests(Base):
 
 class TakeawayTests(Base):
     def test_takeaways_that_repeat_the_charts_are_left_out_and_the_rest_add_what_the_charts_do_not_show(self):
-        output = model_output(headline="ナスダック100が週間5.8%高", lead="QQQは5.8%上昇し、半導体株へ資金が戻った週でした。", parts=[])
+        output = model_output(headline=WORDS_HEADLINE, lead="QQQは5.8%上昇し、半導体株へ資金が戻った週でした。", parts=[])
         output["takeaways"] = [
             {"text": "半導体ETFのSOXXは週間で11.2%上昇し、QQQの5.8%上昇を上回りました。", "evidenceIds": ["E2"]},
             {"text": "NVDAの売上高は$115.8Bで、AI投資の実需が続いているという見方です。", "evidenceIds": ["E1"]}]
         headline, lead, parts, notes, _ = self.compose(output)
         summary = next(p for p in parts if p["section"] == "summary")
         self.assertEqual([item["text"] for item in summary["items"]], ["NVDAの売上高は$115.8Bで、AI投資の実需が続いているという見方です。"])
-        self.assertEqual(self.copy_figures(headline, lead, parts), 2, "two overlaps are fine (owner: 「2つくらいは被ってもいい」)")
+        self.assertEqual(self.copy_figures(headline, lead, parts), 1, "the market-only takeaway goes; the lead keeps its one figure")
         self.assertTrue(any("repeats-chart-figures" in line and "今週の主な結論" in line for line in notes), notes)
 
     def test_an_english_business_name_is_flagged_for_the_owner(self):
-        output = model_output(headline="ナスダック100が週間5.8%高", lead="半導体株へ資金が戻った週でした。", parts=[])
+        output = model_output(headline=WORDS_HEADLINE, lead="半導体株へ資金が戻った週でした。", parts=[])
         output["takeaways"] = [{"text": "NVDAのData Center事業は売上高$115.8Bを支えたという見方です。", "evidenceIds": ["E1"]}]
         _, _, parts, notes, _ = self.compose(output)
         self.assertTrue(any("english-name" in line and "Data Center" in line for line in notes), notes)
@@ -147,7 +151,7 @@ class TakeawayTests(Base):
         self.assertEqual(gen.plain_names("OracleのCloud Infrastructureは146%増、NVIDIAとMicronが上昇。NVDAとORCLは記号のまま。"),
                          "オラクルのクラウド事業（OCI）は146%増、エヌビディアとマイクロンが上昇。NVDAとORCLは記号のまま。")
         self.assertEqual(gen.plain_names("Dellicious Oracles"), "Dellicious Oracles", "only whole names")
-        output = model_output(headline="ナスダック100が週間5.8%高", lead="NVIDIAを先頭に、半導体株へ資金が戻った週でした。", parts=[])
+        output = model_output(headline=WORDS_HEADLINE, lead="NVIDIAを先頭に、半導体株へ資金が戻った週でした。", parts=[])
         output["takeaways"] = [{"text": "NVDAの売上高は$115.8Bで、NVIDIAのAI需要が続いているという見方です。", "evidenceIds": ["E1"]}]
         _, lead, parts, notes, _ = self.compose(output)
         self.assertEqual(lead, "エヌビディアを先頭に、半導体株へ資金が戻った週でした。")
@@ -155,12 +159,12 @@ class TakeawayTests(Base):
         self.assertFalse(any("english-name" in line for line in notes))
 
     def test_the_breadth_of_the_covered_stocks_sits_under_the_takeaways_and_survives_the_stored_copy(self):
-        output = model_output(headline="ナスダック100が週間5.8%高", lead="半導体株へ資金が戻った週でした。", parts=[])
+        output = model_output(headline=WORDS_HEADLINE, lead="半導体株へ資金が戻った週でした。", parts=[])
         output["takeaways"] = [{"text": "NVDAの売上高は$115.8Bで、AI投資の実需が続いているという見方です。", "evidenceIds": ["E1"]}]
         _, _, parts, _, _ = self.compose(output)
         summary = parts[0]
         self.assertEqual(summary["section"], "summary")
-        self.assertEqual(summary["breadth"], {"total": 21, "up": 17, "down": 4, "watched": 22, "left": ["SKHY"]})
+        self.assertEqual(summary["breadth"], {"total": 22, "up": 18, "down": 4, "watched": 22, "left": []})
         stored = weekly.validate({"date": "2026-11-21", "headline": "h", "lead": "l", "parts": [summary], "sources": []})
         self.assertEqual(stored["parts"][0]["breadth"], summary["breadth"])
         for bad in ({"total": 3, "up": 2, "down": 2}, {"total": 0, "up": 0, "down": 0}, {"total": 3, "up": "2", "down": 1}, [1, 2],
@@ -174,8 +178,10 @@ class PolicyTests(Base):
         model = FakeModel(model_output(parts=[]))
         gen.generate(self.db, NOV21, transport=model, env=ENV, market=self.market)
         instructions = model.calls[0]["instructions"]
-        self.assertIn("lead(今週のひとこと)は、headline の数字を繰り返しません", instructions)
+        self.assertIn("lead(今週のひとこと)は、headline と同じことを繰り返しません", instructions)
         self.assertIn("図にある騰落率を書いてよいのは2回まで", instructions)
+        self.assertIn("全角13文字以内", instructions)
+        self.assertIn("focusCompanies", instructions)
         self.assertIn("「半導体ETFのSOXXとSMH」", instructions)
         self.assertIn("オラクルのクラウド事業(OCI)", instructions)
         self.assertIn("takeaways には書きません", instructions)

@@ -57,8 +57,9 @@ POLICY = """あなたは「リゼル」として、週刊 Tech Phase PRO の1号
 
 【今週の相場(いちばん大事)】
 - type が market の資料は、実際の終値からプログラムが計算した今週の騰落率です(指数・金・銀・ビットコイン・追っている銘柄)。「〜以来の大きさ」「〜以降で最大」も、ここに書いてあるときだけ使えます。資料にない歴史比較(「コロナ以来」「過去最大」など)は書きません。
-- marketNotable が true の週は、headline に相場の動きを入れます。指数の名前(例: ナスダック100)、資料にある騰落率、資料にある「〜以来」をそのまま入れます。
-- lead(今週のひとこと)は、headline の数字を繰り返しません。1文目で、その週の相場が何で動いたのか、ハイテク・半導体株にとって何を意味するのかを言葉で書きます(例: 「エヌビディアを先頭に、半導体株へ資金が戻った週でした」)。指数ごとの騰落率を並べません。決算や指標の話は、そのあとです。
+- headline は、その週のいちばん大事な結論を言葉で書きます(例: 「半導体に資金、主役はMU」)。図にある騰落率(指数・ETF・金・銀・BTC・銘柄の週間の%)は headline に書きません。図がすぐ下にあるからです。スマホで1行に収まるよう、全角13文字以内にします(英数字は0.5〜0.7文字と数えます)。marketNotable が true の週は、相場の動きを言葉で入れます(「半導体株に資金」「ナスダックが急落」など)。
+- headlineAlternatives に、同じ決まりの別の見出しを、よい順に2つ書きます(headline が使えないときに、こちらで順に使います)。
+- lead(今週のひとこと)は、headline と同じことを繰り返しません。1文目で、その週の相場が何で動いたのか、ハイテク・半導体株にとって何を意味するのかを言葉で書きます(例: 「エヌビディアを先頭に、半導体株へ資金が戻った週でした」)。指数ごとの騰落率を並べません。決算や指標の話は、そのあとです。
 - その週の相場を動かした話(政策・要人の発言・大きな企業ニュース・資金の動き)は、type が news の資料から、市場への影響が大きい順に取り上げます。news の資料にない出来事は書きません。理由を断定せず、「〜と報じられました」「〜が重なりました」のように資料のとおりに書きます。
 - 疑惑・指摘・調査の報道(空売り調査会社のレポート、当局の調査など)は、事実として書きません。「〇〇(空売り調査会社)がレポートで〜と指摘し、会社は〜と反論しました」のように、誰の主張か、会社の反応(資料にあれば)を必ず書きます。資料にない社名や反論は書きません。
 - 輸出の承認や規制の話は、資料にある期間・数字・出どころ(例: 下院委員会が公開した記録)を添えます。出荷されたかどうかが資料で分からないときは、そう書きます。
@@ -74,10 +75,11 @@ POLICY = """あなたは「リゼル」として、週刊 Tech Phase PRO の1号
 - 指標や予定は、名前を具体的に書きます(例: 米国CPI、米国PPI、米国雇用統計)。名前に括弧で説明を付けません(「米国PPIは」と書き、「米国PPI(生産者物価指数)は」とは書きません)。「物価の発表」のような曖昧な書き方はしません。
 - text と numbers の heading は、話題の名前ではなく、結論か問いかけにします(例: 「NBISの決算は、良い数字と悪い数字がはっきり分かれました」「TSMとASMLはどうか?」)。読者が見出しだけを追っても、その週の流れが分かるようにします。
 - 同じテーマの2社(例: TSMとASML、MUとSNDK)は、並べて比べると読みやすくなります。同じ text の中で、それぞれの強い点・弱い点を1〜2文ずつ書きます。
+- focusCompanies は、オーナーが追う銘柄のうち、今週いちばん大事な会社です(順番どおりに大事です)。最初の2社は、必ず text の考察を書きます(関係する2社は1つの text で比べます)。その会社の資料の evidenceIds を引きます。focusCompanies にない会社(1社の決算など)のために、focusCompanies の考察を省きません。
 - 部品(parts)は、その週に必要なものだけを選び、毎週同じ並びにしません。type は text / numbers / timeline / chart / highlight。
 - 数字がない週は、text と timeline だけの短い号でかまいません。
 - 次週の予定は別に作るので、parts には入れません。scheduleComments に、予定の id ごとに一言(数字なし)を書いてかまいません。何を見る発表で、ハイテク株にとってなぜ大事かを書きます。
-- takeaways: 今週の主な結論を3つ、1文ずつ書きます。各文は、すぐ下の図(今週の騰落率の棒グラフ、指数と金・銀・BTCの終値カード、大きく動いた銘柄)にないことを足します。指数・ETF・金・銀・BTC・銘柄の週間騰落率や終値は図にあるので、takeaways には書きません。各文に、①決算・指標・ニュースの資料にある具体的な数字(売上高、予想比など)を入れ、②ハイテク・半導体株にとっての意味を見立てとして一言添えます(例: 「〜という見方です」)。headline・lead と同じ話・同じ数字を繰り返しません。各文に、根拠にした evidenceIds を必ず付けます(数字のルールは同じです)。来週の予定に触れる文は、type が schedule の資料のIDを付けます。
+- takeaways: 今週の主な結論を3つ、1文ずつ書きます。各文は、すぐ下の図(今週の騰落率の棒グラフ、指数と金・銀・BTCの終値カード、大きく動いた銘柄)にないことを足します。指数・ETF・金・銀・BTC・銘柄の週間騰落率や終値は図にあるので、takeaways には書きません。各文に、①決算・指標・ニュースの資料にある具体的な数字(売上高、予想比など)を入れ、②ハイテク・半導体株にとっての意味を見立てとして一言添えます(例: 「〜という見方です」)。headline・lead と同じ話・同じ数字を繰り返しません。あとの text で詳しく書く話題は、takeaways では結論を言葉で書き、数字は text の方にだけ書きます(同じ数字を両方に書きません)。各文に、根拠にした evidenceIds を必ず付けます(数字のルールは同じです)。来週の予定に触れる文は、type が schedule の資料のIDを付けます。
 - type が analysis の資料は、決算資料を読み込んだ深掘り分析です(各文は数字の検査に通っています)。決算の話題では、売上やEPSの結果だけで終わらせず、analysis にある「何が伸びたか・何が弱いか・会社が何を見通しているか・次に何を確かめるか」まで書いてください。PRO会員向けなので、ニュースの見出しを言い換えただけの文は書きません。
 - 資料にあったのに載せなかった話題は、skipped に話題の名前だけを短く書きます(「〜を見送りました」「記載していません」のような、制作側の言い訳の文は書きません)。
 - recentIssues は、直近の号の見出しとひとことです。同じ書き出し・同じ締め・同じ言い回しを避けてください。
@@ -94,7 +96,7 @@ POLICY = """あなたは「リゼル」として、週刊 Tech Phase PRO の1号
 - 「正直、」「かなり」など、くだけた言葉を少し混ぜます。入れすぎません。括弧の補足は1号に1〜2か所まで。「笑」は使いません。
 - 読む人の気持ちに寄り添う一文を、最後の部品に入れてかまいません。
 - 1文は短く、1段落は2〜3文までにします。text の body は2段落まで。3つ以上の点を並べるときは、行の頭を「・」にした箇条書きにします。
-- 相場の数字の図(騰落率の棒グラフ・終値のカード)はこちらで入れます。同じ数字を文章で長く並べ直しません。headline・lead・takeaways の3つを合わせて、図にある騰落率を書いてよいのは2回までです(headline の1回を含みます)。
+- 相場の数字の図(騰落率の棒グラフ・終値のカード)はこちらで入れます。同じ数字を文章で長く並べ直しません。lead・takeaways の2つを合わせて、図にある騰落率を書いてよいのは2回までです(headline には書きません)。
 - 同じ種類のETFを2つ書くときは、説明を1回だけにします(「半導体ETFのSOXXとSMH」。「半導体ETFのSOXX、半導体ETFのSMH」とは書きません)。
 
 【書かないこと】
@@ -103,7 +105,7 @@ POLICY = """あなたは「リゼル」として、週刊 Tech Phase PRO の1号
 - 出典のない噂や、SNSでの未確認の話。
 
 【形】
-- headline: 号の見出し(短く、1文)。lead: 「今週のひとこと」(2〜3文)。どちらも必須です。
+- headline: 号の見出し(全角13文字以内、1行、図の騰落率なし)。headlineAlternatives: 別案2つ。lead: 「今週のひとこと」(2〜3文)。どちらも必須です。
 - listTitles: 「これまでの号」の一覧に出す短いタイトルの候補を、よい順に3つ。headline とは別に書きます。20文字くらいまでの見出しの形にします(半角は0.5文字)。「〜しました」「〜でした」など文で終わらせません。括弧は使いません。数字は資料にあるものだけです(例: 雇用の弱さとAI株の選別が交錯、QQQ +7.0%、半導体ETF +10.0%)。
 - listTitlesEn: listTitles と同じ内容の英語の候補を、よい順に3つ。同じ決まりで、40文字くらいまでの見出しの形にし、文にせず、括弧を使いません(例: Weak jobs, choosier AI stocks)。
 - text は heading と body。timeline は heading と points(when, event, comment, tone)。tone は上げ=up、下げ=down、どちらでもない=flat。
@@ -140,8 +142,9 @@ def response_schema():
     comment = {"type": "object", "additionalProperties": False, "required": ["id", "comment"],
                "properties": {"id": {"type": "string"}, "comment": {"type": "string"}}}
     titles = {"type": "array", "maxItems": 3, "items": {"type": "string"}}
-    return {"type": "object", "additionalProperties": False, "required": ["headline", "lead", "listTitles", "listTitlesEn", "takeaways", "parts", "scheduleComments", "skipped"],
-            "properties": {"headline": {"type": "string"}, "lead": {"type": "string"}, "listTitles": titles, "listTitlesEn": titles,
+    return {"type": "object", "additionalProperties": False, "required": ["headline", "headlineAlternatives", "lead", "listTitles", "listTitlesEn", "takeaways", "parts", "scheduleComments", "skipped"],
+            "properties": {"headline": {"type": "string"}, "headlineAlternatives": {"type": "array", "maxItems": 2, "items": {"type": "string"}},
+                           "lead": {"type": "string"}, "listTitles": titles, "listTitlesEn": titles,
                            "takeaways": {"type": "array", "maxItems": 3, "items": {"type": "object", "additionalProperties": False, "required": ["text", "evidenceIds"],
                                                                                  "properties": {"text": {"type": "string"}, "evidenceIds": ids}}},
                            "parts": {"type": "array", "maxItems": 8, "items": part},
@@ -781,6 +784,32 @@ def _check(text, quote):
     return text.strip()
 
 
+def _check_body(text, quote):
+    """(body, left-out sentences): a text's body checked sentence by sentence when the whole does not pass (owner, Dec 19: 「マイクロンと
+    エヌビディアに関する考察が消えてる」 — one sentence that failed a check took the whole analysis with it). Each sentence that fails is
+    left out (a wrong number is never published); the rest is kept with its line breaks. Raises when no sentence passes."""
+    try:
+        return _check(text, quote), []
+    except ValueError as error:
+        first = error
+    if not isinstance(text, str):
+        raise first
+    lines, dropped = [], []
+    for line in text.split("\n"):
+        kept = []
+        for sentence in weekly_market.sentences(line):
+            try:
+                kept.append(_check(sentence, quote))
+            except ValueError as error:
+                dropped.append(f"{sentence.strip()[:40]}〔{str(error)[:30]}〕")
+        if kept:
+            lines.append("".join(kept))
+    body = "\n".join(lines).strip()
+    if not body:
+        raise first
+    return _check(body, quote), dropped
+
+
 def _optional(text, quote):
     return "" if text in (None, "") else _check(text, quote)
 
@@ -951,18 +980,6 @@ def auto_figures(evidence, limit=4):
     return parts
 
 
-def market_framing(text, market, fallback, lenient, notes, name):
-    """Owner, Nov 21: a week with a notable index move must say so in the headline and in 今週のひとこと, with the computed figure (and its
-    historical comparison when there is one). A copy that leaves it out is rejected (strict) or replaced by a sentence built here from the
-    computed facts (lenient), and the owner is told."""
-    if not weekly_market.notable(market) or weekly_market.mentions(text, market):
-        return text
-    if not lenient:
-        raise ValueError("omits-market-move")
-    notes.append(note(SUBSTITUTED, f"{name}は、今週の大きな相場の動き(指数の騰落率)に触れていなかったため、計算した数字から作った文にしています。", "omits-market-move"))
-    return fallback
-
-
 def market_parts(market, evidence):
     """The week's market in figures, always built here from the computed closes (never by the model): the indices and other markets, then
     the covered stocks that moved most."""
@@ -1005,8 +1022,8 @@ def market_lead(lead, headline, market, lenient, notes):
     budget = max(0, weekly_market.MAX_CHART_FIGURES - weekly_market.figure_count(headline, market))
 
     def said(text):
-        return (not weekly_market.notable(market) or weekly_market.mentions(text, market)
-                or (weekly_market.mentions(headline, market) and weekly_market.in_words(text, market)))
+        # The headline no longer carries the chart's figure (owner, Dec 19), so the lead says the move with its figure or in words.
+        return not weekly_market.notable(market) or weekly_market.mentions(text, market) or weekly_market.in_words(text, market)
     kept, dropped = weekly_market.within_budget(lead, market, budget)
     if kept and said(kept):
         if dropped:
@@ -1025,16 +1042,163 @@ def market_lead(lead, headline, market, lenient, notes):
     fallback, _ = weekly_market.within_budget(weekly_market.lead_sentence(market), market, budget)
     return fallback or NEUTRAL_LEAD
 
+# ---- the headline: one line on a phone (owner, Dec 19: 「タイトルが2行」) ------------------------------------------------------------
+# issues.module.css .hitokoto h2 is serif at clamp(22px, 6vw, 30px): 23.4px at a 390px phone, in a box that leaves 314px for the line
+# (13.4 full-width characters). Measured in Chrome in that serif (Noto Serif CJK): a capital 0.61, a digit 0.50, % 0.83, a lower-case
+# letter 0.42, / 0.28 of a full-width character. HEADLINE_MAX keeps a margin for the phone's own serif (Hiragino Mincho). The font is never
+# made smaller to fit.
+HEADLINE_MAX = 13.0
+
+
+def headline_width(text):
+    """The headline's width in full-width characters at the phone size (see HEADLINE_MAX)."""
+    width = 0.0
+    for ch in text or "":
+        if ch == " ":
+            width += 0.3
+        elif ch.isdigit():
+            width += 0.5
+        elif ch.isupper() or ch in "%&@#":
+            width += 0.85 if ch in "%&@#MW" else 0.62
+        elif ord(ch) < 128:
+            width += 0.45 if ch.isalpha() else 0.35
+        else:
+            width += 1.0
+    return width
+
+
+def headline_problem(text, market):
+    """'' when the headline can be used: one line at 390px, no weekly change the charts right below show (owner, Dec 19: 「半導体ETFのSOXXが
+    11.2%上昇」 was two lines and only repeated a bar), and in a notable week the market said in words."""
+    if headline_width(text) > HEADLINE_MAX:
+        return "headline-too-long"
+    if weekly_market.figure_count(text, market):
+        return "headline-repeats-chart-figure"
+    if weekly_market.notable(market) and not weekly_market.in_words(text, market):
+        return "omits-market-move"
+    return ""
+
+
+def market_headline(market):
+    """The week's notable move in words, for a fallback headline: 「半導体株が大きく上昇」 (the figure is in the bars right below)."""
+    items = sorted(weekly_market._first(market), key=lambda item: -abs(item["pct"]))  # the largest notable move
+    if not items:
+        return ""
+    return f"{items[0]['name']}が大きく{'下落' if items[0]['pct'] < 0 else '上昇'}"
+
+
+def pick_headline(model_output, evidence, everything, date, market, lenient, notes):
+    """The first of the model's headline and its two alternatives (asked in the same call: no second request) that passes the facts checks and
+    headline_problem. With none: raise (strict), or a plain headline built here that fits one line (lenient), and the owner is told."""
+    reasons = []
+    candidates = [model_output.get("headline"), *((model_output.get("headlineAlternatives") or [])[:2])]
+    for at, raw in enumerate(candidates):
+        if not isinstance(raw, str) or not raw.strip():
+            continue
+        try:
+            text = _check_framing(raw.strip(), evidence, everything)
+        except ValueError as error:
+            reasons.append(str(error)[:60])
+            continue
+        text = plain_names(weekly_market.once(text))
+        problem = headline_problem(text, market)
+        if problem:
+            reasons.append(f"{problem}: {text[:30]}")
+            continue
+        if at:
+            notes.append(note(ATTENTION, f"見出しは、AIの第1案が使えなかったため({reasons[0][:50]})、別案「{text}」を使っています。", "headline-alternative"))
+        return text
+    if not lenient:
+        raise ValueError(reasons[0] if reasons else "empty-copy")
+    plain = fallback_headline(evidence, date)
+    choices = [market_headline(market) if weekly_market.notable(market) else "", plain, plain.split("：", 1)[-1], plain.split("：", 1)[-1].split("と")[0]]
+    fallback = next((text for text in choices if text and not headline_problem(text, market)), choices[-1] or NEUTRAL_HEADLINE)
+    first = (reasons or ["empty-copy"])[0]
+    if "number" in first:
+        notes.append(note(ATTENTION, "見出しは、数字が資料と合わないため、AIの文を使わず定型文にしています。", first))
+    elif first.split(":")[0] in ("headline-too-long", "headline-repeats-chart-figure", "omits-market-move"):
+        why = {"headline-too-long": "スマホで1行に収まらない", "headline-repeats-chart-figure": "すぐ下の図と同じ騰落率を繰り返している",
+               "omits-market-move": "今週の大きな相場の動きに触れていない"}[first.split(":")[0]]
+        notes.append(note(SUBSTITUTED, f"見出しは、AIの案がどれも{why}ため、定型文にしています。", first))
+    else:
+        notes.append(note(SUBSTITUTED, "見出しは、AIの文が事実確認に通らなかったため、定型文にしています。", first))
+    return fallback
+
+
+# ---- the week's most important watched companies (owner, Dec 19: 「マイクロンとエヌビディアに関する考察が消えてる。オラクルなんかより
+# こっちのほうが大事」) ----------------------------------------------------------------------------------------------------------
+# The Japanese names a text may use for a watched company (its ticker always counts). Names that are part of ordinary words (デル in モデル,
+# アーム) are left out; those companies are found by ticker only.
+WATCH_NAMES = {"MU": ("マイクロン", "Micron"), "SKHY": ("SKハイニックス", "SK hynix"), "SNDK": ("サンディスク", "Sandisk", "SanDisk"),
+               "NBIS": ("ネビウス", "Nebius"), "NVDA": ("エヌビディア", "NVIDIA", "Nvidia"), "AMD": ("AMD",), "AVGO": ("ブロードコム", "Broadcom"),
+               "ARM": ("ARM",), "TSM": ("TSMC",), "ASML": ("ASML",), "MRVL": ("マーベル", "Marvell"), "ANET": ("アリスタ", "Arista"),
+               "CRDO": ("クレド", "Credo"), "CRWV": ("コアウィーブ", "CoreWeave"), "VRT": ("バーティブ", "Vertiv"), "GEV": ("GEベルノバ",),
+               "DELL": ("DELL",), "PLTR": ("パランティア", "Palantir"), "MSFT": ("マイクロソフト", "Microsoft"), "AMZN": ("アマゾン", "Amazon"),
+               "GOOGL": ("アルファベット", "グーグル", "Alphabet", "Google"), "ORCL": ("オラクル", "Oracle")}
+# Tech Phase is a high-tech and semiconductor site: the semiconductor names of the owner's list come before the others.
+SEMICONDUCTORS = ("MU", "SKHY", "SNDK", "NVDA", "AMD", "AVGO", "ARM", "TSM", "ASML", "MRVL", "CRDO")
+RESULT_KINDS = ("earnings", "analysis", "note")
+FOCUS = 3
+
+
+def focus_companies(evidence, market, limit=FOCUS):
+    """The watched companies the issue must analyse, most important first: only those with this week's material (results, analysis, news),
+    semiconductors first, then by material (results 3, each news story 1 up to 5) and the size of the week's move (1 per 10%), then the
+    owner's order. The model is told to write about the first two; compose tells the owner when it did not."""
+    order = list(weekly_market.COVERED)
+    moves = {item["symbol"]: abs(float(item["pct"])) for item in (market or {}).get("stocks") or []}
+    scores = {}
+    for ticker in order:
+        items = [item for item in evidence if item.get("ticker") == ticker and item["kind"] in (*RESULT_KINDS, "news")]
+        if items:
+            news = sum(1 for item in items if item["kind"] == "news")
+            scores[ticker] = 3 * any(item["kind"] in RESULT_KINDS for item in items) + min(news, 5) + moves.get(ticker, 0) / 10
+    return sorted(scores, key=lambda t: (t not in SEMICONDUCTORS, -scores[t], order.index(t)))[:limit]
+
+
+def named_companies(text):
+    """The watched companies a text names (ticker or name), in the order they first appear."""
+    found = {}
+    for ticker, names in WATCH_NAMES.items():
+        for name in (ticker, *names):
+            match = re.search(r"(?<![A-Za-z])" + re.escape(name) + r"(?![A-Za-z])", text or "")
+            if match:
+                found[ticker] = min(found.get(ticker, len(text)), match.start())
+    return sorted(found, key=found.get)
+
+
+# A stated figure (146%、100億ドル、$115.8B、3.5倍) in a takeaway or a text: the same one in both is said once (owner, Dec 19: the top card
+# and section 07 both said 「OCI 146%増の100億ドル」).
+FIGURE_TOKEN = re.compile(r"[$＄]\d+(?:,\d{3})*(?:\.\d+)?\s*[BMKT]?|(?<![\d.,])\d+(?:,\d{3})*(?:\.\d+)?\s*(?:%|％|億ドル|兆ドル|万ドル|億円|兆円|倍)")
+
+
+def figure_tokens(text):
+    return {re.sub(r"\s+", "", token).replace("％", "%").replace("＄", "$") for token in FIGURE_TOKEN.findall(text or "")}
+
+
+def without_figures(body, figures):
+    """(body, removed sentences): the text's sentences that state one of `figures` taken out, line breaks kept; the body is returned
+    unchanged when nothing would be left (a section is never emptied, and its photos stay)."""
+    kept, removed = [], []
+    for line in (body or "").split("\n"):
+        out = []
+        for sentence in weekly_market.sentences(line):
+            (removed if figure_tokens(sentence) & figures else out).append(sentence)
+        kept.append("".join(out).strip() if out else None)
+    lines = [line for line in kept if line is not None]
+    if not removed or not any(line.strip() for line in lines):
+        return body, []
+    return "\n".join(lines).strip(), [sentence.strip() for sentence in removed]
+
 
 def compose(model_output, evidence, schedule, lenient=False, date="", market=None):
     """(headline, lead, parts, notes, used evidence ids). A part that fails any check is left out and noted."""
     everything = "\n".join(item["quote"] for item in evidence)
     notes = []
-    headline = _framing(model_output.get("headline"), evidence, everything, fallback_headline(evidence, date), lenient, notes, "見出し")
+    headline = pick_headline(model_output, evidence, everything, date, market, lenient, notes)
     lead = _framing(model_output.get("lead"), evidence, everything, NEUTRAL_LEAD, lenient, notes, "導入文")
-    headline, lead = plain_names(weekly_market.once(headline)), plain_names(weekly_market.once(lead))
+    lead = plain_names(weekly_market.once(lead))
     if market:
-        headline = market_framing(headline, market, weekly_market.headline_sentence(market), lenient, notes, "見出し")
         lead = market_lead(lead, headline, market, lenient, notes)
     budget = weekly_market.MAX_CHART_FIGURES - weekly_market.figure_count(headline, market) - weekly_market.figure_count(lead, market)
     parts, used = [], set()
@@ -1052,7 +1216,12 @@ def compose(model_output, evidence, schedule, lenient=False, date="", market=Non
             notes.append(note(ATTENTION, "「今週の主な結論」の1文は、事実確認に通らなかったため載せていません。", error))
             continue
         # Owner, Dec 19: a takeaway adds what the figures below do not show; the copy repeats at most MAX_CHART_FIGURES of their changes.
+        # A takeaway that rests on results or news keeps its point with the chart's figure written as a word (「SOXXが上昇し」); only one
+        # that merely restates the market is left out.
         count = weekly_market.figure_count(text, market)
+        if count > max(budget, 0) and any(item["kind"] != "market" for item in evidence if item["id"] in ids):
+            text = weekly_market.strip_figures(text, market)
+            count = weekly_market.figure_count(text, market)
         if count > max(budget, 0):
             notes.append(note(ATTENTION, f"「今週の主な結論」の1文は、すぐ下の図と同じ騰落率の繰り返しのため載せていません: {text[:60]}", "repeats-chart-figures"))
             continue
@@ -1068,12 +1237,28 @@ def compose(model_output, evidence, schedule, lenient=False, date="", market=Non
         quote = _quote(evidence, ids)
         try:
             if kind == "text":
-                part = {"type": "text", "heading": _check(raw.get("heading"), quote), "body": _check(raw.get("body"), quote)}
+                body, dropped = _check_body(raw.get("body"), quote)
+                try:
+                    heading = _check(raw.get("heading"), quote)
+                except ValueError as error:
+                    # A heading that fails a check no longer takes the analysis under it away (owner, Dec 19): the companies' names stand in.
+                    named = named_companies(body)
+                    if not named:
+                        raise
+                    heading = "と".join(WATCH_NAMES.get(t, (t,))[0] for t in named[:2]) + "の今週"
+                    notes.append(note(ATTENTION, f"「{str(name)[:40]}」の見出しは事実確認に通らなかったため、「{heading}」にしています(本文は載せています)。", error))
+                part = {"type": "text", "heading": heading, "body": body}
+                if dropped:
+                    notes.append(note(ATTENTION, f"「{str(name)[:40]}」から、事実確認に通らなかった文だけを外しました(ほかの考察は載せています): " + " / ".join(dropped)[:120],
+                                      "sentence-dropped"))
                 # The companies a text is about (from the results it cites): the page shows their photos side by side (owner, Nov 15).
                 # A news story about one company (company_wire files it under that company) shows its photo too (owner, Nov 21: more images).
                 # The company's own results come first; a story filed under another company only adds a second photo.
                 cited = [item for kinds in (("earnings", "analysis", "note"), ("news",)) for item in evidence if item["id"] in ids and item["kind"] in kinds]
                 tickers = list(dict.fromkeys(item["ticker"] for item in cited if re.fullmatch(r"[A-Z]{1,6}", item.get("ticker") or "") and item.get("ticker") != "MKT"))
+                # Owner, Dec 19 (「写真が1つに減った」): a text that compares two watched companies shows both, even when it cites the
+                # material of only one of them.
+                tickers += [t for t in named_companies(part["heading"] + "\n" + part["body"]) if t not in tickers]
                 if tickers:
                     part["tickers"] = tickers[:2]
             elif kind == "highlight":
@@ -1129,6 +1314,36 @@ def compose(model_output, evidence, schedule, lenient=False, date="", market=Non
         if part["section"] not in shown:
             used.update(ids)
             parts.append(part)
+    # The same stated figure once in the issue (owner, Dec 19): a takeaway that a later text repeats points to that text's conclusion in words
+    # (its heading, when the heading is a statement); otherwise the text's repeated sentences go, never the whole text or its photos.
+    for at, (text, ids, kind) in enumerate(takeaways):
+        shared = figure_tokens(text)
+        for part in parts:
+            if part["type"] != "text" or not shared & figure_tokens(part["body"]):
+                continue
+            heading = part["heading"].strip()
+            if not re.search(r"[?？か]$", heading) and not weekly_market.figure_count(heading, market):
+                takeaways[at] = (heading.rstrip("。") + "。", ids, kind)
+                notes.append(note(ATTENTION, f"「今週の主な結論」の1文は、あとの「{heading[:30]}」と同じ数字のため、その結論の言葉にしています。", "repeats-section-figures"))
+                break
+            body, removed = without_figures(part["body"], shared)
+            if removed:
+                part["body"] = body
+                notes.append(note(ATTENTION, f"「{heading[:30]}」から、「今週の主な結論」と同じ数字の文を外しました: " + " ".join(removed)[:80], "repeats-section-figures"))
+            else:
+                notes.append(note(ATTENTION, f"「今週の主な結論」と「{heading[:30]}」に同じ数字があります(直してください)。", "repeats-section-figures"))
+            break
+    # The week's most important watched companies are analysed (owner, Dec 19): their texts come first in their section and are kept when
+    # parts must give way; the owner is told when the model wrote none for one of the first two.
+    focus = focus_companies(evidence, market)
+    about = lambda part: part["type"] == "text" and bool(set(part.get("tickers") or ()) & set(focus[:2]))
+    for part in parts:
+        if about(part):
+            part["focus"] = True
+    covered = {t for part in parts if part["type"] == "text" for t in part.get("tickers") or ()}
+    missing = [t for t in focus[:2] if t not in covered]
+    if missing:
+        notes.append(note(ATTENTION, f"今週の中心銘柄({'・'.join(WATCH_NAMES.get(t, (t,))[0] for t in missing)})の考察が本文にありません。作り直すか、手直しで足してください。", "focus-missing"))
     for part in reversed(market_parts(market, evidence)):
         used.update(part.pop("ids"))
         part["fixed"] = True
@@ -1146,7 +1361,7 @@ def compose(model_output, evidence, schedule, lenient=False, date="", market=Non
     # Reading order: takeaways -> earnings -> indicators -> the wider market (a stable sort keeps the model's order inside each section);
     # a highlight sentence closes the body and sits under the section before it; next week's schedule is last.
     order = {name: at for at, name in enumerate(SECTIONS)}
-    parts.sort(key=lambda part: (part["type"] == "highlight", order[part["section"]]))
+    parts.sort(key=lambda part: (part["type"] == "highlight", order[part["section"]], not part.get("focus")))
     for part in parts:
         if part["type"] == "highlight":
             part["section"] = next((other["section"] for other in reversed(parts) if other["type"] != "highlight"), "market")
@@ -1165,11 +1380,15 @@ def compose(model_output, evidence, schedule, lenient=False, date="", market=Non
     # An issue holds at most weekly_issues.MAX_PARTS parts: the model's last parts give way first, never the market figures, the takeaways
     # or the schedule.
     while len(parts) > weekly_issues.MAX_PARTS:
-        drop = next(i for i in range(len(parts) - 1, -1, -1) if not parts[i].get("fixed") and parts[i]["section"] not in ("summary", "schedule"))
+        drop = next((i for i in range(len(parts) - 1, -1, -1) if not parts[i].get("fixed") and not parts[i].get("focus") and parts[i]["section"] not in ("summary", "schedule")),
+                    None)
+        if drop is None:
+            drop = next(i for i in range(len(parts) - 1, -1, -1) if not parts[i].get("fixed") and parts[i]["section"] not in ("summary", "schedule"))
         notes.append(note(OMITTED, f"部品の数の上限のため外しました: {str(parts[drop].get('heading') or parts[drop].get('text') or '')[:60]}"))
         parts.pop(drop)
     for part in parts:
         part.pop("fixed", None)
+        part.pop("focus", None)
     for line in (model_output.get("skipped") or [])[:5]:
         if isinstance(line, str) and line.strip():
             notes.append(note(OMITTED, "AIが載せなかった話題: " + line.strip()[:100]))
@@ -1294,6 +1513,7 @@ def prepare(db, now, news=(), env=None, market=None, request=""):
                "prompt_cache_key": PROMPT_CACHE_KEY, "store": False, "max_output_tokens": 8000,
                "input": json.dumps({"weekEnding": issue_date.isoformat(), "weekStart": first.isoformat(), "weekEnd": last.isoformat(),
                                     "marketNotable": bool(weekly_market.notable(market)),
+                                    "focusCompanies": [{"ticker": t, "name": WATCH_NAMES.get(t, (t,))[0]} for t in focus_companies(evidence, market)],
                                     "schedule": [{"id": e["id"], "date": e["date"], "name": e["name"]} for e in schedule],
                                     "recentIssues": recent, **({"ownerRequest": request} if request else {}), "evidence": material},
                                    ensure_ascii=False)}

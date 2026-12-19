@@ -255,17 +255,18 @@ class LeadTests(Base):
         output = model_output(headline="NVDAは増収でした", lead="NVDAの決算は強く、AI需要は続いています。", parts=[])
         with self.assertRaises(ValueError) as caught:
             self.compose(output, market, lenient=False)
-        self.assertEqual(str(caught.exception), "omits-market-move")
+        self.assertTrue(str(caught.exception).startswith("omits-market-move"), caught.exception)
         headline, lead, parts, notes, _ = self.compose(output, market)
         self.assertTrue(lead.startswith("今週はナスダック100が週間で10.5%下落し、2020年3月以来の大きな下げになりました。"), lead)
-        self.assertIn("10.5%安", headline)
+        # The move in words, one line at 390px; the figure is in the lead and the bars (owner, Dec 19).
+        self.assertEqual(headline, "ナスダック100が大きく下落")
         self.assertTrue(any("omits-market-move" in line and line.startswith("【定型文】導入文") for line in notes))
         self.assertEqual([p["heading"] for p in parts if p["section"] == "market"], ["今週の騰落率", "今週の指数と金・銀・BTC", "今週大きく動いた銘柄"])
 
     def test_a_lead_that_leads_with_the_move_and_its_computed_comparison_is_kept(self):
         market = crash_market()
         lead = "ナスダック100は週間で10.5%下落し、2020年3月以来の大きさになりました。NVDAの決算発表のあとも、売りが続きました。"
-        output = model_output(headline="ナスダック100が週間10.5%安、2020年3月以来の下げ", lead=lead, parts=[])
+        output = model_output(headline="ナスダック100が大きく下落", lead=lead, parts=[])
         headline, kept, _, notes, _ = self.compose(output, market, lenient=False)
         self.assertEqual(kept, lead)
         self.assertFalse(any("omits-market-move" in line for line in notes))

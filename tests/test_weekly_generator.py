@@ -91,7 +91,7 @@ def part(kind, **over):
 
 
 def model_output(**over):
-    value = {"headline": "MU決算と、雇用統計の弱さが残した宿題", "lead": "MUは増収で、雇用統計は弱めでした。見立ては割れそうです。",
+    value = {"headline": "MU決算と雇用統計の弱さ", "lead": "MUは増収で、雇用統計は弱めでした。見立ては割れそうです。",
              "parts": [
                  part("numbers", heading="MUの決算", note="利益率は別に確認します。", evidenceIds=["E1"], refs=[{"evidenceId": "E1", "factKey": "revenue"}, {"evidenceId": "E1", "factKey": "eps"}]),
                  part("text", heading="雇用統計は弱め", body="非農業部門雇用者数は29Kで、市場予想の50Kを下回りました。失業率は4.2%です。", evidenceIds=["E2"]),
@@ -236,7 +236,8 @@ class GenerateTests(Base):
         saved = gen.generate(self.db, SATURDAY, transport=model, env=ENV)
         self.assertEqual(len(model.calls), 1)
         self.assertNotIn("99", saved["headline"])
-        self.assertEqual(saved["headline"], "11/7号：MU決算と米雇用統計")
+        # 「11/7号：MU決算と米雇用統計」 is 13.3 characters wide, past one line at 390px (owner, Dec 19): the date goes first.
+        self.assertEqual(saved["headline"], "MU決算と米雇用統計")
         self.assertIn("【要確認】見出しは、数字が資料と合わないため、AIの文を使わず定型文にしています。〔unsupported-number〕", saved["notes"])
         self.assertTrue(any(p["type"] == "numbers" for p in saved["parts"]), "the rest of the issue is kept")
         with self.assertRaises(ValueError):
@@ -247,7 +248,7 @@ class GenerateTests(Base):
         bad = model_output(headline=REJECTED)
         with mock.patch.object(gen.factual_validation, "validate_semantics", semantics_rejecting_the_headline):
             saved = gen.generate(self.db, SATURDAY, transport=FakeModel(bad), env=ENV)
-        self.assertEqual(saved["headline"], "11/7号：MU決算と米雇用統計", "the fallback is built from the week, not one fixed line")
+        self.assertEqual(saved["headline"], "MU決算と米雇用統計", "the fallback is built from the week, not one fixed line")
         self.assertTrue(any("見出し" in note for note in saved["notes"]))
 
     def test_a_rejected_headline_is_not_sent_back_to_the_model(self):
@@ -477,8 +478,8 @@ class HeadlineTests(Base):
         everything = "\n".join(item["quote"] for item in gen.collect(self.db, SATURDAY))
         # Before the fix: the same headline failed against the whole week joined together.
         with self.assertRaises(ValueError):
-            gen.factual_validation.validate_semantics("MUは増収で、AI向けメモリの強さが続いています", everything + "\n米CPI")
-        headline = "MUは増収で、AI向けメモリの強さが続いています"
+            gen.factual_validation.validate_semantics("MU増収、メモリの強さ続く", everything + "\n米CPI")
+        headline = "MU増収、メモリの強さ続く"  # one line at 390px (owner, Dec 19)
         saved = gen.generate(self.db, SATURDAY, transport=FakeModel(model_output(headline=headline)), env=ENV)
         self.assertEqual(saved["headline"], headline)
         self.assertFalse(any(line.startswith("【定型文】") for line in saved["notes"]))
@@ -736,7 +737,7 @@ class ListTitleTests(Base):
         saved = gen.generate(self.db, SATURDAY, transport=model, env=ENV)
         self.assertEqual(len(model.calls), 1, "no second model call for the title")
         row = self.db.execute("SELECT headline,list_title,list_title_en FROM weekly_issues WHERE id=?", (saved["id"],)).fetchone()
-        self.assertEqual(tuple(row), ("MU決算と、雇用統計の弱さが残した宿題", "MU増収と雇用統計の弱さ", "MU growth, soft payrolls"))
+        self.assertEqual(tuple(row), ("MU決算と雇用統計の弱さ", "MU増収と雇用統計の弱さ", "MU growth, soft payrolls"))
         self.assertIn("listTitles", model.calls[0]["text"]["format"]["schema"]["required"])
         self.assertIn("listTitles: 「これまでの号」の一覧に出す短いタイトル", model.calls[0]["instructions"])
 
