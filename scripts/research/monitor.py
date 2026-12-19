@@ -798,9 +798,12 @@ def is_verification_html(content):
     # Challenge vendors can return HTTP 200 and preserve the requested page's
     # title. Match only machine-facing markup near the start of the document;
     # ordinary release prose may legitimately discuss bot protection.
+    # Dec 19: Cloudflare's passive bot-detection beacon (/cdn-cgi/challenge-platform/scripts/jsd/main.js) is added to ordinary pages
+    # too: every federalreserve.gov page (the FOMC statement included) carries it, and each was refused as a verification page
+    # (MACRO-FED, discovery-failure-diagnostic verification-page). A challenge page loads the challenge itself (/h/..., cf-chl).
     markup = content[:256 * 1024]
     return bool(re.search(
-        br"(?:/cdn-cgi/challenge-platform/|\bcf-chl-[a-z0-9_-]+|"
+        br"(?:/cdn-cgi/challenge-platform/(?!scripts/jsd/)|\bcf-chl-[a-z0-9_-]+|"
         br"__cf_chl_[a-z0-9_]+|id=[\"']challenge-form[\"']|"
         br"\bpx-captcha\b|/_incapsula_resource\?)",
         markup,
