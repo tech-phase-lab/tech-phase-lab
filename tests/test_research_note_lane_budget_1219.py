@@ -17,14 +17,17 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import monitor  # noqa: E402
 import official_research as research  # noqa: E402
 import research_note_article as article  # noqa: E402
-from test_research_note_article import ENV, REPLY, BODY, reply  # noqa: E402
+from test_research_note_article import ENV as NOTE_ENV, REPLY, BODY, reply  # noqa: E402
 from test_official_research import NOW  # noqa: E402
+
+ENV = {**NOTE_ENV, 'OFFICIAL_HEADLINE_TRANSLATION_DAILY_LIMIT': '600'}
 
 
 class BudgetShareTests(unittest.TestCase):
     def test_fresh_releases_keep_a_quarter_of_the_cap_and_retries_use_at_most_a_quarter(self):
         cap = article.daily_cap(600)
         self.assertEqual(cap, 200)
+        self.assertEqual((article.fresh_reserve(600), article.retry_cap(600), article.retry_cap(3)), (50, 50, 2))
         self.assertIsNone(article.budget_block('fresh', 300, 199, 50, 600))
         self.assertEqual(article.budget_block('fresh', 300, 200, 0, 600), 'cap')
         self.assertEqual(article.budget_block('fresh', 600, 10, 0, 600), 'shared')
@@ -71,7 +74,7 @@ class LaneTests(unittest.TestCase):
 
     def test_a_retry_is_held_back_by_the_retry_cap_and_says_so_once_while_a_fresh_release_is_still_written(self):
         env_limit = article.configuration(ENV, now=NOW.timestamp())[2]
-        retry_cap = article.daily_cap(env_limit) // article.RETRY_SHARE
+        retry_cap = article.retry_cap(env_limit)
         self.spend(retry_cap, 'retry')
         old = {'id': 'ir-release-1', 'ticker': 'GOOGL', 'url': 'https://blog.google/a', 'title': 'A', 'body': BODY,
                'meta': {'publishedOn': '2026-11-30'}}

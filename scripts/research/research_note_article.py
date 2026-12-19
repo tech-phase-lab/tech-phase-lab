@@ -1113,6 +1113,15 @@ FRESH_RESERVE_SHARE = 4
 RETRY_SHARE = 4
 
 
+def fresh_reserve(limit):
+    return daily_cap(limit) // FRESH_RESERVE_SHARE
+
+
+def retry_cap(limit):
+    # At least one article's two calls a day, so a small shared limit still lets a retry through.
+    return max(2, daily_cap(limit) // RETRY_SHARE)
+
+
 def budget_counts(db, now):
     """(shared calls in 24 h, this lane's calls in 24 h, this lane's retry calls in 24 h)."""
     if not _table(db, 'signal_headline_translation_calls'):
@@ -1134,9 +1143,9 @@ def budget_block(kind, used, own, retries, limit):
         return 'shared'
     if own >= cap:
         return 'cap'
-    if kind != 'fresh' and own >= cap - cap // FRESH_RESERVE_SHARE:
+    if kind != 'fresh' and own >= cap - fresh_reserve(limit):
         return 'fresh-reserve'
-    if kind == 'retry' and retries >= cap // RETRY_SHARE:
+    if kind == 'retry' and retries >= retry_cap(limit):
         return 'retry-cap'
     return None
 
@@ -1283,7 +1292,7 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
     if state == 'budget':
         # Dec 19: a lane held back by its budget says so (at most every QUIET_LOG_SECONDS), so silence never hides it.
         _log_quiet('budget', now, {'kind': kind, 'note': source['id'], **blocked, 'cap': daily_cap(limit),
-                                   'freshReserve': daily_cap(limit) // FRESH_RESERVE_SHARE, 'retryCap': daily_cap(limit) // RETRY_SHARE,
+                                   'freshReserve': fresh_reserve(limit), 'retryCap': retry_cap(limit),
                                    'sharedLimit': limit})
         return 'budget'
     _quiet.clear()
@@ -1407,7 +1416,7 @@ def status(path, env=None, now=None):
     result.update({'candidates': len(sources), 'pending': len(waiting), 'pendingFresh': fresh,
                    'withoutBody': sum(1 for s in waiting if not s['body']),
                    'states': states, 'served': min(states.get('ok', 0), PUBLIC_LIMIT), 'calls24h': own, 'retryCalls24h': retries,
-                   'cap': cap, 'freshReserve': cap // FRESH_RESERVE_SHARE, 'retryCap': cap // RETRY_SHARE,
+                   'cap': cap, 'freshReserve': fresh_reserve(limit) if config else 0, 'retryCap': retry_cap(limit) if config else 0,
                    'sharedUsed24h': used, 'sharedLimit': limit,
                    'budgetReached': bool(config) and (used >= limit or own >= cap)})
     try:
