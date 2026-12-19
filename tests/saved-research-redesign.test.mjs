@@ -46,7 +46,8 @@ test("the printed page leaves out source numbers and the comparison basis, and k
 });
 
 test("the saved page leads back to the article list, with or without saved articles (owner, note-back-1215)", () => {
-  assert.ok(dashboard.includes('{tab === "saved" && <button type="button" className={styles.backToSaved} onClick={() => openView("changes")}><span aria-hidden="true">‹</span> {t("記事一覧に戻る", "Back to all articles")}</button>}'));
+  // Dec 19: the saved list's own page; a saved article opens as its own page with 「保存一覧に戻る」 instead.
+  assert.ok(dashboard.includes('{tab === "saved" && !showingResearchArticle && <button type="button" className={styles.backToSaved} onClick={() => openView("changes")}><span aria-hidden="true">‹</span> {t("記事一覧に戻る", "Back to all articles")}</button>}'));
   const back = dashboard.indexOf('"Back to all articles"'), header = dashboard.indexOf('<h1>{t("リサーチノート", "Research Note")}'), chips = dashboard.indexOf("styles.savedFilters");
   assert.ok(header < back && back < chips, "between the heading and the filter chips");
 });

@@ -11,7 +11,7 @@ import { companyHref } from "@/lib/research/company-href";
 import type { Language, ResearchEvent } from "@/lib/research/data";
 import { metricNames } from "@/lib/research/data";
 import { valueLabel, dateLabel } from "@/lib/research/presentation";
-import { researchViewFromHash, researchViewHashes, type ResearchView } from "@/lib/research/navigation";
+import { researchViewFromHash, researchViewHashes, savedArticleFromHash, savedArticleHash, type ResearchView } from "@/lib/research/navigation";
 import { effectiveHash, rememberHash } from "@/lib/research/view-hash";
 import { useResearchLanguage } from "./use-research-language";
 import styles from "./research.module.css";
@@ -102,8 +102,8 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
       const next = researchViewFromHash(effectiveHash());
       if (next) {
         if (next === "saved") {
-          const id = window.history.state?.techPhaseSavedArticle;
-          setSavedActiveId(typeof id === "string" ? id : "");
+          const id = savedArticleFromHash(effectiveHash());
+          setSavedActiveId(id);
           if (!id && savedReturn.current) {
             cancelAnimationFrame(returnFrame.current);
             returnFrame.current = requestAnimationFrame(() => {
@@ -124,11 +124,6 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
         if (next === "home") { setQuery(""); setTicker("all"); setCategory("all"); }
       }
     };
-    // A fresh visit/reload starts with the collection; history traversal within
-    // this mounted view can still reopen an explicitly selected article.
-    if (window.history.state?.techPhaseSavedArticle) {
-      window.history.replaceState({ ...window.history.state, techPhaseSavedArticle: null }, "", window.location.href);
-    }
     syncHash();
     window.addEventListener("hashchange", syncHash);
     window.addEventListener("popstate", syncHash);
@@ -165,7 +160,8 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
     : (collection.document.stamps?.[event.id] ?? []).includes(savedFilter));
   const savedTotal = saved.filter(id => events.some(event => event.id === id)).length;
   const hasSavedArticles = saved.some(id => events.some(event => event.id === id));
-  const showingResearchArticle = tab === "changes" && researchArticleOpen;
+  // The saved article page and the picked article both show the article alone, without the list above it.
+  const showingResearchArticle = (tab === "changes" && researchArticleOpen) || (tab === "saved" && Boolean(savedActiveId));
   // An article opened by its link (#what-changed/<id>) is shown even when the list no longer offers it.
   const selected = tab === "saved" ? filtered.find(event => event.id === savedActiveId) : tab === "changes" ? events.find(event => event.id === activeId) ?? filtered[0] : filtered.find((event) => event.id === activeId) ?? filtered[0];
   const active = selected;
@@ -178,14 +174,19 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
     const ok = collection.update(current => ({ ...current, saved: removing ? current.saved.filter(value => value !== id) : current.saved.includes(id) ? current.saved : [...current.saved, id] }));
     setStorageError(!ok);
     if (ok && !removing) setSavedBurst(count => count + 1);
+    // Unsaving on the saved article's own page leads back to the saved list.
+    if (ok && removing && tab === "saved" && id === savedActiveId) returnToSaved();
   }
   function selectEvent(id: string) {
     setActiveId(id);
     if (tab === "saved") {
+      // Dec 19 (owner): the saved article is its own page (#saved/<id>), not a panel under the list. The list's place is kept for Back.
+      const hash = savedArticleHash(id);
       if (!savedActiveId) {
         savedReturn.current = { id, top: cardButtons.current.get(id)?.getBoundingClientRect().top ?? 0, scroll: window.scrollY };
-        window.history.pushState({ ...window.history.state, techPhaseSavedArticle: id }, "", "#saved"); rememberHash("#saved");
-      } else { window.history.replaceState({ ...window.history.state, techPhaseSavedArticle: id }, "", "#saved"); rememberHash("#saved"); }
+        window.history.pushState(null, "", hash);
+      } else window.history.replaceState(null, "", hash);
+      rememberHash(hash);
       setSavedActiveId(id);
     }
     if (tab === "changes") {
@@ -208,10 +209,13 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
     }
   }
   function returnToSaved() {
-    if (window.history.state?.techPhaseSavedArticle && savedReturn.current) window.history.back();
+    // Opened from the list: go Back, so the browser's own Back and this button behave the same (list place and filter kept).
+    if (savedReturn.current && savedArticleFromHash(window.location.hash)) window.history.back();
     else {
-      window.history.replaceState({ ...window.history.state, techPhaseSavedArticle: null }, "", "#saved");
+      // Opened directly (a reload or a shared address): replace the article page with the saved list.
+      window.history.replaceState(null, "", "#saved"); rememberHash("#saved");
       window.dispatchEvent(new PopStateEvent("popstate"));
+      window.scrollTo({ top: 0, behavior: "instant" });
     }
   }
   function clearFilters() { setQuery(""); setTicker("all"); setCategory("all"); }
@@ -220,7 +224,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
     if (next !== "saved") savedReturn.current = null;
     if (next === "saved" && tab === "saved" && savedActiveId) { returnToSaved(); return; }
     if (window.location.hash !== hash) window.history.pushState(null, "", hash);
-    else window.history.replaceState({ ...window.history.state, techPhaseSavedArticle: null }, "", hash);
+    else window.history.replaceState(null, "", hash);
     rememberHash(hash);
     window.dispatchEvent(new HashChangeEvent("hashchange"));
     if (next === "home") clearFilters();
@@ -271,15 +275,15 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
         {(tab === "changes" || tab === "metrics" || tab === "saved") && <section id="what-changed" ref={workspaceRef} className={`${styles.workspace} ${tab === "saved" ? styles.savedWorkspace : ""}`}>
           <span id="metrics" className={styles.anchorTarget} aria-hidden="true" />
           <span id="saved" className={styles.anchorTarget} aria-hidden="true" />
-          {tab === "saved" && <header className={styles.savedHeader}>
+          {tab === "saved" && !showingResearchArticle && <header className={styles.savedHeader}>
             <div><span className={styles.savedEyebrow}>RESEARCH NOTE</span><h1>{t("リサーチノート", "Research Note")}</h1></div>
             {/* Owner, fixes-1204: the mint ribbon and the saved count are back at the top right, as on 銘柄手帳; the count opens the saved list, even at 0. */}
             <span className={styles.ribbon} aria-hidden="true" />
             <button type="button" className={styles.savedCount} aria-label={t(`保存した記事 ${savedTotal}件`, `Saved articles: ${savedTotal}`)} onClick={() => openView("saved")}><Bookmark filled /><strong>{savedTotal}</strong></button>
           </header>}
           {/* Owner, note-back-1215: the saved page leads back to the article list, even with nothing saved. */}
-          {tab === "saved" && <button type="button" className={styles.backToSaved} onClick={() => openView("changes")}><span aria-hidden="true">‹</span> {t("記事一覧に戻る", "Back to all articles")}</button>}
-          {tab === "saved" && hasSavedArticles && <div className={`${styles.pickChips} ${styles.savedFilters}`} role="group" aria-label={t("保存した記事の絞り込み", "Filter saved articles")}>
+          {tab === "saved" && !showingResearchArticle && <button type="button" className={styles.backToSaved} onClick={() => openView("changes")}><span aria-hidden="true">‹</span> {t("記事一覧に戻る", "Back to all articles")}</button>}
+          {tab === "saved" && !showingResearchArticle && hasSavedArticles && <div className={`${styles.pickChips} ${styles.savedFilters}`} role="group" aria-label={t("保存した記事の絞り込み", "Filter saved articles")}>
             {([["all", t("すべて", "All")], ["curious", `👀 ${stampLabels.curious[lang]}`], ["important", `⭐ ${stampLabels.important[lang]}`], ["sticky", t("📝 付箋あり", "📝 With notes")]] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={savedFilter === id} onClick={() => setSavedFilter(id)}>{label}</button>)}
           </div>}
           {tab === "changes" && !showingResearchArticle && <header className={styles.pickHeader}>
@@ -342,9 +346,13 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
                : <Empty lang={lang} onReset={clearFilters} pick={tab === "changes" ? (offered.length ? "filtered" : "none") : undefined} />)}
             </div>}
 
+            {tab === "saved" && savedActiveId && !active && <div className={styles.detail}>
+              <div className={styles.articleSaveBar}><button className={styles.backToSaved} onClick={returnToSaved}><span aria-hidden="true">‹</span> {t("保存一覧に戻る", "Back to saved")}</button></div>
+              {collection.ready ? <p className={styles.savedNone}>{t("この記事は保存一覧にありません。", "This article is not in your saved list.")}</p> : <div className={styles.savedLoading} role="status" aria-label={t("読み込み中", "Loading saved research")}><span /><span /><span /></div>}
+            </div>}
             {active && (tab !== "changes" || showingResearchArticle) && <article ref={detailRef} tabIndex={-1} className={styles.detail} aria-label={t("リサーチ詳細", "Research detail")}>
               {tab === "saved" && <div className={styles.articleSaveBar}>
-                <button className={styles.backToSaved} onClick={returnToSaved}><span aria-hidden="true">‹</span> {t("記事一覧に戻る", "Back to articles")}</button>
+                <button className={styles.backToSaved} onClick={returnToSaved}><span aria-hidden="true">‹</span> {t("保存一覧に戻る", "Back to saved")}</button>
                 <button className={styles.savedMark} disabled={!collection.editable} aria-pressed="true" aria-label={t("この記事の保存を解除", "Unsave this article")} onClick={() => toggleSaved(active.id)}>{t("保存済み", "Saved")}</button>
               </div>}
               {tab !== "saved" && <div className={styles.articleSaveBar}>
