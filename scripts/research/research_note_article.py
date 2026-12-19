@@ -759,6 +759,48 @@ def release_title_sha(title):
     return hashlib.sha256(title.encode()).hexdigest()
 
 
+# Dec 19 (Research Notes showed nothing newer than Dec 16): a source address the monitor reads for the first time is baselined (its
+# listed releases never become release events, so no phone alert for an old release: service.release_events_allowed). The newsrooms
+# added on Dec 18-19 (SMCI, CSCO, CIEN, SNPS, CDNS, ENTG, RMBS, GLW, P, NTAP, EQIX; ANT, OPENAI) were therefore all baselined, and
+# collected_releases, which reads release events only, had no row for them. A baselined newsroom release the source itself dates
+# within the last BACKFILL_DAYS (not an earnings title, not an SEC filing) gets its release event here, for the Research Note only.
+BACKFILL_DAYS = 7
+BACKFILL_LIMIT = 200
+
+
+def backfill_note_events(db, reference):
+    """Record release events for baselined newsroom releases of the collected companies dated within BACKFILL_DAYS. Returns
+    {ticker: count} of the events added. Earnings titles and SEC filings are left alone (the earnings lanes read release events)."""
+    import monitor
+    import release_watch
+    from urllib.parse import urlsplit
+    if not (_table(db, 'release_events') and _table(db, 'sources')):
+        return {}
+    tickers = [t for t, provider in monitor.PROVIDERS.items() if provider.get('scope') in ('earnings', 'notes')]
+    if not tickers:
+        return {}
+    since = (reference - timedelta(days=BACKFILL_DAYS)).date().isoformat()
+    rows = db.execute(f'''SELECT s.url, s.ticker, s.title, s.published_on FROM sources s
+      WHERE s.ticker IN ({','.join('?' for _ in tickers)}) AND s.status NOT IN ('held','rejected')
+      AND s.published_on IS NOT NULL AND substr(s.published_on,1,10)>=? AND substr(s.published_on,1,10)<=?
+      AND NOT EXISTS (SELECT 1 FROM release_events e WHERE e.url=s.url)
+      ORDER BY s.published_on DESC LIMIT ?''', (*tickers, since, reference.date().isoformat(), BACKFILL_LIMIT)).fetchall()
+    added = {}
+    detected_at = reference.isoformat()
+    for url, ticker, title, _published_on in rows:
+        try:
+            if urlsplit(url).hostname in SEC_HOSTS or monitor.article_url(url, ticker) != url:
+                continue
+        except (ValueError, TypeError, KeyError):
+            continue
+        if not (title or '').strip() or release_watch.EARNINGS_TITLE.search(title):
+            continue
+        cursor = db.execute('INSERT OR IGNORE INTO release_events(url,ticker,detected_at) VALUES(?,?,?)', (url, ticker, detected_at))
+        if cursor.rowcount:
+            added[ticker] = added.get(ticker, 0) + 1
+    return added
+
+
 def collected_releases(db, reference, stats=None, undecided=None):
     """The releases the monitor fetches for its companies whose releases do not reach the news feed (providers.json scope "earnings":
     official_release_bridge projects only their results releases), from their own newsrooms (never an SEC filing), within
@@ -1027,6 +1069,27 @@ def _retry_due(db, source, saved, reference):
     return checked >= reference - timedelta(days=RETRY_DAYS) or bool(marks & set(PREVIOUS_MARKERS))
 
 
+FRESH_DAYS = 3
+
+
+def prioritized(db, sources, reference):
+    """Dec 19 (owner: the newest releases first): a release dated within FRESH_DAYS that has no result yet comes first, newest first,
+    then the other first writes (newest first), and only then the retries of earlier rejections."""
+    fresh_from = (reference - timedelta(days=FRESH_DAYS)).date().isoformat() if reference else ''
+
+    def published(source):
+        meta = source.get('meta')
+        value = meta.get('publishedOn') if isinstance(meta, dict) else None
+        return value[:10] if isinstance(value, str) else ''
+
+    def rank(source):
+        written = db.execute('SELECT 1 FROM research_note_articles WHERE note_id=? LIMIT 1', (source['id'],)).fetchone() is not None
+        return (0 if not written and published(source) >= fresh_from and published(source) else 1 if not written else 2)
+
+    ordered = sorted(sources, key=published, reverse=True)
+    return sorted(ordered, key=rank)
+
+
 def pending(db, sources, *, write=True, reference=None):
     """The sources with no result for their current text under the current checks, and (with `reference`, the current time) those
     rejected within RETRY_DAYS that have not had their one Dec 18 retry. With `write`, an article written before it carried its
@@ -1110,7 +1173,15 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
     reference = datetime.fromtimestamp(now, timezone.utc)
     with official_research.connect(path) as db:
         schema(db)
-        sources = pending(db, note_sources(db, reference, log=not dry_run), write=not dry_run, reference=reference)
+        if not dry_run:
+            try:
+                added = backfill_note_events(db, reference)
+                if added:
+                    print(json.dumps({'event': 'research-note-backfill', 'perTicker': added}, sort_keys=True), flush=True)
+            except Exception as exc:
+                print(json.dumps({'event': 'research-note-backfill-unavailable', 'error': type(exc).__name__}), flush=True)
+        sources = prioritized(db, pending(db, note_sources(db, reference, log=not dry_run), write=not dry_run, reference=reference),
+                              reference)
         db.commit()
     if not sources:
         return 'idle'
