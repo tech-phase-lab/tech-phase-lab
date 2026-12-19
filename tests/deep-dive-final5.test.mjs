@@ -142,6 +142,15 @@ test('no manual breaks or position fixing in the new section, and the banned wor
   assert.doesNotMatch(draft, /今回比|見通しの上限を/);
 });
 
+test('PC: the section takes the content column like the cards above it, never a narrow fixed column (owner, Dec 19)', () => {
+  const css = fs.readFileSync(new URL('../app/research/companies/deep-dive.module.css', import.meta.url), 'utf8');
+  const dive = css.match(/\n\.dive\{([^}]*)\}/);
+  assert.ok(dive, '.dive rule');
+  assert.doesNotMatch(dive[1], /max-width|(?:^|;)width\s*:/);
+  // the phone layout keeps its own block (one card per row)
+  assert.match(css, /@media\(max-width:600px\)\{\s*\.grid\{grid-template-columns:minmax\(0,1fr\)\}/);
+});
+
 test('hand-written words (deep-dive/authored): the site keeps every part of every file, and only MU reaches members', async () => {
   const { STORED_AUTHORED } = await import('../lib/research/deep-dive-stored.ts');
   const dir = new URL('../lib/research/deep-dive/authored/', import.meta.url);

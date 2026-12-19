@@ -1,6 +1,8 @@
 /* 決算の深掘り, new design (owner, Dec 18; mock-deep-dive-pc.png / mock-deep-dive-phone.png). PRO only, so gold is used here. Text wraps where
    the line is full (no manual breaks, no font shrinking); a figure and its unit are one piece (.keep). Figures use the site's Geist. */
-.dive{max-width:720px;margin:32px 0 8px;color:#eef0f6;font-family:"Noto Sans JP",system-ui,sans-serif;--gold:#d9b56a;--goldLine:#6b5a2e;--muted:#8c98ab;--up:#4fe0a8;--down:#f08a7a}
+/* the section takes the content column like the price card and the news monitor above it (owner, Dec 19: a 720px column left the right
+   third of the PC page empty); on phones the column is the screen less the gutters, as before */
+.dive{margin:32px 0 8px;color:#eef0f6;font-family:"Noto Sans JP",system-ui,sans-serif;--gold:#d9b56a;--goldLine:#6b5a2e;--muted:#8c98ab;--up:#4fe0a8;--down:#f08a7a}
 .top{margin:0 0 14px}
 .titleRow{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
 .titleRow h2{margin:0;font-size:clamp(24px,7vw,30px);line-height:1.25;font-weight:700}

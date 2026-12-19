@@ -45,8 +45,9 @@ ASSETS = (
 # daily bar; issue 2 read the finished bar (59,923.10) as its base. A daily close is used only once its day is over (plus this margin), so the
 # close an issue prints and the base the next issue compares with are the same finished bar.
 SETTLE_SECONDS = 300
-# The covered stocks: the research roster (deep_analysis.ROSTER) less SK hynix, which has no US listing on the provider.
-COVERED = ("MU", "SNDK", "NBIS", "NVDA", "AMD", "AVGO", "ARM", "TSM", "ASML", "MRVL", "ANET", "CRDO", "CRWV", "VRT", "GEV", "DELL", "PLTR",
+# The covered stocks: the owner's 22 companies (deep_analysis.ROSTER), in the owner's order. SK hynix trades in the U.S. as the ADR SKHY
+# (Nasdaq, on the provider since 2026-07-10), so it is counted like the others (owner, Dec 19: 「SKHYで上場してるのになぜかない判定」).
+COVERED = ("MU", "SKHY", "SNDK", "NBIS", "NVDA", "AMD", "AVGO", "ARM", "TSM", "ASML", "MRVL", "ANET", "CRDO", "CRWV", "VRT", "GEV", "DELL", "PLTR",
            "MSFT", "AMZN", "GOOGL", "ORCL")
 # A move is part of the week's story when it passes the series' threshold, or is the largest of its direction for at least a year.
 RECORD_WEEKS = 52
@@ -236,7 +237,7 @@ def compute(issue_date, transport=None, env=None, now=None):
     losers = [item for item in stocks if item["pct"] < 0][:MOVERS]
     gainers = [item for item in reversed(stocks) if item["pct"] > 0][:MOVERS]
     return {"source": SOURCE, "week": {"monday": monday.isoformat(), "friday": friday.isoformat()}, "indices": indices, "assets": assets,
-            "losers": losers, "gainers": gainers, "covered": len(stocks), "fallen": sum(1 for item in stocks if item["pct"] < 0),
+            "stocks": [{"symbol": item["symbol"], "pct": item["pct"]} for item in stocks], "losers": losers, "gainers": gainers, "covered": len(stocks), "fallen": sum(1 for item in stocks if item["pct"] < 0),
             "risen": sum(1 for item in stocks if item["pct"] > 0),
             "missing": sorted(set(COVERED) - {item["symbol"] for item in stocks}), "pending": pending}
 
@@ -334,15 +335,6 @@ def lead_sentence(market):
     return text
 
 
-def headline_sentence(market):
-    items = _first(market)
-    if not items:
-        return ""
-    first = items[0]
-    tail = f"、{first['record']}の{'下げ' if first['pct'] < 0 else '上げ'}" if first["record"] else ""
-    return f"{first['name']}が週間{abs(first['pct']):f}%{'安' if first['pct'] < 0 else '高'}{tail}"
-
-
 def _card(item, label):
     return {"label": label[:40], "value": float(round(item["close"], 2)), "previous": float(round(item["previousClose"], 2)), "outlook": None, "unit": "ドル",
             "outlookUnit": "", "range": (f"{item['record']}の{word(item['pct'])}率" if item.get("record") else f"{_md(item['previousDate'])}→{_md(item['lastDate'])}の終値")[:80],
@@ -403,6 +395,20 @@ def figure_count(text, market):
     return len(pattern.findall(text))
 
 
+# 「SOXXが11.2%上昇し」 -> 「SOXXが上昇し」: a chart's weekly change written as a figure is taken out of a takeaway that says more than the
+# move (owner, Dec 19: 「マイクロンとエヌビディアに関する考察が消えてる」 — a whole takeaway was dropped for one repeated figure).
+MOVE_WORDS = {"上昇": "上昇", "下落": "下落", "高": "上昇", "安": "下落", "上げ": "上げ", "下げ": "下げ"}
+
+
+def strip_figures(text, market):
+    """The copy with each chart figure + its move word (「週間で11.2%上昇」「5.8%の上昇」「10.5%安」) written as the word alone."""
+    figures = chart_figures(market)
+    if not isinstance(text, str) or not figures:
+        return text
+    pattern = re.compile(r"(?:週間で|週間)?[+＋\-−]?(?<![\d.])(?:" + "|".join(re.escape(f) for f in figures) + r")(?![\d])\s*[%％]の?(上昇|下落|上げ|下げ|高|安)")
+    return pattern.sub(lambda match: MOVE_WORDS[match.group(1)], text)
+
+
 def sentences(text):
     return re.findall(r"[^。！？!?]*[。！？!?]+|[^。！？!?]+$", text or "")
 
@@ -451,16 +457,16 @@ def once(text):
     return "".join(out)
 
 
-# The owner's watch list is 22 companies (deep_analysis.ROSTER); SK hynix has no US listing on the provider, so it is never counted.
-NO_US_CLOSE = ("SKHY",)
-WATCHED = len(COVERED) + len(NO_US_CLOSE)
+# The owner's watch list is 22 companies (deep_analysis.ROSTER), all with a U.S. close (SK hynix as SKHY). A company is left out of the
+# count only when the provider has no close for it this week (market["missing"]).
+WATCHED = len(COVERED)
 
 
 def breadth(market):
     """How the watched stocks went this week (owner, Dec 19: one more element; the bars show only the biggest movers): {total: those counted,
-    up, down, watched: the owner's list (22), left: the watched ones not counted, i.e. SK hynix and any stock without this week's close}."""
+    up, down, watched: the owner's list (22), left: the watched ones not counted, i.e. a stock without this week's close}."""
     total = (market or {}).get("covered") or 0
     if not total or "risen" not in market:
         return None
     return {"total": total, "up": market["risen"], "down": market["fallen"], "watched": WATCHED,
-            "left": [*NO_US_CLOSE, *sorted(market.get("missing") or [])]}
+            "left": sorted(market.get("missing") or [])}
