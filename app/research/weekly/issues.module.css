@@ -94,6 +94,13 @@
 .takeaways small{display:block;font-size:12px;letter-spacing:.06em;color:#a99876}
 .takeaways p{margin:2px 0 0;font-size:16px;line-height:1.7;color:#eef2f6;overflow-wrap:anywhere}
 .kind_indicators .icon{color:#7fc8f0;background:#0f1f2b}.kind_market .icon{color:#6fd39b;background:#10261a}
+/* Under the takeaways (owner, Dec 19): how many of the covered stocks rose and fell, one bar split by count. */
+.breadth{margin:14px 0 0;padding:12px 14px;border:1px solid #4a3d20;border-radius:16px;background:#0e121a;min-width:0}
+.breadth figcaption{margin:0 0 8px;font-size:14px;color:#a99876;overflow-wrap:anywhere}
+.breadthBar{display:flex;gap:2px;height:12px;border-radius:999px;overflow:hidden;background:#1a1e28}
+.breadthBar i{display:block;flex-basis:0;min-width:0}.breadthUp{background:#3f9f6b}.breadthFlat{background:#4a5262}.breadthDown{background:#c4575c}
+.breadth p{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 14px;margin:8px 0 0;font-size:14px;color:#a9b3bd}
+.breadth p b{font:600 16px ui-monospace,monospace}
 .compare{display:grid;gap:12px;margin-top:14px}
 .compare figure{margin:0;padding:12px 14px;border:1px solid #4a3d20;border-radius:16px;background:#0b0e14}
 .compare figcaption{margin:0 0 8px;font-size:14px;color:#cfd6df;overflow-wrap:anywhere}
@@ -151,6 +158,13 @@
 .photos figcaption b{order:0;font-size:16px;color:#f4e7c1}
 .photos figcaption span{order:2;flex:1 0 100%;font-size:13px;line-height:1.5;color:#cfd6df;overflow-wrap:anywhere}
 .photos figcaption small{order:1;margin-left:auto;min-width:0;text-align:right;font-size:10.5px;line-height:1.5;color:#7f8994;overflow-wrap:anywhere}.photos figcaption a{color:#a99876}
+/* Phones (owner, Dec 19: 「写真2枚のところ、スマホだと2行になってる」): half a phone's width could not hold the credit or the caption on one
+   line. The photos stand one above the other, each the full width and a little flatter (16:9), so the ticker and the credit share one row and
+   the caption fits on one line, at the same text sizes. */
+@media (max-width:600px){
+  .photos{grid-template-columns:minmax(0,1fr);gap:16px}
+  .photos img{aspect-ratio:16/9}
+}
 /* The owner's view (owner, Nov 15): the issue as readers see it on top; below, the newest draft per date as a card, the older drafts folded into one
    closed line list, then the settings. Every row wraps instead of widening the page (360/390/430px phones). */
 .previewBar{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 12px;margin:0 0 14px;padding:10px 14px;border:1px dashed #5a4a24;border-radius:14px;background:#0d1016;min-width:0}

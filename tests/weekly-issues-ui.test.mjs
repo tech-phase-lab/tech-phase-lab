@@ -210,3 +210,17 @@ test("「今すぐ作る」 has an optional 「直してほしいところ」 li
   const css = read("app/research/weekly/issues.module.css");
   assert.ok(css.includes(".ask input{min-height:44px;width:100%;box-sizing:border-box") && css.includes("font-size:16px"), "fits a phone and does not zoom on focus");
 });
+
+test("the photo pair stands in one column on phones at the same text sizes, and the takeaways carry the week's breadth (owner, Dec 19)", () => {
+  const css = read("app/research/weekly/issues.module.css");
+  const phone = css.slice(css.indexOf("「写真2枚のところ、スマホだと2行になってる」"));
+  assert.match(phone, /@media \(max-width:600px\)\{\s*\.photos\{grid-template-columns:minmax\(0,1fr\);gap:16px\}\s*\.photos img\{aspect-ratio:16\/9\}\s*\}/);
+  assert.ok(!/@media \(max-width:600px\)\{\s*\.photos[^}]*font-size/.test(phone), "no smaller text to make it fit");
+  assert.ok(css.includes(".photos figcaption small{order:1;margin-left:auto;min-width:0;text-align:right;font-size:10.5px"), "the credit keeps its size");
+  const screen = read("app/research/weekly/issues.tsx");
+  const takeaways = screen.slice(screen.indexOf("function BreadthBar"), screen.indexOf("/** Result / forecast / previous"));
+  assert.match(takeaways, /Tech Phase が追う\$\{value\.total\}銘柄の今週/);
+  assert.match(takeaways, /part\.breadth && part\.breadth\.total > 0 \? <BreadthBar/);
+  assert.ok(takeaways.includes("</ol>{breadth}</>") && takeaways.includes("</p>{breadth}</>"), "shown under the cards and under edited lines alike");
+  for (const name of [".breadth{", ".breadthBar{", ".breadthUp{", ".breadthDown{"]) assert.ok(css.includes(name), name);
+});

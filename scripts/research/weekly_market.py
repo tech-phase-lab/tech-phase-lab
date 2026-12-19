@@ -12,6 +12,7 @@ Every figure carries its source and dates, so the owner can check it (the draft'
 
 import json
 import os
+import re
 import urllib.parse
 import urllib.error
 import urllib.request
@@ -236,6 +237,7 @@ def compute(issue_date, transport=None, env=None, now=None):
     gainers = [item for item in reversed(stocks) if item["pct"] > 0][:MOVERS]
     return {"source": SOURCE, "week": {"monday": monday.isoformat(), "friday": friday.isoformat()}, "indices": indices, "assets": assets,
             "losers": losers, "gainers": gainers, "covered": len(stocks), "fallen": sum(1 for item in stocks if item["pct"] < 0),
+            "risen": sum(1 for item in stocks if item["pct"] > 0),
             "missing": sorted(set(COVERED) - {item["symbol"] for item in stocks}), "pending": pending}
 
 
@@ -373,3 +375,85 @@ def mover_bars(market):
 def source(market):
     """The one line for the issue's sources list (owner, Nov 21: no source line on each card)."""
     return {"title": f"{SOURCE}(指数・金・銀・BTC・個別株、{market['week']['friday']}と前週末の終値)", "url": "https://twelvedata.com/"}
+
+
+# ---- the copy above the figures (owner, Dec 19) ------------------------------------------------------------------------------------
+# 「ただ表にしてるだけで同じこと書きすぎ」: 今週のひとこと and 今週の主な結論 repeated the index moves that the bars (今週の騰落率) and the cards
+# (今週の指数と金・銀・BTC) right below already show. The copy may repeat at most MAX_CHART_FIGURES of those figures in all; the rest of it
+# says what the week meant. 「半導体ETFのSOXX、半導体ETFのSMH」 was 「ちょっとくどい」: a label's descriptive part is written once per sentence.
+MAX_CHART_FIGURES = 2
+MARKET_WORDS = ("相場", "株価", "市場", "指数", "買われ", "売られ", "資金")
+UNPROVEN_RECORD = re.compile(r"\d{4}年[^。]{0,6}以来|以降で最大|過去最大")
+
+
+def chart_figures(market):
+    """The weekly changes the issue's market figures show (bars and cards: indices, other markets, the biggest movers), as written in copy."""
+    items = (market or {}).get("indices", []) + (market or {}).get("assets", []) + (market or {}).get("losers", []) + (market or {}).get("gainers", [])
+    return sorted({f"{abs(item['pct']):f}" for item in items if item.get("pct")}, key=len, reverse=True)
+
+
+def figure_count(text, market):
+    """How many times the copy states one of the charts' weekly changes (a figure followed by %, not part of a longer number)."""
+    if not isinstance(text, str) or not text:
+        return 0
+    figures = chart_figures(market)
+    if not figures:
+        return 0
+    pattern = re.compile(r"(?<![\d.])(?:" + "|".join(re.escape(f) for f in figures) + r")(?![\d])\s*[%％]")
+    return len(pattern.findall(text))
+
+
+def sentences(text):
+    return re.findall(r"[^。！？!?]*[。！？!?]+|[^。！？!?]+$", text or "")
+
+
+def within_budget(text, market, budget):
+    """(kept text, dropped sentences): the copy's sentences in order, leaving out each one that would take the copy past `budget` chart figures."""
+    kept, dropped = [], []
+    for sentence in sentences(text):
+        count = figure_count(sentence, market)
+        if count > budget:
+            dropped.append(sentence.strip())
+            continue
+        budget -= count
+        kept.append(sentence)
+    return (text, []) if not dropped else ("".join(kept).strip(), dropped)
+
+
+def in_words(text, market):
+    """Does the copy speak about the week's market (a notable index by name, or market words) without claiming a comparison of its own?"""
+    if not isinstance(text, str) or UNPROVEN_RECORD.search(text):
+        return False
+    names = [alias for item in notable(market) for spec in INDICES if spec["symbol"] == item["symbol"] for alias in spec["aliases"]]
+    return any(word in text for word in (*names, *MARKET_WORDS))
+
+
+LABEL_PREFIXES = tuple(dict.fromkeys(spec["label"][: -len(spec["symbol"])] for spec in INDICES if spec["label"].endswith(spec["symbol"])))
+
+
+def once(text):
+    """「半導体ETFのSOXXは…、半導体ETFのSMHも…」 -> 「半導体ETFのSOXXは…、SMHも…」: within a sentence, a label's descriptive part (半導体ETFの,
+    NASDAQ100に連動する) is kept the first time and dropped before every later symbol (owner, Dec 19: 「ちょっとくどい」)."""
+    if not isinstance(text, str):
+        return text
+    symbols = "|".join(re.escape(spec["symbol"]) for spec in sorted(INDICES, key=lambda spec: -len(spec["symbol"])))
+    out = []
+    for sentence in sentences(text):
+        for prefix in LABEL_PREFIXES:
+            pattern = re.compile(re.escape(prefix) + r"(?=(?:" + symbols + r"))")
+            seen = [0]
+
+            def keep_first(match):
+                seen[0] += 1
+                return match.group(0) if seen[0] == 1 else ""
+            sentence = pattern.sub(keep_first, sentence)
+        out.append(sentence)
+    return "".join(out)
+
+
+def breadth(market):
+    """How the covered stocks went this week: {total, up, down} (owner, Dec 19: one more element; the bars show only the biggest movers)."""
+    total = (market or {}).get("covered") or 0
+    if not total or "risen" not in market:
+        return None
+    return {"total": total, "up": market["risen"], "down": market["fallen"]}

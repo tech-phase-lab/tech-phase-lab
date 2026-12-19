@@ -14,7 +14,7 @@ import { ownerState, type OwnerState } from "./owner-state";
 
 type Section = "summary" | "earnings" | "indicators" | "market" | "schedule";
 type Part = (
-  | { type: "text"; heading: string; body: string; items?: { text: string; kind: "earnings" | "indicators" | "market" }[]; tickers?: string[] }
+  | { type: "text"; heading: string; body: string; items?: { text: string; kind: "earnings" | "indicators" | "market" }[]; tickers?: string[]; breadth?: Breadth }
   | { type: "numbers"; heading: string; cards: WeeklyCard[]; note: string; compare?: { label: string; unit: string; values: { name: string; value: number }[] }[] }
   | { type: "timeline"; heading: string; points: { when: string; event: string; comment: string; tone: "up" | "down" | "flat" }[] }
   | { type: "schedule"; heading: string; items: { date: string; name: string; comment: string; at?: string }[] }
@@ -72,14 +72,28 @@ function KindIcon({ kind }: { kind: "earnings" | "indicators" | "market" }) {
   if (kind === "indicators") return <svg {...common}><path d="M4 18a8 8 0 1 1 16 0M12 18l4-6" /><circle cx="12" cy="18" r="1.2" /></svg>;
   return <svg {...common}><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg>;
 }
+/** How many of the covered stocks rose and fell this week, computed from closing prices (owner, Dec 19: one more element above the figures). */
+type Breadth = { total: number; up: number; down: number };
+function BreadthBar({ value, ja }: { value: Breadth; ja: boolean }) {
+  const flat = Math.max(0, value.total - value.up - value.down);
+  const label = ja ? `上昇${value.up}・下落${value.down}${flat ? `・横ばい${flat}` : ""}` : `${value.up} up, ${value.down} down${flat ? `, ${flat} flat` : ""}`;
+  return <figure className={styles.breadth}>
+    <figcaption>{ja ? `Tech Phase が追う${value.total}銘柄の今週` : `The ${value.total} stocks Tech Phase follows, this week`}</figcaption>
+    <div className={styles.breadthBar} role="img" aria-label={label}>
+      <i className={styles.breadthUp} style={{ flexGrow: value.up }} /><i className={styles.breadthFlat} style={{ flexGrow: flat }} /><i className={styles.breadthDown} style={{ flexGrow: value.down }} />
+    </div>
+    <p aria-hidden="true"><span className={styles.val_up}>{ja ? "上昇" : "Up"} <b>{value.up}</b></span>{flat > 0 && <span>{ja ? "横ばい" : "Flat"} <b>{flat}</b></span>}<span className={styles.val_down}>{ja ? "下落" : "Down"} <b>{value.down}</b></span></p>
+  </figure>;
+}
 /** The takeaway cards: one short sentence each, with the icon of the material it rests on. Falls back to the plain lines when the owner has edited the text. */
 function Takeaways({ part, ja, format }: { part: Extract<Part, { type: "text" }>; ja: boolean; format: Format }) {
   const lines = part.body.split("\n").map(line => line.replace(/^・/, "").trim()).filter(Boolean);
   const items = part.items && part.items.map(item => item.text).join("\n") === lines.join("\n") ? part.items : null;
-  if (!items) return <p className={styles.text}>{format(part.body)}</p>;
-  return <ol className={styles.takeaways}>{items.map((item, index) => <li key={index} className={styles[`kind_${item.kind}`]}>
+  const breadth = part.breadth && part.breadth.total > 0 ? <BreadthBar value={part.breadth} ja={ja} /> : null;
+  if (!items) return <><p className={styles.text}>{format(part.body)}</p>{breadth}</>;
+  return <><ol className={styles.takeaways}>{items.map((item, index) => <li key={index} className={styles[`kind_${item.kind}`]}>
     <span className={styles.icon}><KindIcon kind={item.kind} /></span><div><small>{KIND_LABEL[item.kind][ja ? 0 : 1]}</small><p>{format === plain ? flowing(item.text) : format(item.text)}</p></div>
-  </li>)}</ol>;
+  </li>)}</ol>{breadth}</>;
 }
 /** Result / forecast / previous as short horizontal bars, from zero, one scale per group (the group shares a unit by construction). */
 function Compare({ rows, ja }: { rows: NonNullable<Extract<Part, { type: "numbers" }>["compare"]>; ja: boolean }) {
