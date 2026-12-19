@@ -244,3 +244,11 @@ test("a draft remade for the published week is to review, times in Japan time (o
   assert.ok(!screen.includes('createdAt.slice(5, 16)'), "no UTC clock shown");
   assert.ok(screen.includes("下書きができました"), "says when the draft is ready");
 });
+
+test("the published issue can be opened as a draft and each takeaway card edited (owner, Dec 19)", () => {
+  const screen = read("app/research/weekly/issues.tsx");
+  assert.ok(screen.includes("この号を下書きにして直す"), "a button on the published issue");
+  assert.match(screen, /send\("draft", \{ id: null, date: shown\.date, headline: shown\.headline, lead: shown\.lead, parts: shown\.parts, sources: shown\.sources/, "a new draft with the same content");
+  assert.ok(screen.includes("このカードを外す"), "a card can be removed");
+  assert.match(screen, /body: items\.map\(p => `・\$\{p\.text\}`\)\.join\("\\n"\)/, "the body follows the cards, so they stay cards");
+});
