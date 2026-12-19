@@ -30,8 +30,9 @@ import llm_cost
 CATEGORIES = ('earnings', 'acquisition', 'partnership', 'buyback', 'dividend', 'management', 'capex', 'regulation', 'product')
 # Calls a day this check may use; also never more than a tenth of the shared limit. Dec 18 (owner: 「どんどん記事とってこ」): META's 31
 # and AMZN's 9 newsroom titles waited on this lane, which asked about one title per call (40 calls, 40 titles a day at most). One call
-# now judges up to BATCH_SIZE titles: at most 24 calls (480 titles) a day; a day's new titles take a few calls.
-DAILY_CAP = 24
+# now judges up to BATCH_SIZE titles. Dec 19 (owner: 「とにかく記事を増やして」): 24 calls a day held the lane at 'budget' with titles
+# still waiting (own 31 calls in 24h, 20 waiting); 60 calls (1,200 titles) a day, still a tenth of the shared limit at most.
+DAILY_CAP = 60
 BATCH_SIZE = 20
 # Version of POLICY. A verdict given under an older one is not used and the title is asked again (Dec 18: platform policy, moderation
 # statistics and safety posts are not investor news).
