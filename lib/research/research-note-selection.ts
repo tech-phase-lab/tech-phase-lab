@@ -1,5 +1,6 @@
 import type { ResearchEvent } from "./data";
 import { curatedNotes } from "./research-note-article.ts";
+import { isMarketWideSource } from "./market-wide-sources.ts";
 
 /**
  * Which official announcements the Research Note offers (owner, Dec 2).
@@ -9,16 +10,21 @@ import { curatedNotes } from "./research-note-article.ts";
  * The same rules run in scripts/research/research_note_selection.py, which asks the model only about the items no rule decides
  * (tests/fixtures/research-note-selection.json is shared by both test suites).
  */
-export const noteCategories = ["earnings", "acquisition", "partnership", "buyback", "dividend", "management", "capex", "regulation", "product"] as const;
+export const noteCategories = ["earnings", "acquisition", "partnership", "buyback", "dividend", "management", "capex", "regulation", "product",
+  "monetary", "fiscal", "economic-data"] as const;
+/** Dec 19: the categories of the market-wide official sources (FRB, Treasury, jobs report and CPI; lib/research/market-wide-sources.ts). */
+export const marketWideCategories: readonly NoteCategory[] = ["monetary", "fiscal", "economic-data"];
 export type NoteCategory = typeof noteCategories[number];
 export type NoteVerdict = NoteCategory | "exclude" | null;
 
 /** Lower comes first when a company has more than two announcements on one day (the order of the owner's list). */
-const priority: Record<NoteCategory, number> = { earnings: 0, acquisition: 1, partnership: 2, buyback: 3, dividend: 3, management: 4, capex: 5, regulation: 6, product: 7 };
+const priority: Record<NoteCategory, number> = { earnings: 0, acquisition: 1, partnership: 2, buyback: 3, dividend: 3, management: 4, capex: 5, regulation: 6, product: 7,
+  monetary: 0, fiscal: 0, "economic-data": 0 };
 export const noteCategoryLabel: Record<NoteCategory, { ja: string; en: string }> = {
   earnings: { ja: "決算", en: "Earnings" }, acquisition: { ja: "買収", en: "M&A" }, partnership: { ja: "提携", en: "Partnership" },
   buyback: { ja: "自社株買い", en: "Buyback" }, dividend: { ja: "配当", en: "Dividend" }, management: { ja: "経営陣", en: "Leadership" },
   capex: { ja: "設備投資", en: "Capex" }, regulation: { ja: "規制", en: "Regulation" }, product: { ja: "製品", en: "Product" },
+  monetary: { ja: "金融政策", en: "Monetary policy" }, fiscal: { ja: "財政・国債", en: "Treasury & debt" }, "economic-data": { ja: "経済指標", en: "Economic data" },
 };
 export const MAX_NOTES_PER_COMPANY_DAY = 2;
 
@@ -63,6 +69,12 @@ export function noteCategory(event: ResearchEvent): NoteCategory | null {
   // Only the company's own announcements: third-party posts (x-result-) and outside research are not offered.
   if (event.kind === "external-research" || event.id.startsWith("x-result-")) return null;
   if (event.noteRelevance === "not-relevant") return null;
+  // Dec 19: a market-wide official release (FRB, Treasury, jobs report and CPI) carries the category the monitor gave its source, and
+  // only such a category; the company rules never apply to it.
+  if (isMarketWideSource(event.ticker)) {
+    return (event.id.startsWith("ir-release-") || event.id.startsWith("macro-bls-")) && event.noteRelevance === "relevant"
+      && event.noteCategory && marketWideCategories.includes(event.noteCategory) ? event.noteCategory : null;
+  }
   if (event.id.startsWith("ir-result-")) {
     const verdict = classifyAnnouncement(event.sources[0]?.title ?? "", event.title.en, event.summary.en);
     if (verdict === "exclude") return null;
@@ -74,7 +86,8 @@ export function noteCategory(event: ResearchEvent): NoteCategory | null {
   if (event.id.startsWith("ir-release-")) {
     // Dec 18: a release written before a rule that now excludes it (Meta's moderation statistics) is no longer offered.
     if (event.sources[0]?.title && classifyAnnouncement(event.sources[0].title) === "exclude") return null;
-    return event.noteRelevance === "relevant" && event.noteCategory && noteCategories.includes(event.noteCategory) ? event.noteCategory : null;
+    return event.noteRelevance === "relevant" && event.noteCategory && noteCategories.includes(event.noteCategory)
+      && !marketWideCategories.includes(event.noteCategory) ? event.noteCategory : null;
   }
   // Issuer results tables are earnings; a hand-checked record is offered only with its written note.
   if (event.id.startsWith("ir-flash-") || event.id.startsWith("ir-monthly-")) return "earnings";

@@ -519,7 +519,7 @@ class Dec19OfficialReleaseTests(unittest.TestCase):
     def test_the_companies_covered(self):
         import monitor
         own = sorted(t for t, p in monitor.PROVIDERS.items() if p.get('scope') == 'earnings')
-        self.assertEqual(len(monitor.PROVIDERS), 63)  # Dec 18: 50 and the 11 Research Note-only companies (scope "notes"); Dec 19: Anthropic, OpenAI
+        self.assertEqual(len(monitor.PROVIDERS), 65)  # Dec 18: 50 and the 11 Research Note-only companies (scope "notes"); Dec 19: Anthropic, OpenAI, FRB, Treasury
         self.assertIn('ORCL', own)
         self.assertNotIn('MU', own)
 

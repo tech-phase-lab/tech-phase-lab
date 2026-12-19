@@ -3496,7 +3496,7 @@ class IntakeTests(unittest.TestCase):
         self.assertEqual(self.db.execute("SELECT count(*) FROM sources").fetchone()[0], count)
 
     def test_all_registered_sources_are_scoped_to_their_official_hosts(self):
-        self.assertEqual(len(m.PROVIDERS), 63)  # Dec 18: 50 and the 11 Research Note-only companies; Dec 19: Anthropic, OpenAI
+        self.assertEqual(len(m.PROVIDERS), 65)  # Dec 18: 50 and the 11 Research Note-only companies; Dec 19: Anthropic, OpenAI, FRB, Treasury
         for ticker, p in m.PROVIDERS.items():
             self.assertEqual(m.safe_url(p["indexUrl"], ticker), p["indexUrl"])
             if p.get("monitorUrl"):
@@ -3543,14 +3543,15 @@ class IntakeTests(unittest.TestCase):
         # became an SEC filer with its Nasdaq ADR listing (CIK 0002120882, Form
         # 6-K); its newsroom's terms forbid automated access, so EDGAR is now
         # its only monitored route for results.
-        self.assertEqual(len(m.PROVIDERS), 63)  # Dec 18: 50 and the 11 Research Note-only companies; Dec 19: Anthropic, OpenAI
+        self.assertEqual(len(m.PROVIDERS), 65)  # Dec 18: 50 and the 11 Research Note-only companies; Dec 19: Anthropic, OpenAI, FRB, Treasury
         # Dec 19: OpenAI is not listed and files nothing with the SEC; its own news feed is its only route (Research Note only).
+        # The Federal Reserve and the Treasury (market-wide Research Note sources) are read from their own official sites.
         self.assertEqual(
             {ticker for ticker in m.PROVIDERS if not any(
                 source.get("format") == "sec-json"
                 for source in m.monitoring_sources(ticker)
             )},
-            {"OPENAI"},
+            {"OPENAI", "MACRO-FED", "MACRO-UST"},
         )
         for ticker, provider in m.PROVIDERS.items():
             sec_sources = [
