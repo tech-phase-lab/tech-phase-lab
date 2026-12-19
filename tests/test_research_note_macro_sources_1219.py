@@ -222,5 +222,42 @@ class CollectionTests(unittest.TestCase):
         self.assertTrue(test('ir-release-2', {'ticker': 'MACRO-UST', 'sourceTitle': 'Treasury Sanctions a Network'}))
 
 
+class OldFedReleaseTests(unittest.TestCase):
+    """Dec 19: the FOMC calendar links past years' statements and minutes with no date. ir-release-3149, the Nov 1, 2023 statement,
+    was written and served as a Dec 19, 2026 article. A release's own date decides; an old one is not offered and is withdrawn."""
+    setUp = CollectionTests.setUp
+    add = CollectionTests.add
+
+    def test_an_old_statement_or_minutes_is_not_offered_and_a_recent_one_keeps_its_own_date(self):
+        old_statement = FED + '/newsevents/pressreleases/monetary20231101a.htm'
+        old_minutes = FED + '/monetarypolicy/fomcminutes20250917.htm'
+        new_minutes = FED + '/monetarypolicy/fomcminutes20261028.htm'
+        with research.connect(self.path) as db:
+            self.add(db, 'MACRO-FED', old_statement, 'Federal Reserve issues FOMC statement', STATEMENT, published_on=None)
+            self.add(db, 'MACRO-FED', old_minutes, 'HTML', MINUTES, published_on=None)
+            self.add(db, 'MACRO-FED', new_minutes, 'HTML', MINUTES + '\nLast Update:\n   November 20, 2026\n', published_on=None)
+            found = article.collected_releases(db, self.reference)
+        self.assertEqual([s['url'] for s in found], [new_minutes])
+        self.assertEqual((found[0]['meta']['publishedOn'], found[0]['meta']['dateBasis']), ('2026-11-20', 'publication'))
+
+    def test_release_dates(self):
+        self.assertEqual(article.fed_release_date(FED + '/newsevents/pressreleases/monetary20231101a.htm', ''), '2023-11-01')
+        self.assertEqual(article.fed_release_date(FED + '/monetarypolicy/fomcminutes20261028.htm', 'Last Update:\n November 18, 2026'),
+                         '2026-11-18')
+        self.assertIsNone(article.fed_release_date(FED + '/monetarypolicy/fomcminutes20261028.htm', 'no date here'))
+        self.assertIsNone(article.fed_release_date('https://home.treasury.gov/news/press-releases/sb0712/', ''))
+
+    def test_the_served_2023_statement_is_withdrawn_and_a_current_one_is_not(self):
+        with research.connect(self.path) as db:
+            test = article.withdrawn(db)
+        title = 'Federal Reserve issues FOMC statement'
+        self.assertTrue(test('ir-release-3149', {'ticker': 'MACRO-FED', 'sourceTitle': title, 'publishedOn': '2026-12-19',
+                                                 'url': FED + '/newsevents/pressreleases/monetary20231101a.htm'}))
+        self.assertFalse(test('ir-release-9', {'ticker': 'MACRO-FED', 'sourceTitle': title, 'publishedOn': '2026-12-19',
+                                               'url': FED + '/newsevents/pressreleases/monetary20261209a.htm'}))
+        self.assertTrue(test('ir-release-10', {'ticker': 'MACRO-FED', 'sourceTitle': 'Minutes of the Federal Open Market Committee, July 29-30, 2025',
+                                               'publishedOn': '2026-12-19', 'url': FED + '/monetarypolicy/fomcminutes20250730.htm'}))
+
+
 if __name__ == '__main__':
     unittest.main()

@@ -942,6 +942,13 @@ def collected_releases(db, reference, stats=None, undecided=None):
             continue
         count['afterBody'] += 1
         published_on = row['published_on']
+        if not published_on and row['ticker'] == 'MACRO-FED':
+            # Dec 19 (a 2023 FOMC statement was served as a Dec 19 article): the FOMC calendar links past years' statements and
+            # minutes with no date; the date comes from the release itself (fed_release_date), and one it cannot date is too old
+            # when its address (the meeting) is.
+            published_on = fed_release_date(url, body)
+            if published_on is None and fed_meeting_too_old(url, since):
+                continue
         if published_on and not since[:10] <= published_on[:10] <= reference.date().isoformat():
             continue
         if not published_on and release_freshness.is_stale(reference, url=url, max_age=timedelta(days=NOTE_WINDOW_DAYS)):
@@ -985,6 +992,47 @@ FED_PAGE_TITLE = re.compile(r'^Federal Reserve Board - (.{8,200})$', re.M)
 FED_MINUTES = re.compile(r'Minutes of the Federal Open Market Committee\s+([A-Z][a-z]+ \d{1,2}(?:\s*[-–]\s*(?:[A-Z][a-z]+ )?\d{1,2})?, 20\d{2})')
 FED_STATEMENT = re.compile(r'^https://www\.federalreserve\.gov/newsevents/pressreleases/monetary(20\d{6})a\.htm$')
 GENERIC_TITLES = {'html', 'pdf', 'press release', 'read more'}
+FED_MINUTES_URL = re.compile(r'^https://www\.federalreserve\.gov/monetarypolicy/fomcminutes(20\d{6})\.htm$')
+FED_LAST_UPDATE = re.compile(r'Last Update:\s*([A-Z][a-z]+ \d{1,2}, 20\d{2})')
+# The minutes come out about three weeks after the meeting their address names; a meeting this much older than the window cannot
+# have minutes released inside it.
+FED_MINUTES_LAG = timedelta(days=35)
+
+
+def _url_day(match):
+    try:
+        return datetime.strptime(match.group(1), '%Y%m%d').date()
+    except ValueError:
+        return None
+
+
+def fed_release_date(url, body):
+    """The day an FRB release came out, from the release itself ('YYYY-MM-DD'), or None: a press release's address carries its day
+    (monetary20231101a.htm, no separators, so release_freshness.url_date does not read it); the minutes page states its own
+    'Last Update' (its address is the meeting's day, not the release's)."""
+    statement = FED_STATEMENT.match(url or '')
+    if statement:
+        day = _url_day(statement)
+        return day.isoformat() if day else None
+    minutes = FED_MINUTES_URL.match(url or '')
+    if minutes:
+        meeting = _url_day(minutes)
+        stated = FED_LAST_UPDATE.search(body or '')
+        if meeting and stated:
+            try:
+                day = datetime.strptime(' '.join(stated.group(1).split()), '%B %d, %Y').date()
+            except ValueError:
+                return None
+            if day >= meeting:
+                return day.isoformat()
+    return None
+
+
+def fed_meeting_too_old(url, since):
+    """An FOMC minutes page whose meeting is more than FED_MINUTES_LAG before the window starts."""
+    minutes = FED_MINUTES_URL.match(url or '')
+    meeting = _url_day(minutes) if minutes else None
+    return bool(meeting) and meeting < (datetime.fromisoformat(since) - FED_MINUTES_LAG).date()
 
 
 def macro_title(ticker, url, title, body):
@@ -1547,6 +1595,25 @@ def saved_only_view(db, limit=SAVED_ONLY_LIMIT):
     return public_view(db, limit, earnings=True)
 
 
+def fed_out_of_window(meta):
+    """Dec 19: an FRB article written before fed_release_date existed, for a release that came out more than NOTE_WINDOW_DAYS before
+    the day it was shown under (ir-release-3149, the Nov 1, 2023 FOMC statement shown as Dec 19, 2026)."""
+    url, shown = meta.get('url'), meta.get('publishedOn')
+    if not isinstance(url, str) or not isinstance(shown, str):
+        return False
+    try:
+        shown_day = datetime.fromisoformat(shown[:10]).date()
+    except ValueError:
+        return False
+    statement = FED_STATEMENT.match(url)
+    if statement:
+        day = _url_day(statement)
+        return bool(day) and day < shown_day - timedelta(days=NOTE_WINDOW_DAYS)
+    minutes = FED_MINUTES_URL.match(url)
+    meeting = _url_day(minutes) if minutes else None
+    return bool(meeting) and meeting < shown_day - timedelta(days=NOTE_WINDOW_DAYS) - FED_MINUTES_LAG
+
+
 def withdrawn(db):
     """A test (note id, stored meta) -> True for an article no longer offered: its source title is now excluded by the selection rules,
     or (a release of the other collected companies) the relevance verdict under the current policy says not relevant (Dec 18: Meta's
@@ -1566,6 +1633,8 @@ def withdrawn(db):
         if not isinstance(title, str) or not title.strip():
             return False
         ticker = value.get('ticker')
+        if ticker == 'MACRO-FED' and fed_out_of_window(value):
+            return True
         if research_note_selection.is_macro(ticker):
             # A market-wide release is judged by its own rules (the company rules would drop e.g. "Minutes ... Committee").
             if research_note_selection.classify_macro(ticker, title) == 'exclude':
