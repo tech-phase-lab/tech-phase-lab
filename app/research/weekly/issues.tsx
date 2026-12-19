@@ -232,7 +232,9 @@ function Photos({ tickers, ja }: { tickers?: string[]; ja: boolean }) {
     {/* eslint-disable-next-line @next/next/no-img-element -- small static files with fixed credits; no image optimisation needed */}
     <img src={photo.url} alt={ja ? photo.caption.ja : photo.caption.en} loading="lazy" decoding="async" />
     <figcaption><b>{ticker}</b><span>{ja ? flowing(photo.caption.ja) : photo.caption.en}</span>
-      <small>{ja ? "写真" : "Photo"}: <a href={photo.source} target="_blank" rel="noreferrer">{photo.credit}</a> / {photo.licenseUrl ? <a href={photo.licenseUrl} target="_blank" rel="noreferrer">{photo.license}</a> : photo.license}{photo.modified ? (ja ? "（一部を切り抜き）" : " (cropped)") : ""}</small></figcaption>
+      {/* Owner, Dec 19 (「写真:ってそんなに長く書く必要ある？…後半のCCとか削れるなら削りたい」): the author only, linked to the photo's own page,
+          which states its license (CC BY / BY-SA 4.0 allow the license to be given by such a link); a crop is still said. */}
+      <small>{ja ? "写真" : "Photo"}: <a href={photo.source} target="_blank" rel="noreferrer" title={photo.license}>{photo.credit}</a>{photo.modified ? (ja ? "（切り抜き）" : " (cropped)") : ""}</small></figcaption>
   </figure>)}</div>;
 }
 function Body({ part, ja, format }: { part: Part; ja: boolean; format: Format }) {
