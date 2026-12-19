@@ -389,7 +389,7 @@ function GenerateNow({ generation, onWatch }: { generation: OwnerState["generati
   // Owner, Dec 19 (「新しく作る⇒確認⇒確認⇒確認ってアホなん？」): one question only. It says everything the later ones said (cost, that what is
   // there stays, that the new draft is not published by itself), and the request goes with confirm, so no 「すでにあります」 step follows.
   const makeNow = async () => {
-    if (!window.confirm("AIで下書きを1つ作ります（AIの利用料金1回分）。いまある下書き・号はそのまま残り、新しい下書きは自動では公開されません。作りますか?")) return;
+    if (!window.confirm("新しく下書きを作りますか?")) return;
     setBusy(true);
     await request(true);
   };

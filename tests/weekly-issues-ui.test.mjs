@@ -163,10 +163,10 @@ test("both owner accounts keep full access to the weekly issue and its drafts (N
   assert.match(server, /ownerMode \? "pro"/, "an owner account in owner mode reads as PRO");
 });
 
-test("making another draft by hand asks first and says it costs money; nothing else asks the AI again (Nov 15)", () => {
+test("making another draft by hand asks first; nothing else asks the AI again (Nov 15; Dec 19: just 「新しく下書きを作りますか?」)", () => {
   const screen = read("app/research/weekly/issues.tsx");
   const make = screen.slice(screen.indexOf("const makeNow"), screen.indexOf("const toggle = async"));
-  assert.match(make, /window\.confirm\("[^"]*料金[^"]*"\)\) return;\s*setBusy\(true\)/, "the cost confirm comes before the request");
+  assert.match(make, /window\.confirm\("新しく下書きを作りますか\?"\)\) return;\s*setBusy\(true\)/, "one short question before the request");
   assert.equal((screen.match(/send\("generate"/g) ?? []).length, 1, "only the owner's button asks for a new draft");
 });
 test("「今すぐ下書きを作る」 asks once only (owner, Dec 19: 「新しく作る⇒確認⇒確認⇒確認ってアホなん？」)", () => {
