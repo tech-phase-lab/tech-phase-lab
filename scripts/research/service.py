@@ -6001,6 +6001,20 @@ def start_weekly_fixes(db_path, env=os.environ):
     return thread
 
 
+def start_weekly_fix_1219(db_path):
+    """The owner's Dec 19 fix to the published 12/19 issue (apply_weekly_fix_1219.py): once at start, only while the old lead is there."""
+    def work():
+        try:
+            import apply_weekly_fix_1219
+            apply_weekly_fix_1219.run(db_path, log=lambda line: print(line, flush=True))
+        except Exception as error:  # noqa: BLE001 - never stops the monitor
+            print(json.dumps({"event": "WEEKLY_FIX_1219", "state": "FAILED", "error": type(error).__name__}), flush=True)
+
+    thread = threading.Thread(target=work, name="weekly-fix-1219", daemon=True)
+    thread.start()
+    return thread
+
+
 def start_weekly_style(db_path, env=os.environ):
     """One-off 週刊 Tech Phase PRO wording fix (apply_weekly_style_1213.py: names without brackets), run once at start only when
     WEEKLY_STYLE_1213 is "dry-run" or "apply" (set by hand on the service). In its own thread; errors are logged, never raised."""
@@ -6047,6 +6061,7 @@ def main():
     start_translation_fixes(db_path)
     start_weekly_fixes(db_path)
     start_weekly_style(db_path)
+    start_weekly_fix_1219(db_path)
     print(json.dumps({"event": "listening", "host": host, "port": port}), flush=True)
     try:
         if streaming:
