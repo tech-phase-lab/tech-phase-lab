@@ -1871,6 +1871,11 @@ def feed_links(body, ticker, content_type="application/rss+xml", source_url=None
     atom = "{http://www.w3.org/2005/Atom}"
     content = "{http://purl.org/rss/1.0/modules/content/}"
     entries = root.findall("./channel/item") + root.findall(atom + "entry")
+    # Dec 19: OpenAI's news feed lists every post since 2015 (about 1,500); a provider's feedItemLimit keeps its newest N (the feed is
+    # newest first), so adding it never queues years of pages.
+    item_limit = PROVIDERS.get(ticker, {}).get("feedItemLimit")
+    if isinstance(item_limit, int) and item_limit > 0:
+        entries = entries[:item_limit]
     links = {}
     for item in entries:
         url = item.findtext("link")
