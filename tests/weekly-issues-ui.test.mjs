@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-const { cardBadge, formatNumber, barHeights, scheduleDate, scheduleDay, easternDate, groupNotes, arrangeDrafts, moveWidths, signedPercent } = await import("../lib/research/weekly-format.ts");
+const { cardBadge, formatNumber, barHeights, scheduleDate, scheduleDay, easternDate, groupNotes, arrangeDrafts, moveWidths, signedPercent, jstStamp } = await import("../lib/research/weekly-format.ts");
 const { isOwnerAccount, OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } = await import("../lib/membership/entitlements.ts");
 const card = over => ({ label: "a", value: null, outlook: null, previous: null, unit: "", outlookUnit: "", range: "", delta: null, ...over });
 
@@ -138,7 +138,7 @@ test("the owner's drafts: the newest per date stays a card, older or superseded 
 
 test("the owner reads the issue on top and manages drafts below; readers see no draft (Nov 15)", () => {
   const screen = read("app/research/weekly/issues.tsx");
-  for (const text of ["過去の下書き（{older.length}件）", "確認待ちの下書き", "毎週土曜に下書きを自動で作る", "arrangeDrafts(drafts, latestPublished)", "上で読者の見え方を確認", "読者にはまだ見えません", "削除"]) assert.ok(screen.includes(text), text);
+  for (const text of ["過去の下書き（{older.length}件）", "確認待ちの下書き", "毎週土曜に下書きを自動で作る", "arrangeDrafts(drafts, latestPublished, publishedAt)", "上で読者の見え方を確認", "読者にはまだ見えません", "削除"]) assert.ok(screen.includes(text), text);
   const panel = screen.slice(screen.indexOf("function OwnerPanel"), screen.indexOf("export default function WeeklyIssues"));
   assert.ok(panel.indexOf("確認待ちの下書き") < panel.indexOf("過去の下書き") && panel.indexOf("過去の下書き") < panel.indexOf("毎週土曜に下書きを自動で作る"), "cards, then the fold, then the settings");
   assert.match(panel, /<details className=\{styles\.oldDrafts\}>/, "the old drafts fold is closed by default");
@@ -163,11 +163,17 @@ test("both owner accounts keep full access to the weekly issue and its drafts (N
   assert.match(server, /ownerMode \? "pro"/, "an owner account in owner mode reads as PRO");
 });
 
-test("making another draft by hand asks first and says it costs money; nothing else asks the AI again (Nov 15)", () => {
+test("making another draft by hand asks first; nothing else asks the AI again (Nov 15; Dec 19: just 「新しく下書きを作りますか?」)", () => {
   const screen = read("app/research/weekly/issues.tsx");
   const make = screen.slice(screen.indexOf("const makeNow"), screen.indexOf("const toggle = async"));
-  assert.match(make, /window\.confirm\("[^"]*料金[^"]*"\)\) return;\s*setBusy\(true\)/, "the cost confirm comes before the request");
+  assert.match(make, /window\.confirm\("新しく下書きを作りますか\?"\)\) return;\s*setBusy\(true\)/, "one short question before the request");
   assert.equal((screen.match(/send\("generate"/g) ?? []).length, 1, "only the owner's button asks for a new draft");
+});
+test("「今すぐ下書きを作る」 asks once only (owner, Dec 19: 「新しく作る⇒確認⇒確認⇒確認ってアホなん？」)", () => {
+  const screen = read("app/research/weekly/issues.tsx");
+  const make = screen.slice(screen.indexOf("const makeNow"), screen.indexOf("const makeAnyway"));
+  assert.equal((make.match(/window\.confirm\(/g) ?? []).length, 1, "one question");
+  assert.match(make, /await request\(true\)/, "sent with confirm, so the 「すでにあります」 step and its second question never come");
 });
 
 test("prices keep two decimals and the week's moves are drawn around zero (owner, Nov 21)", () => {
@@ -224,4 +230,25 @@ test("the photo pair stands in one column on phones at the same text sizes, and 
   assert.match(takeaways, /part\.breadth && part\.breadth\.total > 0 \? <BreadthBar/);
   assert.ok(takeaways.includes("</ol>{breadth}</>") && takeaways.includes("</p>{breadth}</>"), "shown under the cards and under edited lines alike");
   for (const name of [".breadth{", ".breadthBar{", ".breadthUp{", ".breadthDown{"]) assert.ok(css.includes(name), name);
+});
+
+test("a draft remade for the published week is to review, times in Japan time (owner, Dec 19)", () => {
+  const drafts = [{ id: "old", date: "2026-12-19", createdAt: "2026-12-19T00:10:00Z" }, { id: "new", date: "2026-12-19", createdAt: "2026-12-19T06:44:00Z" }];
+  const { current, older } = arrangeDrafts(drafts, "2026-12-19", "2026-12-19T01:00:00Z");
+  assert.deepEqual(current.map(d => d.id), ["new"], "made after the published issue: to review");
+  assert.deepEqual(older.map(d => d.id), ["old"]);
+  assert.deepEqual(arrangeDrafts(drafts, "2026-12-19").current, [], "without the publish time, as before");
+  assert.equal(jstStamp("2026-12-19T06:44:00Z"), "12/19 15:44");
+  assert.equal(jstStamp("2026-12-31T16:05:00Z"), "1/1 01:05");
+  const screen = read("app/research/weekly/issues.tsx");
+  assert.ok(!screen.includes('createdAt.slice(5, 16)'), "no UTC clock shown");
+  assert.ok(screen.includes("下書きができました"), "says when the draft is ready");
+});
+
+test("the published issue can be opened as a draft and each takeaway card edited (owner, Dec 19)", () => {
+  const screen = read("app/research/weekly/issues.tsx");
+  assert.ok(screen.includes("この号を下書きにして直す"), "a button on the published issue");
+  assert.match(screen, /send\("draft", \{ id: null, date: shown\.date, headline: shown\.headline, lead: shown\.lead, parts: shown\.parts, sources: shown\.sources/, "a new draft with the same content");
+  assert.ok(screen.includes("このカードを外す"), "a card can be removed");
+  assert.match(screen, /body: items\.map\(p => `・\$\{p\.text\}`\)\.join\("\\n"\)/, "the body follows the cards, so they stay cards");
 });

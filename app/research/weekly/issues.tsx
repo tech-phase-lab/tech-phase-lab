@@ -6,7 +6,7 @@ import { useResearchLanguage } from "../use-research-language";
 import { useMemberSettled, useOwnerMode } from "../member-display-provider";
 import { useIdentityRefresh } from "../identity-provider";
 import WeeklyDraftWriter, { WeeklyDraftWriterSlot } from "./draft-writer";
-import { arrangeDrafts, barHeights, cardBadge, fiscalLabel, formatNumber, groupNotes, moveWidths, scheduleDate, scheduleDay, shortDate, signedPercent, type WeeklyCard } from "@/lib/research/weekly-format";
+import { arrangeDrafts, jstStamp, barHeights, cardBadge, fiscalLabel, formatNumber, groupNotes, moveWidths, scheduleDate, scheduleDay, shortDate, signedPercent, type WeeklyCard } from "@/lib/research/weekly-format";
 import { companyPhotos } from "@/lib/research/company-photos";
 import { keepTail, prose } from "../../keep-tail";
 import styles from "./issues.module.css";
@@ -308,7 +308,11 @@ function Draft({ draft, onDone, onPreview }: { draft: Issue; onDone: (message: s
     {value.parts.map((part, index) => <fieldset key={index} className={styles.editPart}>
       <legend>{index + 1}. {part.type === "highlight" ? "大きな一文" : part.type === "numbers" ? "数字(数字は直せません)" : part.type}</legend>
       {part.type !== "highlight" && <Field label="見出し" value={part.heading} onChange={heading => setPart(index, { heading })} />}
-      {part.type === "text" && <Field label="本文" value={part.body} long onChange={body => setPart(index, { body })} />}
+      {/* Owner, Dec 19: 今週の主な結論 is a list of cards; each card is edited (or removed) on its own, and the body follows the cards so they stay cards. */}
+      {part.type === "text" && part.items && part.items.length > 0 ? part.items.map((item, at) => <div key={at} className={styles.pair}>
+        <Field label={`カード${at + 1}`} value={item.text} long onChange={text => { const items = part.items!.map((p, i) => (i === at ? { ...p, text } : p)); setPart(index, { items, body: items.map(p => `・${p.text}`).join("\n") }); }} />
+        <button type="button" className={styles.remove} onClick={() => { const items = part.items!.filter((_, i) => i !== at); setPart(index, { items, body: items.map(p => `・${p.text}`).join("\n") }); }}>このカードを外す</button>
+      </div>) : part.type === "text" && <Field label="本文" value={part.body} long onChange={body => setPart(index, { body })} />}
       {part.type === "highlight" && <Field label="文" value={part.text} onChange={text => setPart(index, { text })} />}
       {part.type === "numbers" && <Field label="補足" value={part.note} onChange={note => setPart(index, { note })} />}
       {part.type === "chart" && <Field label="補足" value={part.note} onChange={note => setPart(index, { note })} />}
@@ -386,10 +390,12 @@ function GenerateNow({ generation, onWatch }: { generation: OwnerState["generati
     onWatch();
   };
   // Owner, Nov 15 (cost): the Saturday run is the only automatic one; another draft costs one more AI request, so it is asked first.
+  // Owner, Dec 19 (「新しく作る⇒確認⇒確認⇒確認ってアホなん？」): one question only. It says everything the later ones said (cost, that what is
+  // there stays, that the new draft is not published by itself), and the request goes with confirm, so no 「すでにあります」 step follows.
   const makeNow = async () => {
-    if (!window.confirm("AIに下書きをもう1つ作らせます。AIの利用料金(1回分)がかかります。よろしいですか?")) return;
+    if (!window.confirm("新しく下書きを作りますか?")) return;
     setBusy(true);
-    await request(false);
+    await request(true);
   };
   // Asked again, with what is there in view: the new draft is added next to it; nothing existing is changed or published.
   const makeAnyway = async () => {
@@ -401,7 +407,7 @@ function GenerateNow({ generation, onWatch }: { generation: OwnerState["generati
     <button type="button" disabled={busy || generation.running || !generation.configured} onClick={() => void makeNow()}>{generation.running ? "作っています…(数分かかります)" : "今すぐ下書きを作る"}</button>
     {found && <div className={styles.exists} role="alert">
       <p><b>{shortDate(found.date)}号は、すでにあります。</b>まだ何も作っていません。下の一覧で内容を確認できます。</p>
-      <ul>{found.existing.map(item => <li key={item.id}><span>{item.status === "published" ? `公開中 · 第${item.number}号` : "下書き"}</span><b>{item.headline}</b>{item.createdAt && <small>{item.createdAt.slice(5, 16).replace("-", "/").replace("T", " ")}作成</small>}</li>)}</ul>
+      <ul>{found.existing.map(item => <li key={item.id}><span>{item.status === "published" ? `公開中 · 第${item.number}号` : "下書き"}</span><b>{item.headline}</b>{item.createdAt && <small>{jstStamp(item.createdAt)}作成</small>}</li>)}</ul>
       <div className={styles.actions}>
         <button type="button" disabled={busy} onClick={() => setFound(null)}>作らない</button>
         <button type="button" disabled={busy} onClick={() => void makeAnyway()}>それでも新しく作る</button>
@@ -430,7 +436,7 @@ function OldDraft({ draft, onChanged, onPreview }: { draft: Issue; onChanged: (m
     setBusy(false);
     if (!result.ok) setError("消せませんでした。"); else onChanged("古い下書きを消しました");
   };
-  return <li><span><b>{draft.headline}</b><small>{shortDate(draft.date)}{draft.createdAt ? ` · ${draft.createdAt.slice(5, 16).replace("-", "/").replace("T", " ")}作成` : ""}</small></span>
+  return <li><span><b>{draft.headline}</b><small>{shortDate(draft.date)}{draft.createdAt ? ` · ${jstStamp(draft.createdAt)}作成` : ""}</small></span>
     <span className={styles.oldActions}>
       <button type="button" disabled={busy} onClick={() => onPreview(draft)}>見る</button>
       <button type="button" disabled={busy} onClick={() => void bringBack()}>この版に戻す</button>
@@ -439,10 +445,10 @@ function OldDraft({ draft, onChanged, onPreview }: { draft: Issue; onChanged: (m
     {error && <p role="alert" className={styles.error}>{error}</p>}</li>;
 }
 
-function OwnerPanel({ owner, onChanged, shown, latestPublished, onPreview }: { owner: OwnerState; onChanged: (message: string) => void; shown: Issue | null; latestPublished: string | null; onPreview: (issue: Issue) => void }) {
+function OwnerPanel({ owner, onChanged, shown, latestPublished, publishedAt = null, onPreview }: { owner: OwnerState; onChanged: (message: string) => void; shown: Issue | null; latestPublished: string | null; publishedAt?: string | null; onPreview: (issue: Issue) => void }) {
   const { drafts, archive = [], autoPublish, generateEnabled, generateHour } = owner;
   const [busy, setBusy] = useState(false), [error, setError] = useState("");
-  const { current, older } = arrangeDrafts(drafts, latestPublished);
+  const { current, older } = arrangeDrafts(drafts, latestPublished, publishedAt);
   const toggleGenerate = async () => { setBusy(true); const result = await send("settings", { generateEnabled: !generateEnabled }); setBusy(false); if (!result.ok) setError("切り替えられませんでした。"); else onChanged(!generateEnabled ? "毎週の自動作成をオンにしました" : "毎週の自動作成をオフにしました"); };
   const changeHour = async (hour: number) => { setBusy(true); const result = await send("settings", { generateHour: hour }); setBusy(false); if (!result.ok) setError("時刻を変えられませんでした。"); else onChanged("作る時刻を変えました"); };
   const toggle = async () => { setBusy(true); const result = await send("settings", { autoPublish: !autoPublish }); setBusy(false); if (!result.ok) setError("切り替えられませんでした。"); else onChanged(!autoPublish ? "確認なしで公開に切り替えました" : "公開前に確認する設定に戻しました"); };
@@ -451,9 +457,19 @@ function OwnerPanel({ owner, onChanged, shown, latestPublished, onPreview }: { o
     setBusy(true); const result = await send("delete", { id: shown.id }); setBusy(false);
     if (!result.ok) setError("消せませんでした。"); else onChanged("消しました");
   };
+  // Owner, Dec 19 (「今の号の良い部分は残して、上の2か所だけ直す」): the published issue opened as a new draft with the same content, to be fixed
+  // by hand and published in its place. No AI request; nothing is published until 公開 is pressed.
+  const copyShown = async () => {
+    if (!shown) return;
+    setBusy(true); setError("");
+    const result = await send("draft", { id: null, date: shown.date, headline: shown.headline, lead: shown.lead, parts: shown.parts, sources: shown.sources, notes: [] });
+    setBusy(false);
+    if (!result.ok) setError("下書きにできませんでした。"); else onChanged("この号を下書きにしました。下の「確認待ちの下書き」で直せます");
+  };
   // Owner, Nov 15: the issue is read at the top; below it, the drafts to review (the newest per date only), the old ones folded, then the settings.
   return <section className={styles.owner} aria-label="運営者">
     <h2>運営者 · 下書きの管理</h2>
+    {shown && <div className={styles.actions}><button type="button" disabled={busy} onClick={() => void copyShown()}>この号を下書きにして直す</button></div>}
     <h3 className={styles.ownerHeading}>確認待ちの下書き</h3>
     {current.length === 0 ? <p className={styles.empty}>確認待ちの下書きはありません。</p> : current.map(draft => <Draft key={draft.id} draft={draft} onDone={onChanged} onPreview={onPreview} />)}
     {older.length > 0 && <details className={styles.oldDrafts}>
@@ -536,11 +552,18 @@ export default function WeeklyIssues({ initial, initialOwner, standby = false }:
     window.setTimeout(() => window.clearInterval(timer), 6 * 60 * 1000);
   };
   const changed = (text: string) => { setMessage(text); setNumber(null); setPreview(null); setRevision(value => value + 1); };
+  // Owner, Dec 19 (「作っていますのあと出来ましたも何もない」): when a draft being made finishes, say so (or say it failed).
+  const running = owner?.generation.running ?? false, [wasRunning, setWasRunning] = useState(false);
+  if (running !== wasRunning) {
+    setWasRunning(running);
+    if (wasRunning && !running) setMessage(owner?.generation.lastOk === false ? `下書きを作れませんでした（${owner.generation.lastError || "原因不明"}）` : "下書きができました。下の「確認待ちの下書き」に出ています");
+  }
   const ja = lang === "ja";
   // The owner reads the issue at the top as readers will see it: the draft picked for review, else the published issue, else (nothing published
   // yet) the newest draft to review. Members never see a draft.
   const latestPublished = list.find(item => item.number === latest)?.date ?? (issue && issue.number === latest ? issue.date : null);
-  const reviewing = ownerView && owner ? preview ?? (issue ? null : arrangeDrafts(owner.drafts, latestPublished).current[0] ?? null) : null;
+  const publishedAt = issue && issue.number === latest ? issue.updatedAt ?? null : null;
+  const reviewing = ownerView && owner ? preview ?? (issue ? null : arrangeDrafts(owner.drafts, latestPublished, publishedAt).current[0] ?? null) : null;
   const showPreview = (draft: Issue) => { setPreview(draft); window.scrollTo({ top: 0, behavior: "smooth" }); };
   // Owner, Nov 21: 公開 above and below the draft shown at the top.
   const publishShown = async () => {
@@ -575,6 +598,6 @@ export default function WeeklyIssues({ initial, initialOwner, standby = false }:
       {reviewing ? <IssueView issue={reviewing} lang={lang} /> : issue ? <IssueView issue={issue} lang={lang} /> : !(ownerView && !owner && !ownerAsked) && <p className={styles.empty}>{ja ? "まだ公開された号はありません。" : "No issues have been published yet."}</p>}
       {reviewing && <div className={styles.previewBar}>{publishButton}</div>}
     </>}
-    {ownerView && owner && <OwnerPanel owner={owner} shown={issue?.number ? issue : null} onChanged={changed} latestPublished={latestPublished} onPreview={showPreview} />}
+    {ownerView && owner && <OwnerPanel owner={owner} shown={issue?.number ? issue : null} onChanged={changed} latestPublished={latestPublished} publishedAt={publishedAt} onPreview={showPreview} />}
   </ResearchToolShell>;
 }

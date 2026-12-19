@@ -6,6 +6,7 @@ import { displayDayKey } from "@/lib/research/display-time";
 import styles from "./research-notebook.module.css";
 import NotebookPdfPreview, { type PdfSnapshot } from "./notebook-pdf-preview";
 import { mergeSavedDocuments } from "@/lib/research/saved-document";
+import { penTap, rememberPen, storedPen, type Pen } from "@/lib/research/annotation-pen";
 
 /** The pen colours of the writing sheet (the dots you tap), apart from the colours drawn on the article. */
 const sheetInk = { yellow: "#efc95a", mint: "#3fd6a5", pink: "#f28fb8", blue: "#7ea9ee", red: "#f2645a" } as const;
@@ -123,8 +124,8 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
   const marks = useMemo(() => enabled ? reanchorAnnotations(stored, textBlocks(children)) : stored, [stored, children, enabled]);
   const [editing, setEditing] = useState(false);
   const [visible, setVisible] = useState(true);
-  const [color, setColor] = useState<InkColor>("yellow");
-  const [tool, setTool] = useState<InkKind>("highlight");
+  const [pen, setPen] = useState<Pen>(storedPen);
+  const { color, tool } = pen;
   const [selection, setSelection] = useState<InkPart[]>([]);
   const [draft, setDraft] = useState<{ id?: string; original?: string; parts: InkPart[]; text: string } | null>(null);
   const [history, setHistory] = useState<{ before: Annotation[]; after: Annotation[] }[]>([]);
@@ -161,7 +162,7 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
           savedRange.current = null;
           setSelection([]);
           // A note draft survives moving focus from the passage to its textarea.
-          if (!draft) { setEditing(false); setActiveMark(null); }
+          // The sheet stays open until 完了 (owner, Dec 19): only the selection is cleared.
         }
       }, 120);
     };
@@ -190,17 +191,18 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
       setError(""); return true;
     } catch { setError(t("書き込みを保存できませんでした。ブラウザーの保存設定や空き容量を確認してください。", "Could not save. Check browser storage permissions and available space.")); return false; }
   }
-  function add(kind: InkKind) {
-    if (!selection.length) return;
-    if (kind === "note") { setDraft({ parts: selection, text: "" }); return; }
-    if (marks.length >= maxAnnotations) { setError(t("1記事の書き込みは200件までです。", "Up to 200 annotations per article.")); return; }
-    // One rectangular box per text block keeps adjacent/nested outlines from colliding.
-    const retained = kind === "box" ? marks.flatMap(mark => {
-      if (mark.kind !== "box") return [mark];
-      const parts = mark.parts.filter(part => !selection.some(selected => selected.block === part.block));
-      return parts.length ? [{ ...mark, parts }] : [];
-    }) : marks;
-    if (commit([...retained, { id: crypto.randomUUID(), kind, color, parts: selection, note: "" }])) { setEditing(false); setActiveMark(null); clearSelection(); }
+  function tap(choice: { tool?: InkKind; color?: InkColor }) {
+    const result = penTap({ marks, selection, activeMark, pen }, choice, () => crypto.randomUUID());
+    setPen(result.pen); rememberPen(result.pen);
+    if (result.kind === "pen") return;
+    if (result.kind === "note") {
+      const note = result.noteId && marks.find(mark => mark.id === result.noteId);
+      if (note) { setDraft({ id: note.id, original: JSON.stringify(note), parts: note.parts, text: note.note }); return; }
+      setDraft({ parts: result.parts, text: "" }); return;
+    }
+    if (result.marks.length > maxAnnotations) { setError(t("1記事の書き込みは200件までです。", "Up to 200 annotations per article.")); return; }
+    // The mark shows at once and the sheet stays open; the new mark becomes the one a next tap restyles.
+    if (commit(result.marks)) { clearSelection(); setActiveMark(result.activeMark); }
   }
   // Tool/color/selection state must not rebuild the text DOM under native selection.
   const { rendered, presentMarks } = useMemo(() => {
@@ -224,7 +226,7 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
       const mark = marks.find(item => item.id === id);
       if (!mark || !editable) return;
       savedRange.current = null; setSelection([]); window.getSelection()?.removeAllRanges();
-      setEditing(true); setActiveMark(id); setColor(mark.color);
+      setEditing(true); setActiveMark(id); setPen(previous => ({ ...previous, color: mark.color }));
       setDraft({ id: mark.id, original: JSON.stringify(mark), parts: mark.parts, text: mark.note });
     };
   });
@@ -274,6 +276,12 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
     savedRange.current = range;
     restoreSelection();
   }
+  const colorNames: Record<InkColor, string> = { yellow: t("黄", "yellow"), mint: t("ミント", "mint"), pink: t("ピンク", "pink"), blue: t("青", "blue"), red: t("赤", "red") };
+  const current = !selection.length ? marks.find(mark => mark.id === activeMark) : undefined;
+  // What the sheet shows as chosen: the selected mark's own style, else the pen the next passage gets.
+  const shownTool: InkKind = current?.kind ?? tool, shownColor: InkColor = current?.color ?? color;
+  const penName = t(`${colorNames[color]}の${labels[tool]}`, `${colorNames[color]} ${labels[tool].toLowerCase()}`);
+  const currentName = current ? t(`${colorNames[current.color]}の${labels[current.kind]}`, `${colorNames[current.color]} ${labels[current.kind].toLowerCase()}`) : "";
   return <div className={styles.notebook} data-enabled={enabled}>
     {pdfPreview && <NotebookPdfPreview snapshot={pdfPreview} onClose={closePdfPreview} />}
     {enabled && <div className={styles.controls}>
@@ -304,19 +312,22 @@ export default function ResearchNotebook({ lang, title, enabled, children, raw, 
         if (event.pointerType === "mouse") event.preventDefault();
       }} onPointerUp={() => { toolPointer.current = false; }} onPointerCancel={() => { toolPointer.current = false; }}>
         <div className={styles.palette}>
-          <div className={styles.colors} aria-label={t("書き込みの色", "Ink color")}>{inkColorOrder.map(value => <button key={value} aria-label={{ yellow: t("黄", "Yellow"), mint: t("ミント", "Mint"), pink: t("ピンク", "Pink"), blue: t("青", "Blue"), red: t("赤", "Red") }[value]} aria-pressed={color === value} style={{ "--ink": sheetInk[value] } as CSSProperties} onClick={() => { setColor(value); restoreSelection(); }}><span /></button>)}</div>
-          <button className={styles.picked} disabled={!selection.length} onClick={selectLine} title={t("タップすると、この1行全体を選びます", "Select the whole line")}>{selection.length ? t(`選択中: ${selection.length}行`, `Selected: ${selection.length}`) : t("未選択", "Nothing selected")}</button>
+          <div className={styles.colors} aria-label={t("書き込みの色", "Ink color")}>{inkColorOrder.map(value => <button key={value} aria-label={{ yellow: t("黄", "Yellow"), mint: t("ミント", "Mint"), pink: t("ピンク", "Pink"), blue: t("青", "Blue"), red: t("赤", "Red") }[value]} aria-pressed={shownColor === value} style={{ "--ink": sheetInk[value] } as CSSProperties} onClick={() => tap({ color: value })}><span /></button>)}</div>
+          <button className={styles.picked} disabled={!selection.length} onClick={selectLine} title={t("タップすると、この1行全体を選びます", "Select the whole line")}>{selection.length ? t(`選択中: ${selection.length}行`, `Selected: ${selection.length}`) : current ? t("選択中", "Selected") : t("未選択", "Nothing selected")}</button>
           <button className={styles.done} onClick={() => { setEditing(false); setSelection([]); setDraft(null); setActiveMark(null); clearSelection(); }}>{t("完了", "Done")}</button>
         </div>
         <div className={styles.tools}>
-          {toolOrder.map(kind => <button key={kind} disabled={!selection.length} aria-pressed={tool === kind} onClick={() => { setTool(kind); add(kind); }}><span className={styles.toolIcon} aria-hidden="true">{kind === "underline" ? <svg viewBox="0 0 24 24"><path d="M3 14c2-3 4-3 6 0s4 3 6 0 4-3 6 0" /></svg> : kind === "highlight" ? <svg viewBox="0 0 24 24"><path d="m8 16 8-12 5 4-9 11-4-3ZM8 16l-4 5h8M3 22h18" /></svg> : kind === "box" ? <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /></svg> : <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5" /></svg>}</span><span>{labels[kind]}</span></button>)}
+          {toolOrder.map(kind => <button key={kind} aria-pressed={shownTool === kind} onClick={() => tap({ tool: kind })}><span className={styles.toolIcon} aria-hidden="true">{kind === "underline" ? <svg viewBox="0 0 24 24"><path d="M3 14c2-3 4-3 6 0s4 3 6 0 4-3 6 0" /></svg> : kind === "highlight" ? <svg viewBox="0 0 24 24"><path d="m8 16 8-12 5 4-9 11-4-3ZM8 16l-4 5h8M3 22h18" /></svg> : kind === "box" ? <svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2" /></svg> : <svg viewBox="0 0 24 24"><path d="M5 3h14v18H5zM8 8h8M8 12h8M8 16h5" /></svg>}</span><span>{labels[kind]}</span></button>)}
         </div>
         <div className={styles.utilities}>
           <button disabled={!removable.length} onClick={() => { if (commit(selection.length ? eraseAnnotationRanges(marks, selection) : marks.filter(mark => mark.id !== activeMark))) { setActiveMark(null); clearSelection(); } }}>{selection.length ? t("選択部分を消す", "Erase marks") : t("この書き込みを削除", "Remove annotation")}</button>
           <button disabled={!history.length} onClick={() => { const previous = history.at(-1); if (!previous) return; const wrap = (items: Annotation[]) => ({ saved: [], notebooks: { "undo:ja": items } }); const merged = mergeSavedDocuments(wrap(previous.after), wrap(previous.before), wrap(marks)); if (!merged) { setError(t("別の端末で変更された書き込みは元に戻せません。", "Cannot undo an annotation changed on another device.")); return; } if (commit(merged.notebooks["undo:ja"] ?? [], true)) setHistory(history.slice(0, -1)); }}>{t("元に戻す", "Undo")}</button>
         </div>
-        <p className={styles.selected} title={selection.map(p => p.quote).join(" ").slice(0, 100)}>{t("本文をなぞると、1行ずつ選べます", "Drag across the text to select one line at a time.")}</p>
-        {draft && <form onSubmit={event => { event.preventDefault(); if (!draft.text.trim()) return; const next = draft.id && !draftConflict ? marks.map(mark => mark.id === draft.id ? { ...mark, note: draft.text.trim(), color } : mark) : [...marks, { id: crypto.randomUUID(), kind: "note" as const, color, parts: draft.parts, note: draft.text.trim(), at: displayDayKey(new Date(), lang) }]; if (next.length > maxAnnotations) { setError(t("1記事の書き込みは200件までです。", "Up to 200 annotations per article.")); return; } if (commit(next)) { setDraft(null); setEditing(false); setActiveMark(null); clearSelection(); } }}>
+        <p className={styles.selected} role="status" data-pen-status="" title={selection.map(p => p.quote).join(" ").slice(0, 100)}>{selection.length
+          ? t(`道具か色を押すと、すぐ付きます（いまは${penName}）`, `Tap a tool or colour to mark it now (${penName}).`)
+          : current ? t(`${currentName}を選択中。色や道具を押すと変わります`, `${currentName} selected. Tap a colour or tool to change it.`)
+          : t(`本文をなぞると、1行ずつ選べます（次は${penName}）`, `Drag across the text to select one line at a time (next: ${penName}).`)}</p>
+        {draft && <form onSubmit={event => { event.preventDefault(); if (!draft.text.trim()) return; const noteId = draft.id && !draftConflict ? draft.id : crypto.randomUUID(); const next = noteId === draft.id ? marks.map(mark => mark.id === draft.id ? { ...mark, note: draft.text.trim(), color } : mark) : [...marks, { id: noteId, kind: "note" as const, color, parts: draft.parts, note: draft.text.trim(), at: displayDayKey(new Date(), lang) }]; if (next.length > maxAnnotations) { setError(t("1記事の書き込みは200件までです。", "Up to 200 annotations per article.")); return; } if (commit(next)) { setDraft(null); clearSelection(); setActiveMark(noteId); } }}>
           {draftConflict && <p>{t("元のメモが更新されました。別のメモとして残せます。", "The original note changed. You can save this as a separate note.")}</p>}
           <textarea aria-label={t("付箋", "Sticky note")} placeholder={t("気づいたことを書き残す", "Write down your thoughts")} maxLength={1000} value={draft.text} onChange={event => setDraft({ ...draft, text: event.target.value })} />
           <button type="submit" disabled={!draft.text.trim()}>{draftConflict ? t("別の付箋として保存", "Save as a separate note") : t("付箋を貼る", "Save note")}</button><button type="button" onClick={() => setDraft(null)}>{t("キャンセル", "Cancel")}</button>

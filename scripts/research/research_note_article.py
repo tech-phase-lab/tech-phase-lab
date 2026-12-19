@@ -114,7 +114,7 @@ Return:
 - headline: one news headline in each language saying what was decided or released, with its main figure when the text states one (Japanese at most 40 characters, English at most 110), with the same rules for numbers as the copy. Write FRB for the Federal Reserve, 米財務省 for the Treasury and 米労働省 for the Bureau of Labor Statistics in Japanese.
 - related: the listed companies the text names that you mention, each with its ticker and its name exactly as the text writes it (usually none).
 - quotes: for announced and for each point, 1 to 3 verbatim sentences or phrases copied from the text that support it. Copy each quote exactly as the text writes it, in the text's own language (never translated), as one continuous passage of at least six words from a sentence of the text (not from sourceTitle, not a table of figures): do not shorten it with '...' and do not join two passages.
-Numbers: every number in announced and points must be written in the text (or in sourceTitle). You may write a stated amount in 億 / 万 only when it is the same amount (for example $63,613 million as 636.13億ドル). Copy decimals exactly. A rate the text writes in fractions may be written as the same decimal (4-1/4 percent as 4.25%, 1/4 percentage point as 0.25%ポイント, 3-3/4 as 3.75). Do not round to fewer digits, and do not compute growth rates, differences, ratios or totals. Do not add a year, date or count the text does not write.
+Numbers: every number in announced and points must be written in the text (or in sourceTitle). You may write a stated amount in 億 / 万 only when it is the same amount (for example $63,613 million as 636.13億ドル). Copy decimals exactly. A rate the text writes in fractions may be written as the same decimal (4-1/4 percent as 4.25%, 1/4 percentage point as 0.25%ポイント, 3-3/4 as 3.75). Never work out a previous range or level from a change ("raised by 1/4 to 4 to 4-1/4 percent" does not state the range before it): write a previous figure only when the text, or the earlier release marked for comparison, writes it. Do not round to fewer digits, and do not compute growth rates, differences, ratios or totals. Do not add a year, date or count the text does not write.
 The Japanese copy (announced, numbers and points together) must be 600 to 900 characters. Every sentence must add a fact not already written: do not write the same sentence or the same fact twice anywhere in the article, and the points must not restate a figure or sentence of announced (refer back to it instead). Do not end a sentence with empty phrases such as 期待される, 注目される, 注目を集める or 期待が高まる. Use third-person news wording. No web addresses.
 If the text is too short or too thin to support such an article without repeating itself or adding outside information (for example a notice that only links to another document, a schedule or an administrative notice), return publish false and leave the other fields empty."""
 
@@ -190,9 +190,11 @@ def _joined(body_key):
 class Rejected(ValueError):
     """A failed check: the reason code (str), and the exact quote, figure or ticker that failed, sent back with the retry."""
 
-    def __init__(self, reason, detail='', figures=()):
+    def __init__(self, reason, detail='', figures=(), tickers=()):
         super().__init__(reason)
         self.detail = detail
+        # unnamed-ticker: the bracketed capital words that failed (Dec 19: logged, so a false refusal is visible).
+        self.tickers = tuple(tickers)[:8]
         # number-not-in-text: the digit groups that failed (numbers only, never copy), logged so the cause is visible (Dec 14).
         self.figures = tuple(figures)[:8]
         # length: the article's Japanese characters when it was rejected on length (logged, a number only; Dec 19).
@@ -464,6 +466,32 @@ def repeated(sentences):
 EMPTY_JA = re.compile(r'(?:期待され|注目され|注目を集め|期待が(?:高ま|かか)|関心が高ま)(?:る|ます|ている|ています|そうだ|そうです|よう|ることになる)?[。！]?$')
 EMPTY_EN = re.compile(r'(?:remains to be seen|worth watching|will be closely watched|draws? attention|is (?:highly )?anticipated)[.!]?$', re.I)
 TICKER = re.compile(r'[（(]([A-Z]{1,5})[）)]')
+# Dec 19 (#1597 live, 06:04-06:20 UTC: unnamed-ticker refused 6 of ~25 drafts): the macro prompt tells the writer to write FRB for the
+# Federal Reserve, and 「連邦準備制度理事会（FRB）」 was refused because the Fed's own text never writes "FRB"; 「大規模言語モデル（LLM）」 and
+# 「消費者物価指数（CPI）」 the same way. A capitalized word in brackets is an abbreviation, not a ticker, when it is the initials of words the
+# text writes in a row ("Federal Open Market Committee", "large language models"; of / the / and / for skipped), or the publisher's own
+# abbreviation the prompt asks for. Any other bracketed capital word must still be the issuer's ticker or a company in related.
+PUBLISHER_ABBREVIATIONS = {'MACRO-FED': frozenset({'FRB', 'FOMC'}), 'MACRO-UST': frozenset(), 'MACRO-BLS': frozenset({'BLS', 'CPI'})}
+_INITIAL_SKIP = frozenset({'of', 'the', 'and', 'for', 'on', 'in', 'to', '&'})
+
+
+def text_initials(text):
+    """The initials (upper case) of each run of words in `text`, small joining words skipped: up to five letters for a run of
+    capitalized words ("Federal Open Market Committee"), up to three for words of three or more letters in lower case ("large language
+    models"), so that a real ticker is not taken for the initials of an ordinary phrase."""
+    found = set()
+    wordlist = [w for w in re.findall(r'[A-Za-z][A-Za-z\-]*', text) if w.lower() not in _INITIAL_SKIP]
+    for i in range(len(wordlist)):
+        for capital, most in ((True, 5), (False, 3)):
+            letters = ''
+            for word in wordlist[i:i + most]:
+                if (word[0].isupper() if capital else (word.islower() and len(word) >= 3)):
+                    letters += word[0].upper()
+                else:
+                    break
+                if len(letters) >= 2:
+                    found.add(letters)
+    return found
 
 
 def article_length(article):
@@ -570,11 +598,17 @@ def validate(value, body, ticker, title='', needs_headline=False):
             raise Rejected('empty-phrase', 'The headline ends on an empty phrase.')
     texts = [announced['ja'], announced['en'], *[p[lang] for p in points for lang in ('ja', 'en')],
              *([headline['ja'], headline['en']] if headline else [])]
+    initials = None
     for text in texts:
-        # A capitalized word in brackets is a ticker unless the text itself uses it (an abbreviation such as NIST or PQC).
-        unnamed = [t for t in TICKER.findall(text) if t not in allowed and not re.search(rf'\b{t}\b', body)]
+        # A capitalized word in brackets is a ticker unless the text itself uses it (an abbreviation such as NIST or PQC), it is the
+        # initials of words the text writes (Dec 19), or the publisher's own abbreviation (FRB).
+        unnamed = [t for t in TICKER.findall(text) if t not in allowed and not re.search(rf'\b{t}\b', body)
+                   and t not in PUBLISHER_ABBREVIATIONS.get(ticker, ())]
         if unnamed:
-            raise Rejected('unnamed-ticker', 'Ticker: ' + ', '.join(unnamed))
+            initials = text_initials(body) if initials is None else initials
+            unnamed = [t for t in unnamed if t not in initials]
+        if unnamed:
+            raise Rejected('unnamed-ticker', 'Ticker: ' + ', '.join(unnamed), tickers=unnamed)
         extra = unstated(text, body_facts)
         if extra:
             raise Rejected('number-not-in-text', 'Not in the text: ' + ', '.join(extra), figures=extra)
@@ -1037,7 +1071,8 @@ FEEDBACK = {
     'number-not-in-quote': 'No figure was written in its quote. Copy each figure exactly as the quote writes it.',
     'number-not-in-text': ('A number in the copy is not written in the text. Write each number exactly as the text states it (an amount in 億 / 万 '
                            'only when it is exactly equal); leave out any year, date, count or computed figure the text does not write.'),
-    'unnamed-ticker': 'A ticker was given for a company the text does not name, or without listing it in related.',
+    'unnamed-ticker': ('A ticker was given for a company the text does not name, or without listing it in related. A capital word in '
+                       'brackets counts as a ticker unless the text writes it or the words it abbreviates.'),
     # Dec 14: these were logged as 'invalid', which hid why 8 of 59 drafts failed.
     'missing-copy': 'A section was missing its Japanese or English text.',
     'copy-bounds': 'A text was too long, or contained a web address.',
@@ -1211,7 +1246,8 @@ def write_one(source, model, key, transport, ask_budget, finish_call):
         except ValueError as exc:
             reason = str(exc) if str(exc) in FEEDBACK or str(exc) == 'incomplete' else 'invalid'
             detail = getattr(exc, 'detail', '')
-            figures = getattr(exc, 'figures', ()) or ((str(exc.length),) if getattr(exc, 'length', None) else ())
+            figures = (getattr(exc, 'figures', ()) or ((str(exc.length),) if getattr(exc, 'length', None) else ())
+                       or getattr(exc, 'tickers', ()) or ((detail[:300],) if reason in ('repeated', 'empty-phrase') and detail else ()))
         except Exception:
             reason = 'failed'
         finish_call(lease, response, False)
@@ -1302,8 +1338,10 @@ def run_once(path, transport=brief_generator.request_response, env=None, now=Non
     with official_research.connect(path) as db, db:
         schema(db)
         record(db, source, state, article, reason, model)
-    print(json.dumps({'event': 'research-note-article', 'note': source['id'], 'state': state, 'reason': reason,
+    print(json.dumps({'event': 'research-note-article', 'note': source['id'], 'ticker': source['ticker'], 'state': state, 'reason': reason,
                       **({'figures': list(figures)} if reason == 'number-not-in-text' and figures else {}),
+                      **({'tickers': list(figures)} if reason == 'unnamed-ticker' and figures else {}),
+                      **({'detail': figures[0]} if reason in ('repeated', 'empty-phrase') and figures else {}),
                       **({'length': int(figures[0])} if reason == 'length' and figures else {})}), flush=True)
     if state == 'ok':
         # Dec 18: one line per accepted article (note id, ticker and the Japanese headline only), to verify on production.

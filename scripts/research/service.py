@@ -138,6 +138,19 @@ WEB_PUSH_POLL_SECONDS = 5
 # Dec 17: how recent a detected release must be for the earnings body lane (earnings_body_rows), and how often that lane looks.
 EARNINGS_BODY_WINDOW = timedelta(hours=2)
 EARNINGS_BODY_POLL_SECONDS = 2.0
+# Dec 19 (#1594 live; OpenAI 13 releases afterBody 0, MACRO-FED 3 backfilled events with no body): the Research Note's own sources
+# (providers.json scope "notes") read the page of a release detected within NOTE_BODY_WINDOW that has no body, or only a feed teaser
+# shorter than NOTE_BODY_MIN_CHARS, by a small lane of their own, ahead of the general backlog (where an already-extracted teaser ranks as a
+# routine recheck and an unread release waits behind thousands of others). At most NOTE_BODY_LIMIT pages every NOTE_BODY_POLL_SECONDS,
+# one per host; each page keeps its own retry wait and its host's access circuit.
+NOTE_BODY_WINDOW = timedelta(days=30)
+NOTE_BODY_POLL_SECONDS = 30.0
+NOTE_BODY_LIMIT = 2
+NOTE_BODY_MIN_CHARS = 1200
+# Dec 19 (#1597 live: note-body-lane chose the same MACRO-FED page every 30-60 s for 20 minutes): a page the lane has read that is still
+# shorter than NOTE_BODY_MIN_CHARS is a short page (the Fed's brief announcements), not a missing body. The lane reads each page at most
+# once per NOTE_BODY_RETRY, and logs each page's outcome (note-body-row).
+NOTE_BODY_RETRY = 6 * 3600.0
 # Nov 17: how often the scheduled demo notice (PUSH_DEMO_TARGET_AT) is checked; the first check is right after boot.
 PUSH_DEMO_CHECK_SECONDS = 5
 # Waits before a push request that found the database locked is tried again (Nov 16: preferences answered 503, then 200 on a retry).
@@ -3580,6 +3593,40 @@ class AutomaticMonitor:
             db.close()
         return [row for row in rows if row["url"] not in excluded_urls][:limit]
 
+    def note_body_rows(self, excluded_urls=(), limit=NOTE_BODY_LIMIT, now=None):
+        """The Research Note sources' releases still without a full body (NOTE_BODY_* above), newest first, one per host."""
+        tickers = sorted(t for t, provider in monitor.PROVIDERS.items() if provider.get("scope") == "notes")
+        if not tickers:
+            return []
+        now = now or datetime.now(timezone.utc)
+        db = self.read_only_connection()
+        try:
+            # Dec 19: read per source, so one source's many short pages (MACRO-FED) cannot fill the list and starve the others.
+            rows = []
+            for ticker in tickers:
+                rows += db.execute(
+                    "SELECT s.*,e.detected_at AS release_detected_at FROM release_events e JOIN sources s ON s.url=e.url "
+                    "WHERE s.ticker=? AND s.source_mode='remote' AND s.status NOT IN ('held','rejected') "
+                    "AND (s.sha256 IS NULL OR coalesce(s.extracted_chars,0)<?) "
+                    "AND julianday(e.detected_at)>=julianday(?) "
+                    "AND (s.next_fetch_at IS NULL OR julianday(s.next_fetch_at)<=julianday(?)) "
+                    "ORDER BY julianday(e.detected_at) DESC LIMIT 60",
+                    (ticker, NOTE_BODY_MIN_CHARS, (now - NOTE_BODY_WINDOW).isoformat(), now.isoformat())).fetchall()
+            rows.sort(key=lambda row: row["release_detected_at"] or "", reverse=True)
+            blocked = active_body_host_backoffs(db, now.isoformat())
+        finally:
+            db.close()
+        chosen, hosts = [], set()
+        for row in rows:
+            host = monitor.source_hostname(row["url"])
+            if row["url"] in excluded_urls or not host or host in blocked or host in hosts or host in monitor.SEC_HOSTS:
+                continue
+            chosen.append(row)
+            hosts.add(host)
+            if len(chosen) >= limit:
+                break
+        return chosen
+
     BODY_SELECTION_TABLES = ("sources", "release_events", "body_host_backoff")
 
     def body_selection_db(self):
@@ -3960,6 +4007,13 @@ class AutomaticMonitor:
             else:
                 monitor.resolve_body_incident_if_recovered(db, row["ticker"])
             self.snapshot_dirty.set()  # Dec 2: written by run_snapshot_writer, not under the lock (see SNAPSHOT_WRITE_SECONDS)
+        if batch.get("notes"):
+            # Dec 19: each page the note body lane read, with what came of it (no page text, no address query string).
+            chars = (result or {}).get("extractedChars") if error is None else None
+            print(json.dumps({"event": "note-body-row", "ticker": row["ticker"], "host": monitor.source_hostname(row["url"]),
+                              "outcome": outcome or "error", "chars": chars,
+                              **({"error": monitor.source_error_code(error)} if error is not None else {}),
+                              **({"short": True} if isinstance(chars, int) and chars < NOTE_BODY_MIN_CHARS else {})}), flush=True)
         batch["completed"].append(completed)
         batch["saved_outcomes"][row["url"]] = outcome
         batch["saved_at"][row["url"]] = utc_now()
@@ -4394,6 +4448,7 @@ class AutomaticMonitor:
         next_body_fetch = 0.0
         body_admission_due = 0.0
         next_earnings_body = 0.0
+        next_note_body = 0.0
         # Off-hours pacing state: when the usual speed resumes, waits scheduled at the slower pace are pulled in at once.
         pacing = getattr(self, "pacing", None) or off_hours.Pacing(env={"RESEARCH_OFF_HOURS_ENABLED": "false"})
         was_off_hours = pacing.off_hours()
@@ -4436,6 +4491,13 @@ class AutomaticMonitor:
                 released = 0
             if released:
                 print(json.dumps({"event": "sec-backoff-released", "filings": released}), flush=True)
+            try:
+                hosts, pages = monitor.release_verification_backoffs(db)
+            except sqlite3.OperationalError as exc:
+                print(json.dumps({"event": "verification-backoff-release-deferred", "error": type(exc).__name__}), flush=True)
+                hosts, pages = 0, 0
+            if hosts or pages:
+                print(json.dumps({"event": "verification-backoff-released", "hosts": hosts, "pages": pages}), flush=True)
             monitor.write_snapshot(db, self.snapshot_path)
         with self.state_lock:
             self.state["discoveryCache"].update({
@@ -4629,6 +4691,7 @@ class AutomaticMonitor:
         in_flight = {}
         body_futures = {}
         body_batches = []
+        note_tried = {}  # url -> monotonic time the note body lane last chose it (NOTE_BODY_RETRY)
         last_lane = "body"
         pool = ThreadPoolExecutor(max_workers=self.workers, thread_name_prefix="source")
         try:
@@ -4711,6 +4774,30 @@ class AutomaticMonitor:
                         body_rows += urgent_rows
                         print(json.dumps({"event": "earnings-body-lane", "tickers": sorted({row["ticker"] for row in urgent_rows}),
                                           "rows": len(urgent_rows)}), flush=True)
+                if time.monotonic() >= next_note_body:
+                    next_note_body = time.monotonic() + NOTE_BODY_POLL_SECONDS
+                    busy_hosts = {monitor.source_hostname(row["url"]) for row in body_rows}
+                    tried_since = time.monotonic() - NOTE_BODY_RETRY
+                    for url in [url for url, at in note_tried.items() if at < tried_since]:
+                        del note_tried[url]
+                    try:
+                        note_rows = [row for row in self.note_body_rows(excluded_urls={row["url"] for row in body_rows} | set(note_tried))
+                                     if monitor.source_hostname(row["url"]) not in busy_hosts]
+                        for row in note_rows:
+                            note_tried[row["url"]] = time.monotonic()
+                    except Exception as exc:
+                        print(json.dumps({"event": "note-body-lane-failed", "error": type(exc).__name__}), flush=True)
+                        note_rows = []
+                    if note_rows:
+                        body_batches.insert(0, {
+                            "cycle_started": time.monotonic(), "polled_at": utc_now(), "rows": list(note_rows),
+                            "pending": self.state.get("pendingBodies", 0), "probe_urls": set(), "probe_eligible_at": {},
+                            "completed": [], "saved_outcomes": {}, "saved_at": {}, "failed": False,
+                            "remaining": list(note_rows), "in_flight": 0, "notes": True,
+                        })
+                        body_rows += note_rows
+                        print(json.dumps({"event": "note-body-lane", "tickers": sorted({row["ticker"] for row in note_rows}),
+                                          "rows": len(note_rows)}), flush=True)
                 capacity = self.body_batch - len(body_rows)
                 if capacity > 0 and time.monotonic() >= next_body_fetch:
                     try:
@@ -5935,6 +6022,20 @@ def start_weekly_fixes(db_path, env=os.environ):
     return thread
 
 
+def start_weekly_fix_1219(db_path):
+    """The owner's Dec 19 fix to the published 12/19 issue (apply_weekly_fix_1219.py): once at start, only while the old lead is there."""
+    def work():
+        try:
+            import apply_weekly_fix_1219
+            apply_weekly_fix_1219.run(db_path, log=lambda line: print(line, flush=True))
+        except Exception as error:  # noqa: BLE001 - never stops the monitor
+            print(json.dumps({"event": "WEEKLY_FIX_1219", "state": "FAILED", "error": type(error).__name__}), flush=True)
+
+    thread = threading.Thread(target=work, name="weekly-fix-1219", daemon=True)
+    thread.start()
+    return thread
+
+
 def start_weekly_style(db_path, env=os.environ):
     """One-off 週刊 Tech Phase PRO wording fix (apply_weekly_style_1213.py: names without brackets), run once at start only when
     WEEKLY_STYLE_1213 is "dry-run" or "apply" (set by hand on the service). In its own thread; errors are logged, never raised."""
@@ -5981,6 +6082,7 @@ def main():
     start_translation_fixes(db_path)
     start_weekly_fixes(db_path)
     start_weekly_style(db_path)
+    start_weekly_fix_1219(db_path)
     print(json.dumps({"event": "listening", "host": host, "port": port}), flush=True)
     try:
         if streaming:

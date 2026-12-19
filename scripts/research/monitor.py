@@ -5622,6 +5622,13 @@ def body_mirror_url(url, ticker):
     return None
 
 
+# Hosts whose article pages are identified by their canonical address alone, not by the listed title. Dec 19: every federalreserve.gov
+# page's only h1 is the site name ("Board of Governors of the Federal Reserve System") and its <title> is "Federal Reserve Board - "
+# plus the release title, so each FOMC statement and minutes page failed article-response-title-mismatch (MACRO-FED: 3 backfilled
+# releases, no body). Its article rules admit only the monetary press releases and the FOMC minutes.
+TITLE_UNCHECKED_ARTICLE_HOSTS = frozenset({"www.sec.gov", "www.federalreserve.gov"})
+
+
 def collect_source(row, transport=fetch):
     """Fetch and extract one source without mutating SQLite, safe for worker threads."""
     from article_document import ARTICLE_TYPES, validate as validate_article_document
@@ -5680,7 +5687,7 @@ def collect_source(row, transport=fetch):
         # that address from the article's own path on an approved host, so either address identifies the same release.
         document_identity = validate_article_document(
             decode_html_document(content, declared_encoding), row["url"],
-            None if urlsplit(row["url"]).hostname == "www.sec.gov" else row["title"],
+            None if urlsplit(row["url"]).hostname in TITLE_UNCHECKED_ARTICLE_HOSTS else row["title"],
             mirror=fetched_url if fetched_url != row["url"] else None,
         )
     extracted = extract_text(content, content_type, declared_encoding)
@@ -5876,6 +5883,23 @@ def release_long_sec_backoffs(db, reference=None):
                            "AND (url LIKE 'https://www.sec.gov/%' OR url LIKE 'https://data.sec.gov/%')",
                            (latest, latest)).rowcount
     return moved
+
+
+# Dec 19 (#1594): until then Cloudflare's passive beacon made ordinary pages (every federalreserve.gov page) count as verification pages,
+# which park the page and its whole host for up to seven days. Waits recorded under the old rule are released once (idempotent: only
+# those recorded before the rule changed); a real challenge page records a new one.
+VERIFICATION_RULE_CHANGED_AT = "2026-12-19T04:09:00+00:00"
+
+
+def release_verification_backoffs(db, changed_at=VERIFICATION_RULE_CHANGED_AT):
+    """Release host circuits and page waits recorded as verification-page before changed_at. Returns (hosts, pages)."""
+    with db:
+        db.execute("BEGIN IMMEDIATE")
+        hosts = db.execute("DELETE FROM body_host_backoff WHERE error='verification-page' AND julianday(updated_at)<julianday(?)",
+                           (changed_at,)).rowcount
+        pages = db.execute("UPDATE sources SET next_fetch_at=NULL WHERE error='verification-page' AND next_fetch_at IS NOT NULL "
+                           "AND (checked_at IS NULL OR julianday(checked_at)<julianday(?))", (changed_at,)).rowcount
+    return hosts, pages
 
 
 def save_source_error(db, row, exc):
