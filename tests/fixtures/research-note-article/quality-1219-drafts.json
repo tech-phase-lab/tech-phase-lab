@@ -1,0 +1,214 @@
+{
+ "fomc-2026-12-09": {
+  "ticker": "MACRO-FED",
+  "title": "Federal Reserve issues FOMC statement",
+  "body": "The Federal Open Market Committee approved the following statement for release by a 12-0 vote: The Committee decided to raise the target range for the federal\nFederal Reserve Board - Federal Reserve issues FOMC statement\nSkip to main content\nAn official website of the United States Government\nOfficial websites use .gov\nA .gov website belongs to an official government organization in the United States.\nSecure .gov websites use HTTPS\nA lock () or https:// means you've safely connected to the .gov website. Share sensitive information only on official, secure websites.\nSections\nPress Release\nPDF\nDecember 09, 2026\nFederal Reserve issues FOMC statement\nFor release at 2:00 p.m. EST\nThe Federal Open Market Committee approved the following statement for release by a 12-0 vote:\nThe Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent, in support of the Federal Reserve's dual mandate. The Committee is continuing its policy of maintaining ample reserves in the banking system.\nEconomic activity is expanding at a strong pace. While uncertainty remains elevated owing, in part, to geopolitical developments, domestic spending has been resilient. Productivity growth is strong, and capital investment is robust. Job gains have kept pace with the workforce, and the unemployment rate has changed little.\nInflation remains elevated. Today's policy action will help support a timely return of inflation to the Committee's 2 percent goal. The Committee will deliver price stability.\nFor media inquiries, please email [email protected] or call 202-452-2955.\nImplementation Note issued December 9, 2026\nLast Update:\nDecember 09, 2026\n\n----\nPrevious FOMC statement, released October 28, 2026 (for comparison only; not part of this release):\nThe Federal Open Market Committee approved the following statement for release by a 10 – 2 vote: The Committee decided to maintain the target range for\nFederal Reserve Board - Federal Reserve issues FOMC statement\nSkip to main content\nAn official website of the United States Government\nOfficial websites use .gov\nA .gov website belongs to an official government organization in the United States.\nSecure .gov websites use HTTPS\nA lock () or https:// means you've safely connected to the .gov website. Share sensitive information only on official, secure websites.\nSections\nPress Release\nPDF\nOctober 28, 2026\nFederal Reserve issues FOMC statement\nFor release at 2:00 p.m. EDT\nThe Federal Open Market Committee approved the following statement for release by a 10 – 2 vote:\nThe Committee decided to maintain the target range for the federal funds rate at 3-3/4 to 4 percent, in support of the Federal Reserve's dual mandate. The Committee is continuing its policy of maintaining ample reserves in the banking system.\nEconomic activity is expanding at a strong pace. While uncertainty remains elevated owing, in part, to geopolitical developments, domestic spending has been resilient. Productivity growth is strong, and capital investment is robust. Job gains have kept pace with the workforce, and the unemployment rate has changed little.\nInflation remains elevated. The accumulation of more information will help the Committee determine the policy stance appropriate to ensure a timely return of inflation to the Committee's 2 percent goal. The Committee will deliver price stability.\nVoting against the monetary policy action were Lisa D. Cook and Beth M. Hammack, who preferred to raise the target range for the federal funds rate by 1/4 percentage point at this meeting.\nFor media inquiries, please email [email protected] or call 202-452-2955.\nImplementation Note issued October 28, 2026\nLast Update:\nOctober 28, 2026",
+  "draft": {
+   "publish": true,
+   "headline": {
+    "ja": "FRB、政策金利を0.25%ポイント引き上げ4〜4.25%に",
+    "en": "Fed raises the federal funds target range by 1/4 point to 4 to 4-1/4 percent"
+   },
+   "announced": {
+    "ja": "米連邦公開市場委員会（FOMC）は、政策金利であるフェデラルファンド金利の誘導目標レンジを0.25%ポイント引き上げ、4〜4.25%とする声明を公表した。声明は12対0の全会一致で承認され、前回10月28日の声明が10対2で据え置きを決めたのに対し、今回は反対票がなかった。前回はクック理事とハマック総裁が0.25%ポイントの引き上げを主張して反対していた。前回声明の「情報の蓄積が適切な政策スタンスの判断に役立つ」という表現は、今回「本日の政策措置がインフレの2%目標への適時の回帰を支える」に変わった。景気、雇用、物価の現状認識の文言は前回から変わっていない。",
+    "en": "The Federal Open Market Committee raised the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent by a 12-0 vote. In its previous statement, released October 28, the Committee had kept the range at 3-3/4 to 4 percent by a 10-2 vote, with Lisa D. Cook and Beth M. Hammack preferring an increase of 1/4 percentage point. The earlier line that more information would help the Committee determine the policy stance became a line that today's action will help support a timely return of inflation to the 2 percent goal. The wording on activity, jobs and inflation is unchanged.",
+    "quotes": [
+     "The Committee decided to raise the target range for the federal funds rate by 1/4 percentage point to 4 to 4-1/4 percent"
+    ]
+   },
+   "numbers": [
+    {
+     "label": {
+      "ja": "誘導目標レンジ",
+      "en": "Target range"
+     },
+     "value": {
+      "ja": "4〜4-1/4%",
+      "en": "4 to 4-1/4 percent"
+     },
+     "quote": "by 1/4 percentage point to 4 to 4-1/4 percent"
+    },
+    {
+     "label": {
+      "ja": "前回のレンジ",
+      "en": "Previous range"
+     },
+     "value": {
+      "ja": "3-3/4〜4%",
+      "en": "3-3/4 to 4 percent"
+     },
+     "quote": "maintain the target range for the federal funds rate at 3-3/4 to 4 percent"
+    },
+    {
+     "label": {
+      "ja": "採決",
+      "en": "Vote"
+     },
+     "value": {
+      "ja": "12対0",
+      "en": "12-0"
+     },
+     "quote": "approved the following statement for release by a 12-0 vote"
+    }
+   ],
+   "points": [
+    {
+     "ja": "声明は引き上げの理由を、インフレが依然として高いことと、2%目標への適時の回帰を支えることに置いている。生産性の伸びが強く設備投資も堅調で、国内支出は底堅いとの評価も添えた。雇用の増加は労働力の伸びに見合い、失業率はほとんど変わっていないとしている。",
+     "en": "The statement ties the increase to elevated inflation and a timely return to the 2 percent goal, and notes strong productivity growth, robust capital investment and resilient domestic spending.",
+     "quotes": [
+      "Today's policy action will help support a timely return of inflation to the Committee's 2 percent goal"
+     ]
+    },
+    {
+     "ja": "株式投資家にとっての要点は、政策金利が上がると借入コストや債券利回りを通じて企業の資金調達環境が変わる点である。声明は銀行システムで十分な準備預金を保つ方針は続けるとしており、利上げと並んで資金供給の枠組みは維持された。",
+     "en": "For stock investors, a higher policy rate changes financing conditions through borrowing costs and bond yields; the statement keeps the policy of ample reserves.",
+     "quotes": [
+      "The Committee is continuing its policy of maintaining ample reserves in the banking system"
+     ]
+    },
+    {
+     "ja": "声明は不確実性が地政学的な動向もあって高いままだと記している。次の確認点は、次回会合の声明でこの不確実性と雇用の増加についての文言が書き換えられるかどうかである。",
+     "en": "The statement says uncertainty remains elevated owing in part to geopolitical developments; the next statement's wording on that and on job gains is the next thing to check.",
+     "quotes": [
+      "While uncertainty remains elevated owing, in part, to geopolitical developments, domestic spending has been resilient"
+     ]
+    }
+   ],
+   "related": []
+  }
+ },
+ "openai-etched": {
+  "ticker": "OPENAI",
+  "title": "From better models to faster inference with Etched",
+  "body": "OpenAI\nDecember 18, 2026\nFrom better models to faster inference with Etched\nDeveloping and optimizing kernels for new silicon has traditionally required a deep understanding of the target hardware and painstaking kernel engineering.\nOpenAI and Etched collaborated to demonstrate how our models can dramatically accelerate this process, automatically developing and optimizing inference software for an architecture absent from the models’ training data in a matter of hours.\nGiven documentation for Etched’s programming model and architecture, our models created a numerically accurate Kimi-K3 Gated MLA kernel and optimized it to 97% of roofline in 28 hours.\nOpenAI models were also able to improve inference performance of already optimized models like Kimi-K3-2.8T and DeepSeek-V3.1 on Etched hardware, across both prefill and decode.\nThese early results demonstrate the potential of our models to generalize across heterogeneous compute platforms.\nReaching near-roofline performance from scratch\nOur models can develop software for newly supported models much faster than engineers can alone.\nGiven documentation for Etched’s programming model and architecture, our models created a numerically accurate Gated MLA kernel and optimized it to 97% of roofline in 28 hours. Roofline estimates the performance ceiling for a workload given the hardware’s compute and memory-bandwidth limits.\n97% of roofline on Kimi K3 MLA kernel for Etched, with >0.999 cosine similarity.\nThis demonstrates how our models can accelerate development on new hardware, achieving in hours and days what historically has taken teams weeks and months.\nOptimizing for unfamiliar hardware\nEtched’s architecture and programming environment were not included in our models’ training data. Starting from a Kimi-K3 implementation already optimized by both expert kernel engineers and AI agents, our models increased prefill throughput per chip by 14.2% in 30 hours. Strong prefill performance is key for modern inference workloads, which process increasingly long context lengths and prompt sizes. The optimized version produced nearly identical outputs to the original, scoring above 0.999 on cosine similarity.\n14.21% increased prefill throughput for engineer-optimized Kimi K3 2.8T, with >0.999 cosine similarity.\nAfter prefill comes decode, the phase of inference where a model generates an output to return to the user. For DeepSeek-V3.1 671B, we improved decode performance across concurrencies C=1 (27%), C=16 (49%), and C=256 (116%).\nIncreased decode speed for DeepSeek-V3.1 on concurrencies 1, 16, and 256, with KL divergences of ≤ 0.015 each.\nThe approach generalized well to different classes of kernels within the model. For the Kimi KDA Decode kernel at concurrency 8, we saw a 21.25% improvement over the engineer-optimized baseline.\n21.25% improvement in Kimi KDA decode performance at concurrency 8, relative to the engineer baseline.\nThese results show the models applying optimization techniques to hardware outside their training data, using measured feedback to discover which changes work.\nModel capabilities continue to improve with generalization across heterogeneous compute platforms being an important new skill.\nWe’re excited to continue collaborating with Etched to unlock the best possible performance on their first-gen system as they scale into mass production.\nAuthor\nOpenAI\nKeep reading\nStaying in the loop: Measuring human oversight of agent-mediated AI research\nResearch\nDec 18, 2026\nHow we built Intelligent UI in ChatGPT\nEngineering\nDec 18, 2026\nIntroducing GPT-Live-1.2 with full-duplex video\nRelease\nDec 18, 2026",
+  "draft": {
+   "publish": true,
+   "headline": {
+    "ja": "オープンAI、Etched向け推論カーネルをモデルで28時間で最適化",
+    "en": "OpenAI models optimized an inference kernel for Etched hardware to 97% of roofline in 28 hours"
+   },
+   "announced": {
+    "ja": "オープンAIは、半導体新興企業Etchedと協力し、自社のAIモデルが新しいハードウェア向けの推論ソフトウェアを自動で開発・最適化できることを示したと発表した。Etchedのアーキテクチャとプログラミング環境はモデルの学習データに含まれていなかった。モデルはEtchedの資料をもとに数値的に正確なKimi-K3のGated MLAカーネルを作り、28時間でルーフラインの97%まで最適化した。技術者とAIエージェントが最適化済みのKimi-K3実装から始め、30時間でチップ当たりのプリフィル処理量を14.2%高めた。DeepSeek-V3.1 671Bではデコード性能を並列度1で27%、16で49%、256で116%改善した。",
+    "en": "OpenAI and Etched showed that OpenAI models can develop and optimize inference software for hardware absent from their training data. Given Etched documentation, the models built a Kimi-K3 Gated MLA kernel and optimized it to 97% of roofline in 28 hours. Starting from an already optimized Kimi-K3 implementation, they raised prefill throughput per chip by 14.2% in 30 hours. For DeepSeek-V3.1 671B, decode improved by 27%, 49% and 116% at concurrencies 1, 16 and 256.",
+    "quotes": [
+     "our models created a numerically accurate Kimi-K3 Gated MLA kernel and optimized it to 97% of roofline in 28 hours"
+    ]
+   },
+   "numbers": [
+    {
+     "label": {
+      "ja": "ルーフライン到達率",
+      "en": "Share of roofline"
+     },
+     "value": {
+      "ja": "97%（28時間）",
+      "en": "97% in 28 hours"
+     },
+     "quote": "optimized it to 97% of roofline in 28 hours"
+    },
+    {
+     "label": {
+      "ja": "プリフィル処理量",
+      "en": "Prefill throughput"
+     },
+     "value": {
+      "ja": "14.2%増（30時間）",
+      "en": "+14.2% in 30 hours"
+     },
+     "quote": "our models increased prefill throughput per chip by 14.2% in 30 hours"
+    },
+    {
+     "label": {
+      "ja": "デコード改善（並列度256）",
+      "en": "Decode at C=256"
+     },
+     "value": {
+      "ja": "116%",
+      "en": "116%"
+     },
+     "quote": "we improved decode performance across concurrencies C=1 (27%), C=16 (49%), and C=256 (116%)"
+    }
+   ],
+   "points": [
+    {
+     "ja": "オープンAIにとっては、エヌビディア以外の新しい推論用チップでも自社モデルがソフトウェア開発を担えることを示す材料となる。ただし発表は技術実証で、Etchedとの取引条件や収益への影響は開示していない。",
+     "en": "For OpenAI, the work shows its models can build software for new inference chips; the post does not disclose commercial terms or revenue effects with Etched.",
+     "quotes": [
+      "These early results demonstrate the potential of our models to generalize across heterogeneous compute platforms"
+     ]
+    },
+    {
+     "ja": "カーネル単位でも、Kimi KDAのデコードカーネルでは並列度8で技術者の基準実装を21.25%上回った。従来はチームが数週間から数カ月かけた作業を、数時間から数日で達成したと同社は説明している。",
+     "en": "At the kernel level, the Kimi KDA decode kernel at concurrency 8 ran 21.25% better than the engineer baseline, achieving in hours and days what took teams weeks and months.",
+     "quotes": [
+      "For the Kimi KDA Decode kernel at concurrency 8, we saw a 21.25% improvement over the engineer-optimized baseline"
+     ]
+    },
+    {
+     "ja": "Etchedは第1世代システムの量産に向けて規模を拡大している段階にある。次の確認点は、量産開始に合わせて両社の協力が実際の推論サービスにどう使われるかである。",
+     "en": "Etched is scaling its first-gen system into mass production; how the collaboration is used as it scales is the next point to check.",
+     "quotes": [
+      "continue collaborating with Etched to unlock the best possible performance on their first-gen system as they scale into mass production"
+     ]
+    }
+   ],
+   "related": []
+  }
+ },
+ "meta-muse": {
+  "ticker": "META",
+  "title": "Tell Your Story With New Muse Image and Video Features",
+  "body": "Back to Newsroom\nMeta\nDecember 16, 2026\nDecember 17, 2026\nhttps://about.fb.com/wp-content/uploads/2026/12/Muse_Header.mp4\nTakeaways\nMuse can now take on complex image and video creation, bringing characters, dialogue, and synchronized sound together in stories you can keep building on.\nOur new models, Muse Video 2 and Muse Image 2, power media creation with audio and vivid images you can refine in Muse, plus new features on Meta AI, Instagram, Edits and WhatsApp.\nDevelopers can build with the same models through the Meta Model API and Muse Code.\nToday, we’re introducing new ways to create with Muse, powered by Muse Video 2 and Muse Image 2, our most capable models for creating and editing video and images.\nYou set the creative direction and Muse works as a creative partner, using advanced tools to help you create and edit. Describe what you want to create, from a meme to a longer-form narrative video. You can review its choices while Muse helps keep the details you love with each revision. Muse handles the complex work behind the scenes, working through edits with you as needed, so you can turn an idea into a finished piece even faster.\nCreate and Edit Videos With Muse\nRiff on a trend, turn a moment your friends can’t stop talking about into a video to share, or tell a story that unfolds across several scenes. If you have a style in mind, you can start with an image to show Muse the look you want. Muse Video 2 can generate individual clips up to 30 seconds long, with audio synchronized to what’s happening on screen. For a longer story, Muse can turn a single request into a video by creating clips for multiple scenes and putting them together for you.\nhttps://about.fb.com/wp-content/uploads/2026/12/01_Carousel-01.mp4\nWith Muse Video 2, you can extend a clip in Muse, generating new footage that carries forward the motion, lighting, and audio. When you ask Muse for a new scene, you can give it an image or video as a reference to help keep the same characters and style. Once your video is ready, you can share it straight to your chats and feeds across Meta’s apps.\nhttps://about.fb.com/wp-content/uploads/2026/12/01_Carousel-02.mp4\nYou can browse the Ideas tab for presets to try, new looks to explore, or inspiration for a story, whether you’re making a quick clip or planning a longer video.\nhttps://about.fb.com/wp-content/uploads/2026/12/01_Carousel-03.mp4\nStudio Quality Without the Complexity\nImage generation and editing are new and improved in Muse and Meta AI, powered by Muse Image 2. Create portraits, products, posters, places, and illustrations with improved realism. As you edit your video, you can select a keyframe and tell Muse what you’d like to change at that specific timestamp. For example, “Make the lighting warmer here, then switch to a wide shot of the room.”\nCreators and small businesses can use these enhanced video and image tools to produce standout ads and content in Muse and then share across their channels. For advertisers, the models will power image generation in Meta Advantage+ creative and video generation in Ads Creative Studio, helping turn ideas and creative insights into high-quality campaigns faster.\nBuild With the Meta Model API and Muse Code\nDevelopers can also use Muse Video 2 and Muse Image 2 through the Meta Model API and Muse Code to create and edit videos and images within their existing workflows. You can watch some of the films our early access partners created on our AI Research blog.\nMore Creativity Across Our Apps\nMuse Video 2 and Muse Image 2 are now upgrading your creativity on Instagram, Edits, WhatsApp, and Messenger.\nOn Instagram: Turn a photo into a short, styled video for your Instagram Story with new video effects. Add motion, a cinematic feel or a creative spin to the moment you captured, and share it in a way that feels authentic to you.\nIn Edits: Our latest models unlock new effects, so you can bring a distinct look and feel to your videos with just a few taps and stay true to your style.\nOn WhatsApp, Messenger, and Instagram: Our new image model enhances image creation and editing, right within your Meta AI chat on WhatsApp, Messenger, and Instagram Direct.\nSoon you’ll be able to create with our next-generation Muse video and image models in more places across our apps.\nWe’ve built safeguards into these models in line with their improved capabilities. Our approach combines safety training with checks on requests and generated media. Images and videos generated in Muse or Meta AI carry Content Seal, our invisible watermarking technology that helps label them as AI-generated when they’re shared on our apps.\nCategories:\nMeta\nMuse\nTechnology and Innovation\nTags:\nAI\nDOWNLOAD ALL IMAGES",
+  "draft": {
+   "publish": true,
+   "headline": {
+    "ja": "メタ、Muse Video 2とMuse Image 2を投入、最長30秒の動画生成",
+    "en": "Meta launches Muse Video 2 and Muse Image 2, generating clips up to 30 seconds with synchronized audio"
+   },
+   "announced": {
+    "ja": "メタは、AIエージェント「Muse」に動画生成モデル「Muse Video 2」と画像生成モデル「Muse Image 2」を導入したと発表した。Muse Video 2は音声を画面の動きに同期させた最長30秒のクリップを生成でき、複数の場面のクリップをつないで長い動画にまとめることもできる。画像や動画を参照として渡せば、同じ登場人物や画風を保ったまま新しい場面を作れる。Muse Image 2は人物、製品、ポスター、風景、イラストの写実性を高めた。動画の特定の時点を指定して照明や構図の変更を指示する編集もできる。新モデルはInstagram、Edits、WhatsApp、Messengerにも搭載される。",
+    "en": "Meta introduced Muse Video 2 and Muse Image 2, its most capable models for creating and editing video and images. Muse Video 2 generates clips up to 30 seconds long with synchronized audio and can join clips for multiple scenes into a longer video. Muse Image 2 improves realism for portraits, products, posters, places and illustrations. The models also come to Instagram, Edits, WhatsApp and Messenger.",
+    "quotes": [
+     "Muse Video 2 can generate individual clips up to 30 seconds long, with audio synchronized to what’s happening on screen"
+    ]
+   },
+   "numbers": [
+    {
+     "label": {
+      "ja": "動画クリップの最長",
+      "en": "Longest clip"
+     },
+     "value": {
+      "ja": "30秒",
+      "en": "30 seconds"
+     },
+     "quote": "Muse Video 2 can generate individual clips up to 30 seconds long"
+    }
+   ],
+   "points": [
+    {
+     "ja": "収益面では、広告主向けにMeta Advantage+ creativeの画像生成とAds Creative Studioの動画生成をこのモデルが担う。広告制作の効率化を通じて同社の広告事業につながるが、売上への効果は開示していない。",
+     "en": "For revenue, the models will power image generation in Meta Advantage+ creative and video generation in Ads Creative Studio; the post gives no revenue figure.",
+     "quotes": [
+      "the models will power image generation in Meta Advantage+ creative and video generation in Ads Creative Studio"
+     ]
+    },
+    {
+     "ja": "開発者はMeta Model APIとMuse Codeを通じて同じモデルを自社の作業工程に組み込める。生成AIの動画・画像モデルを外部に提供する形で、同分野の他社の開発者向けサービスと競う構図になる。",
+     "en": "Developers can use the same models through the Meta Model API and Muse Code within their existing workflows.",
+     "quotes": [
+      "Developers can also use Muse Video 2 and Muse Image 2 through the Meta Model API and Muse Code"
+     ]
+    },
+    {
+     "ja": "安全面では、MuseやMeta AIで生成した画像と動画に見えない透かし技術「Content Seal」が付き、共有時にAI生成と表示される。次の確認点は、同社が予告した他のアプリへの搭載の時期である。",
+     "en": "Images and videos made in Muse or Meta AI carry the invisible Content Seal watermark; when the models reach more apps is the next point to check.",
+     "quotes": [
+      "Images and videos generated in Muse or Meta AI carry Content Seal, our invisible watermarking technology"
+     ]
+    }
+   ],
+   "related": []
+  }
+ }
+}
