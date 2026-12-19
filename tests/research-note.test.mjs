@@ -78,7 +78,9 @@ test("third-party posts and outside research are not official announcements; exi
 });
 
 test("category labels are the owner's eight (with 配当 for a dividend), mint outline in the list", () => {
-  assert.deepEqual(Object.values(noteCategoryLabel).map(label => label.ja), ["決算", "買収", "提携", "自社株買い", "配当", "経営陣", "設備投資", "規制", "製品"]);
+  // Dec 19: and the three of the market-wide official sources (FRB, Treasury, jobs report and CPI).
+  assert.deepEqual(Object.values(noteCategoryLabel).map(label => label.ja), ["決算", "買収", "提携", "自社株買い", "配当", "経営陣", "設備投資", "規制", "製品",
+    "金融政策", "財政・国債", "経済指標"]);
   assert.match(dashboard, /noteCategoryLabel\[category\]\[lang\]/);
   assert.doesNotMatch(dashboard, /tagOfficial|t\("公式発表", "Official releases"\)/);
   const css = read("../app/research/research.module.css");

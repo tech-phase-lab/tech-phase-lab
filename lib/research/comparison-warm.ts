@@ -19,7 +19,8 @@ export type WarmReport = { minute: string; tickers: string[]; spent: number; ski
 export async function warmMinute(now = Date.now(), alreadySpent = 0): Promise<WarmReport> {
   const report: WarmReport = { minute: new Date(now).toISOString().slice(0, 16), tickers: [], spent: 0, skipped: [], usedAtStart: null };
   if (!providerConfigured()) return report;
-  const universe = warmUniverse(await comparisonDirectory(), providers.map(p => p.ticker));
+  // Dec 19: the market-wide Research Note sources (MACRO-FED, ...) are no stocks; they are never priced.
+  const universe = warmUniverse(await comparisonDirectory(), providers.map(p => p.ticker).filter(ticker => !ticker.startsWith("MACRO-")));
   const due = tickersForMinute(universe, now);
   report.tickers = due.map(d => d.ticker);
   let used = report.usedAtStart = await minuteUsage(0);
