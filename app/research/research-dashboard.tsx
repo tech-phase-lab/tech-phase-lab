@@ -33,6 +33,7 @@ import { inkColors } from "@/lib/research/annotations";
 import { stampLabels } from "./research-stamps";
 import { noteCategory, noteCategoryLabel, selectResearchNotes } from "@/lib/research/research-note-selection";
 import { researchNoteArticle, researchNoteHeadline } from "@/lib/research/research-note-article";
+import { isMarketWideSource, marketWideSources, noteSourceLabel } from "@/lib/research/market-wide-sources";
 
 import { useSavedResearch } from "./use-saved-research";
 import { notebookKey } from "@/lib/research/saved-document";
@@ -151,7 +152,8 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
   const pickTickers = [...tickerCounts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([item]) => item);
   const hiddenTickers = allTickers ? 0 : pickTickers.slice(PICK_TICKERS).filter(item => item !== ticker).length;
   const matches = (tab === "changes" ? offered : events).filter((event) => {
-    const fields = [event.ticker, event.company, event.title.ja, event.title.en, event.summary.ja, event.summary.en];
+    const fields = [event.ticker, event.company, event.title.ja, event.title.en, event.summary.ja, event.summary.en,
+      ...(isMarketWideSource(event.ticker) ? [marketWideSources[event.ticker].name.ja, marketWideSources[event.ticker].short.ja] : [])];
     const marks = tab === "saved" ? collection.document.notebooks[notebookKey(event.id, lang)] ?? [] : [];
     return (tab === "saved" || ((ticker === "all" || event.ticker === ticker) && (category === "all" || event.category === category))) &&
       matchesResearchSearch(fields, query, marks) &&
@@ -281,7 +283,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
             {([["all", t("すべて", "All")], ["curious", `👀 ${stampLabels.curious[lang]}`], ["important", `⭐ ${stampLabels.important[lang]}`], ["sticky", t("📝 付箋あり", "📝 With notes")]] as const).map(([id, label]) => <button type="button" key={id} aria-pressed={savedFilter === id} onClick={() => setSavedFilter(id)}>{label}</button>)}
           </div>}
           {tab === "changes" && !showingResearchArticle && <header className={styles.pickHeader}>
-            <div className={styles.pickBar}><button type="button" onClick={() => { clearFilters(); openView("saved"); }}>‹ {t("保存一覧へ", "Saved")}</button><span>{t(`${pickTickers.length}社の公式発表`, `${pickTickers.length} ${pickTickers.length === 1 ? "company" : "companies"}`)}</span></div>
+            <div className={styles.pickBar}><button type="button" onClick={() => { clearFilters(); openView("saved"); }}>‹ {t("保存一覧へ", "Saved")}</button><span>{pickSourcesLabel(pickTickers, lang)}</span></div>
             <span className={styles.pickEyebrow}>PICK AN ARTICLE</span>
             <h1>{t("保存する記事を選ぶ", "Pick an article to save")}</h1>
             <p>{t("しおりを押すと、保存一覧に入ります。", "Tap the bookmark to add it to your saved list.")}</p>
@@ -291,7 +293,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
             <label className={styles.search}><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input aria-label={t("銘柄・キーワードで検索", "Search ticker or keyword")} placeholder={t("銘柄・キーワードを検索", "Search ticker or keyword")} value={query} onChange={(e) => setQuery(e.target.value)} /></label>
           </div>}
           {tab === "changes" && !showingResearchArticle ? <div className={styles.pickChips} data-collapsed={hiddenTickers ? "" : undefined} role="group" aria-label={t("銘柄で絞り込み", "Filter by stock")}>
-            {["all", ...pickTickers].map((item, index) => <button type="button" key={item} data-extra={index > PICK_TICKERS && item !== ticker ? "" : undefined} aria-pressed={ticker === item} onClick={() => { setTicker(item); setCategory("all"); }}>{item === "all" ? t("すべて", "All") : item}</button>)}
+            {["all", ...pickTickers].map((item, index) => <button type="button" key={item} data-extra={index > PICK_TICKERS && item !== ticker ? "" : undefined} aria-pressed={ticker === item} onClick={() => { setTicker(item); setCategory("all"); }}>{item === "all" ? t("すべて", "All") : noteSourceLabel(item, lang)}</button>)}
             {hiddenTickers > 0 && <button type="button" className={styles.pickMore} aria-expanded="false" onClick={() => setAllTickers(true)} aria-label={t(`ほかの${hiddenTickers}社を表示`, `Show ${hiddenTickers} more companies`)}>+{hiddenTickers}</button>}
           </div> : tab !== "saved" && !showingResearchArticle && <div className={styles.filters}>
             {[{ id: "all", label: t("すべて", "All topics") }, { id: "cloud", label: t("AIクラウド", "AI cloud") }, { id: "memory", label: t("半導体", "Semiconductors") }].map((item) => <button key={item.id} aria-pressed={category === item.id} onClick={() => { setCategory(item.id); setTicker("all"); }}>{item.label}</button>)}
@@ -310,7 +312,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
                 const mine = saved.includes(event.id);
                 return <article key={event.id} className={`${styles.pickCard} ${mine ? styles.pickSaved : ""}`}>
                   <button ref={node => { if (node) cardButtons.current.set(event.id, node); else cardButtons.current.delete(event.id); }} type="button" className={styles.pickOpen} aria-pressed={active?.id === event.id} onClick={() => selectEvent(event.id)}>
-                    <span className={styles.pickTop}><b>{event.ticker}</b>{category && <span className={styles.pickTag}>{noteCategoryLabel[category][lang]}</span>}</span>
+                    <span className={styles.pickTop}><b>{noteSourceLabel(event.ticker, lang)}</b>{category && <span className={styles.pickTag}>{noteCategoryLabel[category][lang]}</span>}</span>
                     <h3>{researchNoteHeadline(event)[lang]}</h3>
                     <small>{`${event.publishedOn.slice(5, 7)}/${event.publishedOn.slice(8, 10)}`}</small>
                   </button>
@@ -323,7 +325,7 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
                 const bar = dominantInkColor(ink), stamps = collection.document.stamps?.[event.id] ?? [], category = noteCategory(event);
                 return <article key={event.id} className={`${styles.savedCard} ${active?.id === event.id ? styles.selected : ""}`} data-bar={bar ? "" : undefined} style={bar ? { "--bar": inkColors[bar] } as CSSProperties : undefined}>
                   <button ref={node => { if (node) cardButtons.current.set(event.id, node); else cardButtons.current.delete(event.id); }} type="button" className={styles.savedOpen} aria-pressed={active?.id === event.id} onClick={() => selectEvent(event.id)}>
-                    <span className={styles.pickTop}><b>{event.ticker}</b>{category && <span className={styles.pickTag}>{noteCategoryLabel[category][lang]}</span>}</span>
+                    <span className={styles.pickTop}><b>{noteSourceLabel(event.ticker, lang)}</b>{category && <span className={styles.pickTag}>{noteCategoryLabel[category][lang]}</span>}</span>
                     <h3>{researchNoteHeadline(event)[lang]}</h3>
                     {stickies[0] && <span className={styles.savedSticky}><span>{stickies[0].note}</span></span>}
                     <span className={styles.savedFoot}>
@@ -354,7 +356,10 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
               </div>}
               <ResearchNotebook key={`${collection.scope}:${active.id}:${lang}`} raw={JSON.stringify(collection.document.notebooks[notebookKey(active.id, lang)] ?? [])} onCommit={(raw, marks) => collection.commitMarks(active.id, lang, raw, marks)} editable={collection.editable} lang={lang} title={researchNoteHeadline(active)[lang]} enabled={tab === "saved" || saved.includes(active.id)}>
               {/* The Research Note article (owner, Dec 2): FREE in full, three sections, then the original release. */}
-              <p className={styles.noteCompany} data-pdf="company"><Link className={styles.detailTicker} href={companyHref(active.ticker, proReader)} aria-label={t(`${active.ticker}の銘柄ページ`, `${active.ticker} company research`)}>{activeCompanyName}{activeCompanyName !== active.ticker && `（${active.ticker}）`}</Link>{active.id.startsWith("x-result-") ? "" : t("・公式発表", " · Official release")}</p>
+              {/* Dec 19: a market-wide official release (FRB, Treasury, jobs report and CPI) names its agency, with no stock page link. */}
+              <p className={styles.noteCompany} data-pdf="company">{isMarketWideSource(active.ticker)
+                ? <span className={styles.detailTicker}>{marketWideSources[active.ticker].name[lang]}</span>
+                : <Link className={styles.detailTicker} href={companyHref(active.ticker, proReader)} aria-label={t(`${active.ticker}の銘柄ページ`, `${active.ticker} company research`)}>{activeCompanyName}{activeCompanyName !== active.ticker && `（${active.ticker}）`}</Link>}{active.id.startsWith("x-result-") ? "" : t("・公式発表", " · Official release")}</p>
               <h2 data-pdf="title">{researchNoteHeadline(active)[lang]}</h2>
               <p className={styles.noteDate} data-pdf="date"><time dateTime={active.publishedOn}>{dateLabel(active.publishedOn, lang)}</time></p>
               {(tab === "saved" || saved.includes(active.id)) && <ResearchStamps chosen={collection.document.stamps?.[active.id] ?? []} lang={lang} editable={collection.editable} onToggle={stamp => setStorageError(!collection.toggleStamp(active.id, stamp))} />}
@@ -375,6 +380,14 @@ export default function ResearchDashboard({ events, monitoredCompanies, initialN
       </main>
     </div>
   </div>;
+}
+
+/** The pick bar's count (Dec 19): companies, and the government agencies (FRB, Treasury, Labor Department) apart from them. */
+function pickSourcesLabel(tickers: string[], lang: Language) {
+  const agencies = tickers.filter(isMarketWideSource).length, companies = tickers.length - agencies;
+  if (lang === "ja") return `${[companies ? `${companies}社` : "", agencies ? `${agencies}機関` : ""].filter(Boolean).join("・") || "0社"}の公式発表`;
+  const part = (n: number, one: string, many: string) => n ? `${n} ${n === 1 ? one : many}` : "";
+  return [part(companies, "company", "companies"), part(agencies, "agency", "agencies")].filter(Boolean).join(" · ") || "0 companies";
 }
 
 /** `pick` (audit-fixes-1208 B14): the article picker has no keyword box, so its empty list says why it is empty: nothing to pick yet ("none",
