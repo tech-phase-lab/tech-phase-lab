@@ -104,12 +104,15 @@ export function groupNotes(notes: readonly string[] | undefined): Memo {
  * still ahead of the latest published issue stays as a card ("current", newest date first); every other draft (an earlier draft of the same
  * date, or one dated on or before the latest published issue) is "older" and folded away. Pure, so it is tested without a browser. */
 export type DraftStamp = { id: string; date: string; createdAt?: string; updatedAt?: string };
-export function arrangeDrafts<T extends DraftStamp>(drafts: readonly T[], latestPublished: string | null): { current: T[]; older: T[] } {
+// Owner, Dec 19 (a draft remade for the published week landed under 過去の下書き): a draft of the published issue's own date that was made after
+// that issue (`publishedAt`, its last change) is to review, not old.
+export function arrangeDrafts<T extends DraftStamp>(drafts: readonly T[], latestPublished: string | null, publishedAt: string | null = null): { current: T[]; older: T[] } {
   const made = (draft: T) => draft.createdAt ?? draft.updatedAt ?? "";
   const sorted = [...drafts].sort((a, b) => b.date.localeCompare(a.date) || made(b).localeCompare(made(a)));
   const current: T[] = [], older: T[] = [], seen = new Set<string>();
   for (const draft of sorted) {
-    if ((latestPublished && draft.date <= latestPublished) || seen.has(draft.date)) older.push(draft);
+    const remade = !!latestPublished && draft.date === latestPublished && !!publishedAt && made(draft) > publishedAt;
+    if ((latestPublished && draft.date <= latestPublished && !remade) || seen.has(draft.date)) older.push(draft);
     else { seen.add(draft.date); current.push(draft); }
   }
   return { current, older };
@@ -118,3 +121,12 @@ export function arrangeDrafts<T extends DraftStamp>(drafts: readonly T[], latest
 /** A fiscal quarter in a schedule name, short (owner, Dec 14: 「MU 決算説明会（2027年度Q1）」 took two lines): 「（2027 Q1）」. Issues saved
  * before the generator changed still carry 「年度」 and are shown the same way. */
 export const fiscalLabel = (name: string) => name.replace(/([（(])(\d{4})年度(Q\d)/gu, "$1$2 $3");
+
+/** A stored UTC time as Japan time, 「12/19 15:44」 (owner, Dec 19: the draft list showed 06:44, the UTC clock). */
+export function jstStamp(iso: string): string {
+  const t = Date.parse(iso);
+  if (!Number.isFinite(t)) return "";
+  const d = new Date(t + 9 * 3600_000);
+  const two = (n: number) => String(n).padStart(2, "0");
+  return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+}

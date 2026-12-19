@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const read = file => readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-const { cardBadge, formatNumber, barHeights, scheduleDate, scheduleDay, easternDate, groupNotes, arrangeDrafts, moveWidths, signedPercent } = await import("../lib/research/weekly-format.ts");
+const { cardBadge, formatNumber, barHeights, scheduleDate, scheduleDay, easternDate, groupNotes, arrangeDrafts, moveWidths, signedPercent, jstStamp } = await import("../lib/research/weekly-format.ts");
 const { isOwnerAccount, OWNER_ACCOUNT_ID, PRODUCTION_OWNER_ACCOUNT_ID } = await import("../lib/membership/entitlements.ts");
 const card = over => ({ label: "a", value: null, outlook: null, previous: null, unit: "", outlookUnit: "", range: "", delta: null, ...over });
 
@@ -138,7 +138,7 @@ test("the owner's drafts: the newest per date stays a card, older or superseded 
 
 test("the owner reads the issue on top and manages drafts below; readers see no draft (Nov 15)", () => {
   const screen = read("app/research/weekly/issues.tsx");
-  for (const text of ["過去の下書き（{older.length}件）", "確認待ちの下書き", "毎週土曜に下書きを自動で作る", "arrangeDrafts(drafts, latestPublished)", "上で読者の見え方を確認", "読者にはまだ見えません", "削除"]) assert.ok(screen.includes(text), text);
+  for (const text of ["過去の下書き（{older.length}件）", "確認待ちの下書き", "毎週土曜に下書きを自動で作る", "arrangeDrafts(drafts, latestPublished, publishedAt)", "上で読者の見え方を確認", "読者にはまだ見えません", "削除"]) assert.ok(screen.includes(text), text);
   const panel = screen.slice(screen.indexOf("function OwnerPanel"), screen.indexOf("export default function WeeklyIssues"));
   assert.ok(panel.indexOf("確認待ちの下書き") < panel.indexOf("過去の下書き") && panel.indexOf("過去の下書き") < panel.indexOf("毎週土曜に下書きを自動で作る"), "cards, then the fold, then the settings");
   assert.match(panel, /<details className=\{styles\.oldDrafts\}>/, "the old drafts fold is closed by default");
@@ -230,4 +230,17 @@ test("the photo pair stands in one column on phones at the same text sizes, and 
   assert.match(takeaways, /part\.breadth && part\.breadth\.total > 0 \? <BreadthBar/);
   assert.ok(takeaways.includes("</ol>{breadth}</>") && takeaways.includes("</p>{breadth}</>"), "shown under the cards and under edited lines alike");
   for (const name of [".breadth{", ".breadthBar{", ".breadthUp{", ".breadthDown{"]) assert.ok(css.includes(name), name);
+});
+
+test("a draft remade for the published week is to review, times in Japan time (owner, Dec 19)", () => {
+  const drafts = [{ id: "old", date: "2026-12-19", createdAt: "2026-12-19T00:10:00Z" }, { id: "new", date: "2026-12-19", createdAt: "2026-12-19T06:44:00Z" }];
+  const { current, older } = arrangeDrafts(drafts, "2026-12-19", "2026-12-19T01:00:00Z");
+  assert.deepEqual(current.map(d => d.id), ["new"], "made after the published issue: to review");
+  assert.deepEqual(older.map(d => d.id), ["old"]);
+  assert.deepEqual(arrangeDrafts(drafts, "2026-12-19").current, [], "without the publish time, as before");
+  assert.equal(jstStamp("2026-12-19T06:44:00Z"), "12/19 15:44");
+  assert.equal(jstStamp("2026-12-31T16:05:00Z"), "1/1 01:05");
+  const screen = read("app/research/weekly/issues.tsx");
+  assert.ok(!screen.includes('createdAt.slice(5, 16)'), "no UTC clock shown");
+  assert.ok(screen.includes("下書きができました"), "says when the draft is ready");
 });
