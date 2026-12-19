@@ -8,9 +8,10 @@ import type { BigDrop, SimilarDay, SimilarHistory } from './similar-days.ts';
  * A close becomes eligible one hour after the regular/shortened session ends.
  * Eligibility is not proof of provider finality: exact closing-bar dates are checked too.
  */
+const NEW_YORK_DATE = new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'});
 export function thermometerSession(now: Date): string | null {
   if (!Number.isFinite(now.getTime()) || usMarketSession(now) === null) return null;
-  const date = (at: Date) => new Intl.DateTimeFormat('en-CA', {timeZone:'America/New_York',year:'numeric',month:'2-digit',day:'2-digit'}).format(at);
+  const date = (at: Date) => NEW_YORK_DATE.format(at);
   for (let hour = 1; hour <= 240; hour++) {
     const at = new Date(now.getTime() - hour * 3600000);
     if (usMarketSession(at) === 'post') return date(at);

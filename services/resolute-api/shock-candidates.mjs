@@ -676,7 +676,7 @@ async function publishClaimed({pool,readFeed,readMoves,now,budgetPool,fetcher,bu
  // The notes the AI wrote now are checked together with the others (owner, Dec 1); the owner's and the mailed notes stay as they are.
  const lines=entries.some(e=>e.rizel&&!e.fixed)?await vary({entries,budgetPool,now,fetcher,log,recent:()=>recentRizelNotes(pool,day)}):entries.map(e=>e.rizel);
  const articles=entries.map((e,i)=>lines[i]?parseRiskArticle({...e.article,rizel:lines[i]}):e.article);
- await saveRiskDay(pool,day,articles,now);
+ await saveRiskDay(pool,day,articles,now,log);
  await pool.query("UPDATE resolute.shock_candidates SET published_source=$2 WHERE day=$1::date",[day,source==='owner'?'owner':'auto']);
  // Which path published the day (owner, Nov 30: logged every time): the owner's picks; the service's plan mailed at the candidate
  // run (the owner did not answer); or the automatic selection made now, because the owner did not answer and nothing was planned

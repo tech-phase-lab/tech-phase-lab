@@ -1,5 +1,6 @@
 import {PRODUCTION_OWNER_ACCOUNT_ID} from '../../lib/membership/entitlements.ts';
 import {parseRiskArticle,readingParts,isShownStory,byStars,SUMMARY_QUESTION} from '../../lib/resolute/risk.ts';
+import {storyFigureCheck,figureMismatchLineJa} from '../../lib/resolute/shock-figures.ts';
 
 /** The owner's morning mail (owner, Nov 26): at 08:20 JST on each market day, right after the daily selection, the production
  * owner account receives the day's Shock Gauge in plain Japanese: each story, its ★ and the AI's reason, the index lines exactly
@@ -33,6 +34,9 @@ export function ownerShockMailText({day,articles,quotes,fallback,withheld=[]}){
   if(a.pick)lines.push(a.pick.source==='owner'?'選んだ人: オーナー（★もオーナーが決めました）':'選んだ人: AI（期限までに返事がなかったため、おすすめの★で公開しました）');
   if(a.judge)lines.push(`${a.pick?'AIのおすすめの理由':'選んだ理由'}: ${a.judge.reason.ja}`);
   lines.push('使った数字:');for(const l of readingParts(a.market,'ja'))lines.push(`  ${l.text}`);
+  // Owner, Dec 19: a title or summary figure for the story's own stock that the table contradicts (shock-figures.ts).
+  let figures=null;try{figures=figureMismatchLineJa(storyFigureCheck(a));}catch{figures=null;}
+  if(figures)lines.push(figures);
   lines.push(`リゼルの一言: ${(q?q.ja.title:a.rizel?.ja??'なし').replace(/\n/g,'\n  ')}`,'');
  });
  // Stories the AI picked whose summary was withheld (not shown to members), each with the reason in plain Japanese.

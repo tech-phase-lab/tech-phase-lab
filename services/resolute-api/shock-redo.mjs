@@ -1465,7 +1465,7 @@ export async function publishRedo({pool,readMoves=null,now=new Date(),log=consol
  }else if(why)log(JSON.stringify({event:'RIZEL_SHOCK_REDO_REBUILD',level:'warning',day,reason:why,state:'off'}));
  const moves=readMoves&&edition.session?await readMoves([edition.session]).catch(()=>null):null;
  const {articles,skipped}=redoPublishedArticles({row,moves,edition,day});
- await saveRiskDay(pool,day,articles,now);
+ await saveRiskDay(pool,day,articles,now,log);
  await pool.query("UPDATE resolute.shock_candidates SET published_source='auto'"+(row.inserted&&!rebuilt?",state='ready'":'')+" WHERE day=$1::date",[day]);
  log(JSON.stringify({event:'RIZEL_SHOCK_REDO_PUBLISH',day,count:articles.length,skipped,...(rebuilt?{rebuilt:rebuilt.reason}:{}),...(articles.length?{}:{level:'warning'})}));
  return {state:articles.length?'ready':'no-candidates',day,count:articles.length,skipped:skipped.length,...(rebuilt?{rebuilt:rebuilt.reason}:{})};
@@ -1529,7 +1529,7 @@ export async function retryRedoDay({env=process.env,realNow=new Date(),pool,read
   if(replacing){const w=await pool.query(`UPDATE resolute.risk_days SET state='ready',articles=$2::jsonb,updated_at=$3 WHERE day=$1::date AND state='ready' AND updated_at=$4::timestamptz RETURNING day`,
    [day,JSON.stringify(articles),new Date(Math.max(realNow.getTime()+1,Date.parse(stamp)+1)).toISOString(),stamp]);
    if(!w.rows.length){log(JSON.stringify({event:'RIZEL_SHOCK_REDO_REPLACE',level:'warning',day,state:'kept',reason:'claim-lost'}));return {state:'replace-kept',day,count:0};}}
-  else await saveRiskDay(pool,day,articles,realNow);
+  else await saveRiskDay(pool,day,articles,realNow,log);
   await pool.query("UPDATE resolute.shock_candidates SET published_source='auto' WHERE day=$1::date",[day]);
   log(JSON.stringify({event:'RIZEL_SHOCK_REDO_RETRY',day,...(replacing?{replaced:true}:{}),planned:planned.length,count:articles.length,skipped,diagnostics:built.diagnostics,sources:extra.stats??null}));
   return {state:articles.length?(replacing?'replaced-ready':'retried-ready'):'retried-no-candidates',day,count:articles.length,planned:planned.length,skipped:skipped.length};

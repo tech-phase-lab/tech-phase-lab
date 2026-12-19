@@ -378,7 +378,7 @@ class ResearchServiceTests(unittest.TestCase):
         legacy = ",".join(service.LEGACY_FULL_TICKERS)
         with patch.dict(os.environ, {"RESEARCH_TICKERS": legacy}, clear=False):
             app = service.AutomaticMonitor(self.db_path, self.snapshot_path)
-        self.assertEqual(len(app.tickers), 61)  # Dec 18: 50 and the 11 Research Note-only companies
+        self.assertEqual(len(app.tickers), 65)  # Dec 18: 50 and the 11 Research Note-only companies; Dec 19: Anthropic, OpenAI, FRB, Treasury
         self.assertIn("BE", app.tickers)
         self.assertEqual(set(app.tickers), set(monitor.PROVIDERS))
         # Oct 11: the 22-company list written before the additions also means all.

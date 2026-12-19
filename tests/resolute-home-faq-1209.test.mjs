@@ -60,7 +60,7 @@ test("an early answer is taken once, only when it is a fresh 200; anything else 
 });
 
 test("the home page sends the script to signed-in browsers and the screens read through it; writes never do", () => {
-  const page = read("app/resolute/page.tsx");
+  const page = read("app/resolute/(entry)/page.tsx");
   assert.match(page, /\{visitor \? null : <script dangerouslySetInnerHTML=\{\{ __html: homePrefetchScript\(\) \}\} \/>\}<EntryGate/);
   assert.match(read("app/resolute/tool-shell.tsx"), /await prefetchedFetch\("\/api\/resolute\/entitlements",/);
   assert.match(read("lib/resolute/risk-client.ts"), /await prefetchedFetch\('\/api\/resolute\/risk',/);

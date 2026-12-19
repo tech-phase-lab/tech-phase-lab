@@ -107,7 +107,7 @@ test("the research shell and the news first paint read the same cookie verdict",
 });
 
 test("RESOLUTE: a visitor's tool pages open on the sign-in card and /resolute on the landing page in the first HTML", () => {
-  const pages = ["page", "tax/page", "morning/page", "thermometer/page", "news/page", "diagnosis/page", "alerts/page", "notebook/page", "simulation/page", "tonight/page", "wall/page"];
+  const pages = ["(entry)/page", "tax/page", "morning/page", "thermometer/page", "news/page", "diagnosis/page", "alerts/page", "notebook/page", "simulation/page", "tonight/page", "wall/page"];
   for (const page of pages) assert.match(read(`app/resolute/${page}.tsx`), /import ResoluteIdentity from ["']\.\.?\/server-identity["'];/, page);
   assert.match(read("app/resolute/server-identity.tsx"), /const visitor = !hasSessionCookie\(\(await cookies\(\)\)\.getAll\(\)\);/);
   assert.match(read("app/resolute/identity.tsx"), /<SignedOutProvider value=\{isLoaded \? !sessionId : visitor\}>/);
@@ -119,7 +119,7 @@ test("RESOLUTE: a visitor's tool pages open on the sign-in card and /resolute on
   const gate = read("app/resolute/entry-gate.tsx");
   assert.match(gate, /const serverSnapshot = useCallback\(\(\) => visitor \? visitorSnapshot : "", \[visitor\]\);/);
   assert.match(gate, /\{visitor && <script dangerouslySetInnerHTML=\{\{ __html: ownedGuardScript\(BAR_STATE_KEY\) \}\} \/>\}\{landing\}/);
-  assert.match(read("app/resolute/page.tsx"), /const visitor = !userId && !hasSessionCookie\(\(await cookies\(\)\)\.getAll\(\)\);/);
+  assert.match(read("app/resolute/(entry)/page.tsx"), /const visitor = !userId && !hasSessionCookie\(\(await cookies\(\)\)\.getAll\(\)\);/);
 });
 
 test("RESOLUTE entry: the visitor snapshot is what an empty device reads, and it decides the landing page", async () => {

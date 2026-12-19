@@ -172,6 +172,17 @@ def _part_body(raw):
             part["items"] = [{"text": _text(item.get("text") if isinstance(item, dict) else None, "item", 200),
                               "kind": item.get("kind") if item.get("kind") in ("earnings", "indicators", "market") else _bad("item-kind")}
                              for item in _list(raw.get("items"), "items", 3)]
+        if raw.get("breadth") is not None:  # how many of the covered stocks rose and fell this week (owner, Dec 19), computed from closes
+            breadth = raw.get("breadth")
+            counts = {key: breadth.get(key) if isinstance(breadth, dict) else None for key in ("total", "up", "down")}
+            if not all(type(value) is int and 0 <= value <= 500 for value in counts.values()) or counts["up"] + counts["down"] > counts["total"] or not counts["total"]:
+                raise ValueError("invalid-weekly-breadth")
+            if breadth.get("watched") is not None or breadth.get("left") is not None:
+                watched, left = breadth.get("watched"), _list(breadth.get("left") or [], "left", 30)
+                if type(watched) is not int or not all(isinstance(t, str) and re.fullmatch(r"[A-Z]{1,6}", t) for t in left) or watched != counts["total"] + len(left):
+                    raise ValueError("invalid-weekly-breadth")
+                counts.update(watched=watched, left=left)
+            part["breadth"] = counts
     elif kind == "numbers":
         cards = []
         for card in _list(raw.get("cards"), "cards", 8):

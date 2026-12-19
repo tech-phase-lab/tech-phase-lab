@@ -14,7 +14,7 @@ import { ownerState, type OwnerState } from "./owner-state";
 
 type Section = "summary" | "earnings" | "indicators" | "market" | "schedule";
 type Part = (
-  | { type: "text"; heading: string; body: string; items?: { text: string; kind: "earnings" | "indicators" | "market" }[]; tickers?: string[] }
+  | { type: "text"; heading: string; body: string; items?: { text: string; kind: "earnings" | "indicators" | "market" }[]; tickers?: string[]; breadth?: Breadth }
   | { type: "numbers"; heading: string; cards: WeeklyCard[]; note: string; compare?: { label: string; unit: string; values: { name: string; value: number }[] }[] }
   | { type: "timeline"; heading: string; points: { when: string; event: string; comment: string; tone: "up" | "down" | "flat" }[] }
   | { type: "schedule"; heading: string; items: { date: string; name: string; comment: string; at?: string }[] }
@@ -55,7 +55,15 @@ function flowing(text: string): ReactNode {
   const chars = Array.from(text);
   let end = chars.length;
   while (end > 0 && /[。、．，！？」』）)]/u.test(chars[end - 1])) end--;
-  const cut = end - 4;
+  let cut = end - 4;
+  // The kept tail never starts inside a word (12/19 check: 「…分けて見」⏎「る週です。」): a kanji keeps its okurigana and the kanji before it,
+  // and a katakana, Latin or digit run stays whole (at most eight characters kept together).
+  const kind = (c?: string) => !c ? "" : /[\u4e00-\u9fff々]/u.test(c) ? "kanji" : /[\u3040-\u309f]/u.test(c) ? "hira" : /[\u30a0-\u30ffー]/u.test(c) ? "kata" : /[A-Za-z0-9.%]/.test(c) ? "latin" : "other";
+  while (cut > end - 8) {
+    const before = kind(chars[cut - 1]), after = kind(chars[cut]);
+    if ((before === "kanji" && (after === "hira" || after === "kanji")) || (before === after && (before === "kata" || before === "latin"))) cut--;
+    else break;
+  }
   if (cut < 8 || chars.slice(cut).some(c => /\s/.test(c))) return text;
   return <>{chars.slice(0, cut).join("")}<span style={{ whiteSpace: "nowrap" }}>{chars.slice(cut).join("")}</span></>;
 }
@@ -72,14 +80,32 @@ function KindIcon({ kind }: { kind: "earnings" | "indicators" | "market" }) {
   if (kind === "indicators") return <svg {...common}><path d="M4 18a8 8 0 1 1 16 0M12 18l4-6" /><circle cx="12" cy="18" r="1.2" /></svg>;
   return <svg {...common}><path d="M3 17l6-6 4 4 8-8M15 7h6v6" /></svg>;
 }
+/** How many of the covered stocks rose and fell this week, computed from closing prices (owner, Dec 19: one more element above the figures). */
+// total: the stocks counted (a US close this week and last); watched: the owner's list (22); left: the watched ones not counted.
+type Breadth = { total: number; up: number; down: number; watched?: number; left?: string[] };
+const LEFT_NAMES: Record<string, [string, string]> = { SKHY: ["SKハイニックス", "SK hynix"] };
+function BreadthBar({ value, ja }: { value: Breadth; ja: boolean }) {
+  const flat = Math.max(0, value.total - value.up - value.down);
+  const left = value.left ?? [];
+  const label = ja ? `上昇${value.up}・下落${value.down}${flat ? `・横ばい${flat}` : ""}` : `${value.up} up, ${value.down} down${flat ? `, ${flat} flat` : ""}`;
+  return <figure className={styles.breadth}>
+    <figcaption>{ja ? `Tech Phase が追う${value.watched ?? value.total}銘柄の今週` : `The ${value.watched ?? value.total} stocks Tech Phase follows, this week`}</figcaption>
+    <div className={styles.breadthBar} role="img" aria-label={label}>
+      <i className={styles.breadthUp} style={{ flexGrow: value.up }} /><i className={styles.breadthFlat} style={{ flexGrow: flat }} /><i className={styles.breadthDown} style={{ flexGrow: value.down }} />
+    </div>
+    {left.length > 0 && <small className={styles.breadthNote}>{ja ? `${left.map(t => LEFT_NAMES[t]?.[0] ?? t).join("・")}は米国の終値がないため、${value.total}銘柄で数えています` : `${left.map(t => LEFT_NAMES[t]?.[1] ?? t).join(", ")}: no U.S. close, so ${value.total} are counted`}</small>}
+    <p aria-hidden="true"><span className={styles.val_up}>{ja ? "上昇" : "Up"} <b>{value.up}</b></span>{flat > 0 && <span>{ja ? "横ばい" : "Flat"} <b>{flat}</b></span>}<span className={styles.val_down}>{ja ? "下落" : "Down"} <b>{value.down}</b></span></p>
+  </figure>;
+}
 /** The takeaway cards: one short sentence each, with the icon of the material it rests on. Falls back to the plain lines when the owner has edited the text. */
 function Takeaways({ part, ja, format }: { part: Extract<Part, { type: "text" }>; ja: boolean; format: Format }) {
   const lines = part.body.split("\n").map(line => line.replace(/^・/, "").trim()).filter(Boolean);
   const items = part.items && part.items.map(item => item.text).join("\n") === lines.join("\n") ? part.items : null;
-  if (!items) return <p className={styles.text}>{format(part.body)}</p>;
-  return <ol className={styles.takeaways}>{items.map((item, index) => <li key={index} className={styles[`kind_${item.kind}`]}>
+  const breadth = part.breadth && part.breadth.total > 0 ? <BreadthBar value={part.breadth} ja={ja} /> : null;
+  if (!items) return <><p className={styles.text}>{format(part.body)}</p>{breadth}</>;
+  return <><ol className={styles.takeaways}>{items.map((item, index) => <li key={index} className={styles[`kind_${item.kind}`]}>
     <span className={styles.icon}><KindIcon kind={item.kind} /></span><div><small>{KIND_LABEL[item.kind][ja ? 0 : 1]}</small><p>{format === plain ? flowing(item.text) : format(item.text)}</p></div>
-  </li>)}</ol>;
+  </li>)}</ol>{breadth}</>;
 }
 /** Result / forecast / previous as short horizontal bars, from zero, one scale per group (the group shares a unit by construction). */
 function Compare({ rows, ja }: { rows: NonNullable<Extract<Part, { type: "numbers" }>["compare"]>; ja: boolean }) {
@@ -206,7 +232,9 @@ function Photos({ tickers, ja }: { tickers?: string[]; ja: boolean }) {
     {/* eslint-disable-next-line @next/next/no-img-element -- small static files with fixed credits; no image optimisation needed */}
     <img src={photo.url} alt={ja ? photo.caption.ja : photo.caption.en} loading="lazy" decoding="async" />
     <figcaption><b>{ticker}</b><span>{ja ? flowing(photo.caption.ja) : photo.caption.en}</span>
-      <small>{ja ? "写真" : "Photo"}: <a href={photo.source} target="_blank" rel="noreferrer">{photo.credit}</a> / {photo.licenseUrl ? <a href={photo.licenseUrl} target="_blank" rel="noreferrer">{photo.license}</a> : photo.license}{photo.modified ? (ja ? "（一部を切り抜き）" : " (cropped)") : ""}</small></figcaption>
+      {/* Owner, Dec 19 (「写真:ってそんなに長く書く必要ある？…後半のCCとか削れるなら削りたい」): the author only, linked to the photo's own page,
+          which states its license (CC BY / BY-SA 4.0 allow the license to be given by such a link); a crop is still said. */}
+      <small>{ja ? "写真" : "Photo"}: <a href={photo.source} target="_blank" rel="noreferrer" title={photo.license}>{photo.credit}</a>{photo.modified ? (ja ? "（切り抜き）" : " (cropped)") : ""}</small></figcaption>
   </figure>)}</div>;
 }
 function Body({ part, ja, format }: { part: Part; ja: boolean; format: Format }) {

@@ -798,9 +798,12 @@ def is_verification_html(content):
     # Challenge vendors can return HTTP 200 and preserve the requested page's
     # title. Match only machine-facing markup near the start of the document;
     # ordinary release prose may legitimately discuss bot protection.
+    # Dec 19: Cloudflare's passive bot-detection beacon (/cdn-cgi/challenge-platform/scripts/jsd/main.js) is added to ordinary pages
+    # too: every federalreserve.gov page (the FOMC statement included) carries it, and each was refused as a verification page
+    # (MACRO-FED, discovery-failure-diagnostic verification-page). A challenge page loads the challenge itself (/h/..., cf-chl).
     markup = content[:256 * 1024]
     return bool(re.search(
-        br"(?:/cdn-cgi/challenge-platform/|\bcf-chl-[a-z0-9_-]+|"
+        br"(?:/cdn-cgi/challenge-platform/(?!scripts/jsd/)|\bcf-chl-[a-z0-9_-]+|"
         br"__cf_chl_[a-z0-9_]+|id=[\"']challenge-form[\"']|"
         br"\bpx-captcha\b|/_incapsula_resource\?)",
         markup,
@@ -1871,6 +1874,11 @@ def feed_links(body, ticker, content_type="application/rss+xml", source_url=None
     atom = "{http://www.w3.org/2005/Atom}"
     content = "{http://purl.org/rss/1.0/modules/content/}"
     entries = root.findall("./channel/item") + root.findall(atom + "entry")
+    # Dec 19: OpenAI's news feed lists every post since 2015 (about 1,500); a provider's feedItemLimit keeps its newest N (the feed is
+    # newest first), so adding it never queues years of pages.
+    item_limit = PROVIDERS.get(ticker, {}).get("feedItemLimit")
+    if isinstance(item_limit, int) and item_limit > 0:
+        entries = entries[:item_limit]
     links = {}
     for item in entries:
         url = item.findtext("link")
@@ -4393,6 +4401,9 @@ def collect_discovery(ticker, transport=fetch, automatic=False, cached_sources=N
     supplemental_sources = [source for source in sources if source["route"] in {"supplemental", "supplemental-fallback"}]
     parallel_sources = [source for source in sources if source["route"] == "supplemental-parallel"]
     failures, links, attempts = [], {}, 0
+    # Dec 19: each source's own outcome (route, host, "ok" or its failure code, candidates), kept by the always-on monitor for its
+    # hourly per-source status line (service.SourceStatusLog): a newsroom beside a healthy SEC route used to fail without a trace.
+    outcomes = []
     persistent_transport = (
         cached_sources is not None
         and getattr(transport, "supports_persistent_validators", False)
@@ -4428,10 +4439,12 @@ def collect_discovery(ticker, transport=fetch, automatic=False, cached_sources=N
                 if cached and cached.get("candidates") and (
                         not SEC_ACCESS.poll_due(source["url"], interval) or SEC_ACCESS.remaining() > 0):
                     cache_metrics["notModifiedResponses"] += 1
+                    outcomes.append((source["route"], source_hostname(source["url"]), "cached", len(cached["candidates"])))
                     return source, cached["candidates"], chain_failures
                 if SEC_ACCESS.remaining() > 0:
                     # Do not try the SEC Atom fallback against the same pause.
                     chain_failures.append("sec-paused")
+                    outcomes.append((source["route"], source_hostname(source["url"]), "sec-paused", 0))
                     return None, {}, chain_failures
                 SEC_ACCESS.polled(source["url"])
             elif automatic and source.get("minPollSeconds"):
@@ -4440,6 +4453,7 @@ def collect_discovery(ticker, transport=fetch, automatic=False, cached_sources=N
                 remembered = SOURCE_PACE.remembered(source["url"])
                 if remembered is not None and not SOURCE_PACE.poll_due(source["url"], source_poll_seconds(source)):
                     cache_metrics["notModifiedResponses"] += 1
+                    outcomes.append((source["route"], source_hostname(source["url"]), "cached", len(remembered)))
                     return source, remembered, chain_failures
                 SOURCE_PACE.polled(source["url"])
             try:
@@ -4488,10 +4502,12 @@ def collect_discovery(ticker, transport=fetch, automatic=False, cached_sources=N
                         }
                 if automatic and source.get("minPollSeconds"):
                     SOURCE_PACE.remember(source["url"], discovered)
+                outcomes.append((source["route"], source_hostname(source["url"]), "ok", len(discovered)))
                 return source, discovered, chain_failures
             except Exception as exc:
                 discovery_failure_diagnostic(ticker, exc, "source")
                 chain_failures.append(source_error_code(exc))
+                outcomes.append((source["route"], source_hostname(source["url"]), source_error_code(exc), 0))
         return None, {}, chain_failures
 
     primary_source, primary_links, primary_failures = collect_first(primary_sources)
@@ -4572,6 +4588,8 @@ def collect_discovery(ticker, transport=fetch, automatic=False, cached_sources=N
     if persistent_transport:
         result["_sourceCache"] = source_cache
         result["_cacheMetrics"] = cache_metrics
+    if automatic:
+        result["_sourceOutcomes"] = outcomes
     return result, links
 
 
@@ -4693,6 +4711,7 @@ def discover(db, ticker, transport=fetch):
     result["newCandidates"] = len(save_discovery(db, ticker, result, links))
     result.pop("_sourceCache", None)
     result.pop("_cacheMetrics", None)
+    result.pop("_sourceOutcomes", None)
     return result
 
 

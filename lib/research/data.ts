@@ -23,7 +23,8 @@ export type ResearchEvent = {
   keyNumbers?: { label: Copy; value: Copy }[];
   /** The monitor's model check of an announcement no rule decides (lib/research/research-note-selection.ts). */
   noteRelevance?: "relevant" | "not-relevant";
-  noteCategory?: "earnings" | "acquisition" | "partnership" | "buyback" | "dividend" | "management" | "capex" | "regulation" | "product";
+  noteCategory?: "earnings" | "acquisition" | "partnership" | "buyback" | "dividend" | "management" | "capex" | "regulation" | "product"
+    | "monetary" | "fiscal" | "economic-data";
   /** The Research Note article: what was announced, its key numbers and why it matters (lib/research/research-note-article.ts). */
   note?: ResearchNote;
   /** The article the monitor wrote from the announcement's full text and checked (scripts/research/research_note_article.py, owner Dec 6).

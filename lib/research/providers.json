@@ -2821,5 +2821,109 @@
         "pattern": "^/Archives/edgar/data/1101239/.+"
       }
     ]
+  },
+  {
+    "ticker": "ANT",
+    "name": "Anthropic",
+    "sector": "software",
+    "scope": "notes",
+    "indexUrl": "https://www.anthropic.com/news",
+    "format": "html",
+    "requestTimeoutSeconds": 8,
+    "supplementalSources": [
+      {
+        "url": "https://data.sec.gov/submissions/CIK0002130357.json",
+        "format": "sec-json",
+        "label": "SEC submissions 8-K",
+        "cik": "0002130357",
+        "forms": [
+          "8-K"
+        ],
+        "limit": 40
+      }
+    ],
+    "allowedHosts": [
+      "data.sec.gov",
+      "www.anthropic.com",
+      "www.sec.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "www.sec.gov",
+        "pattern": "^/Archives/edgar/data/2130357/.+"
+      },
+      {
+        "host": "www.anthropic.com",
+        "pattern": "^/news/(?!(?:announcements|features|partnerships|policy|product|safeguards|security|research|societal-impacts|economic-research)/?$)[a-z0-9]+(?:-[a-z0-9]+)*/?$"
+      }
+    ]
+  },
+  {
+    "ticker": "OPENAI",
+    "name": "OpenAI",
+    "sector": "software",
+    "scope": "notes",
+    "indexUrl": "https://openai.com/news/rss.xml",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "feedItemLimit": 40,
+    "inlineFeedMinChars": 1200,
+    "allowedHosts": [
+      "openai.com"
+    ],
+    "articleRules": [
+      {
+        "host": "openai.com",
+        "pattern": "^/index/[a-z0-9]+(?:-[a-z0-9]+)*/?$"
+      }
+    ]
+  },
+  {
+    "ticker": "MACRO-FED",
+    "name": "Federal Reserve",
+    "sector": "macro",
+    "scope": "notes",
+    "indexUrl": "https://www.federalreserve.gov/feeds/press_monetary.xml",
+    "format": "rss",
+    "requestTimeoutSeconds": 8,
+    "parallelSources": [
+      {
+        "url": "https://www.federalreserve.gov/monetarypolicy/fomccalendars.htm",
+        "format": "html",
+        "label": "FOMC meeting calendar (minutes)",
+        "minPollSeconds": 900
+      }
+    ],
+    "allowedHosts": [
+      "www.federalreserve.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "www.federalreserve.gov",
+        "pattern": "^/newsevents/pressreleases/monetary20[0-9]{6}[a-z]\\.htm$"
+      },
+      {
+        "host": "www.federalreserve.gov",
+        "pattern": "^/monetarypolicy/fomcminutes20[0-9]{6}\\.htm$"
+      }
+    ]
+  },
+  {
+    "ticker": "MACRO-UST",
+    "name": "U.S. Department of the Treasury",
+    "sector": "macro",
+    "scope": "notes",
+    "indexUrl": "https://home.treasury.gov/news/press-releases",
+    "format": "html",
+    "requestTimeoutSeconds": 8,
+    "allowedHosts": [
+      "home.treasury.gov"
+    ],
+    "articleRules": [
+      {
+        "host": "home.treasury.gov",
+        "pattern": "^/news/press-releases/[a-z]{2}[0-9]{3,5}/?$"
+      }
+    ]
   }
 ]

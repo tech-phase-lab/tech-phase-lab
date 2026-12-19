@@ -83,7 +83,7 @@ test("every Clerk screen shares one appearance with readable inputs and one-line
   assert.match(look, /profileSection__danger: \{ display: "none" \}/);
   assert.match(look, /navbar: \{ "& h1": \{ whiteSpace: "nowrap" \} \}/, "the account screen's side title stays one word on one line");
   assert.match(await read("../app/research/identity-provider.tsx"), /appearance=\{clerkAppearance\}/);
-  for (const path of ["../app/resolute/page.tsx", "../app/resolute/checkout/page.tsx", "../app/resolute/settings/page.tsx"]) {
+  for (const path of ["../app/resolute/(entry)/page.tsx", "../app/resolute/checkout/page.tsx", "../app/resolute/settings/page.tsx"]) {
     assert.match(await read(path), /<ClerkProvider appearance=\{clerkAppearance\}/, path);
   }
 });

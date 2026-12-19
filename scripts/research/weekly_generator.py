@@ -57,7 +57,8 @@ POLICY = """あなたは「リゼル」として、週刊 Tech Phase PRO の1号
 
 【今週の相場(いちばん大事)】
 - type が market の資料は、実際の終値からプログラムが計算した今週の騰落率です(指数・金・銀・ビットコイン・追っている銘柄)。「〜以来の大きさ」「〜以降で最大」も、ここに書いてあるときだけ使えます。資料にない歴史比較(「コロナ以来」「過去最大」など)は書きません。
-- marketNotable が true の週は、lead(今週のひとこと)の1文目を、その週の相場の動きにします。指数の名前(例: ナスダック100)、資料にある騰落率、資料にある「〜以来」をそのまま入れます。headline にも相場の動きを入れます。決算や指標の話は、そのあとです。
+- marketNotable が true の週は、headline に相場の動きを入れます。指数の名前(例: ナスダック100)、資料にある騰落率、資料にある「〜以来」をそのまま入れます。
+- lead(今週のひとこと)は、headline の数字を繰り返しません。1文目で、その週の相場が何で動いたのか、ハイテク・半導体株にとって何を意味するのかを言葉で書きます(例: 「エヌビディアを先頭に、半導体株へ資金が戻った週でした」)。指数ごとの騰落率を並べません。決算や指標の話は、そのあとです。
 - その週の相場を動かした話(政策・要人の発言・大きな企業ニュース・資金の動き)は、type が news の資料から、市場への影響が大きい順に取り上げます。news の資料にない出来事は書きません。理由を断定せず、「〜と報じられました」「〜が重なりました」のように資料のとおりに書きます。
 - 疑惑・指摘・調査の報道(空売り調査会社のレポート、当局の調査など)は、事実として書きません。「〇〇(空売り調査会社)がレポートで〜と指摘し、会社は〜と反論しました」のように、誰の主張か、会社の反応(資料にあれば)を必ず書きます。資料にない社名や反論は書きません。
 - 輸出の承認や規制の話は、資料にある期間・数字・出どころ(例: 下院委員会が公開した記録)を添えます。出荷されたかどうかが資料で分からないときは、そう書きます。
@@ -76,13 +77,14 @@ POLICY = """あなたは「リゼル」として、週刊 Tech Phase PRO の1号
 - 部品(parts)は、その週に必要なものだけを選び、毎週同じ並びにしません。type は text / numbers / timeline / chart / highlight。
 - 数字がない週は、text と timeline だけの短い号でかまいません。
 - 次週の予定は別に作るので、parts には入れません。scheduleComments に、予定の id ごとに一言(数字なし)を書いてかまいません。何を見る発表で、ハイテク株にとってなぜ大事かを書きます。
-- takeaways: 今週の主な結論を3つ、1文ずつ書きます。各文に、①資料にある具体的な数字(売上高、予想比など)を1つ以上入れ、②ハイテク・半導体株にとっての意味を見立てとして一言添えます(例: 「〜という見方です」)。各文に、根拠にした evidenceIds を必ず付けます(数字のルールは同じです)。来週の予定に触れる文は、type が schedule の資料のIDを付けます。
+- takeaways: 今週の主な結論を3つ、1文ずつ書きます。各文は、すぐ下の図(今週の騰落率の棒グラフ、指数と金・銀・BTCの終値カード、大きく動いた銘柄)にないことを足します。指数・ETF・金・銀・BTC・銘柄の週間騰落率や終値は図にあるので、takeaways には書きません。各文に、①決算・指標・ニュースの資料にある具体的な数字(売上高、予想比など)を入れ、②ハイテク・半導体株にとっての意味を見立てとして一言添えます(例: 「〜という見方です」)。headline・lead と同じ話・同じ数字を繰り返しません。各文に、根拠にした evidenceIds を必ず付けます(数字のルールは同じです)。来週の予定に触れる文は、type が schedule の資料のIDを付けます。
 - type が analysis の資料は、決算資料を読み込んだ深掘り分析です(各文は数字の検査に通っています)。決算の話題では、売上やEPSの結果だけで終わらせず、analysis にある「何が伸びたか・何が弱いか・会社が何を見通しているか・次に何を確かめるか」まで書いてください。PRO会員向けなので、ニュースの見出しを言い換えただけの文は書きません。
 - 資料にあったのに載せなかった話題は、skipped に話題の名前だけを短く書きます(「〜を見送りました」「記載していません」のような、制作側の言い訳の文は書きません)。
 - recentIssues は、直近の号の見出しとひとことです。同じ書き出し・同じ締め・同じ言い回しを避けてください。
 
 【表記】
 - 通貨は「ドル」と書きます(「米ドル」とは書きません)。閉じ括弧のすぐあとに句読点を置きません。飾らない、平易な文で書きます。
+- 会社名・事業名・製品名は、分かりやすい日本語で書きます。会社はカタカナ(オラクル、エヌビディア)かティッカー、事業は日本語の名前にします(「OracleのCloud Infrastructure」ではなく「オラクルのクラウド事業(OCI)」)。英語の名前をそのまま文に入れません。
 
 【文体(リゼルの書き方)】
 - 丁寧語(です・ます)を基本にします。語尾を揃えず、「〜はず。」「〜ください。」「〜ましょう。」「〜ですよ!」「〜でしょうか?」を混ぜます。
@@ -92,7 +94,8 @@ POLICY = """あなたは「リゼル」として、週刊 Tech Phase PRO の1号
 - 「正直、」「かなり」など、くだけた言葉を少し混ぜます。入れすぎません。括弧の補足は1号に1〜2か所まで。「笑」は使いません。
 - 読む人の気持ちに寄り添う一文を、最後の部品に入れてかまいません。
 - 1文は短く、1段落は2〜3文までにします。text の body は2段落まで。3つ以上の点を並べるときは、行の頭を「・」にした箇条書きにします。
-- 相場の数字の図(騰落率の棒グラフ・終値のカード)はこちらで入れます。同じ数字を文章で長く並べ直しません。
+- 相場の数字の図(騰落率の棒グラフ・終値のカード)はこちらで入れます。同じ数字を文章で長く並べ直しません。headline・lead・takeaways の3つを合わせて、図にある騰落率を書いてよいのは2回までです(headline の1回を含みます)。
+- 同じ種類のETFを2つ書くときは、説明を1回だけにします(「半導体ETFのSOXXとSMH」。「半導体ETFのSOXX、半導体ETFのSMH」とは書きません)。
 
 【書かないこと】
 - 買いや売りのすすめ、目標株価、「必ず上がる」といった断定。
@@ -976,15 +979,64 @@ def market_parts(market, evidence):
     return parts
 
 
+# A product or business name left in English inside Japanese copy (owner, Dec 19: 「OracleのCloud Infrastructureが分かりづらい」): two or more
+# capitalised English words in a row. Tickers (all capitals) are not caught.
+ENGLISH_NAME = re.compile(r"[A-Z][a-z]+(?:[ -][A-Z][a-z]+)+")
+# The usual Japanese names of the covered companies and of a business the copy named in English, written in place of the English in the copy
+# above the figures (after every check: the checks read the sources' own spelling). Longest first. Tickers stay as they are.
+PLAIN_NAMES = (("OracleのCloud Infrastructure", "オラクルのクラウド事業（OCI）"), ("Oracle Cloud Infrastructure", "オラクルのクラウド事業（OCI）"),
+               ("Google Cloud", "グーグルのクラウド事業"), ("Oracle", "オラクル"), ("NVIDIA", "エヌビディア"), ("Nvidia", "エヌビディア"),
+               ("Micron", "マイクロン"), ("Broadcom", "ブロードコム"), ("Microsoft", "マイクロソフト"), ("Amazon", "アマゾン"), ("Alphabet", "アルファベット"),
+               ("Google", "グーグル"), ("Marvell", "マーベル"), ("Palantir", "パランティア"), ("CoreWeave", "コアウィーブ"), ("Nebius", "ネビウス"),
+               ("SanDisk", "サンディスク"), ("Sandisk", "サンディスク"), ("Arista", "アリスタ"), ("Vertiv", "バーティブ"), ("Dell", "デル"))
+PLAIN_NAME = re.compile("|".join(r"(?<![A-Za-z])" + re.escape(name) + r"(?![A-Za-z])" for name, _ in PLAIN_NAMES))
+
+
+def plain_names(text):
+    """「OracleのCloud Infrastructure」 -> 「オラクルのクラウド事業（OCI）」, 「NVIDIA」 -> 「エヌビディア」 (owner, Dec 19)."""
+    names = dict(PLAIN_NAMES)
+    return PLAIN_NAME.sub(lambda match: names[match.group(0)], text) if isinstance(text, str) else text
+
+
+def market_lead(lead, headline, market, lenient, notes):
+    """今週のひとこと under the headline (owner, Dec 19: 「そのすぐ下に同じこと書いてるのも微妙」). In a notable week the move is still said in
+    the box: in the lead itself (with its figure and computed comparison, as before), or in the headline while the lead says in words what the
+    week meant. Sentences that would take the headline and the lead past MAX_CHART_FIGURES of the charts' changes are left out."""
+    budget = max(0, weekly_market.MAX_CHART_FIGURES - weekly_market.figure_count(headline, market))
+
+    def said(text):
+        return (not weekly_market.notable(market) or weekly_market.mentions(text, market)
+                or (weekly_market.mentions(headline, market) and weekly_market.in_words(text, market)))
+    kept, dropped = weekly_market.within_budget(lead, market, budget)
+    if kept and said(kept):
+        if dropped:
+            if not lenient:
+                raise ValueError("repeats-chart-figures")
+            notes.append(note(ATTENTION, "導入文から、見出しやすぐ下の図と同じ騰落率を並べた文を外しました: " + " ".join(dropped)[:80], "repeats-chart-figures"))
+        return kept
+    if not said(lead):
+        if not lenient:
+            raise ValueError("omits-market-move")
+        notes.append(note(SUBSTITUTED, "導入文は、今週の大きな相場の動き(指数の騰落率)に触れていなかったため、計算した数字から作った文にしています。", "omits-market-move"))
+    elif not lenient:
+        raise ValueError("repeats-chart-figures")
+    else:
+        notes.append(note(SUBSTITUTED, "導入文は、見出しやすぐ下の図と同じ騰落率を並べるだけだったため、計算した数字から作った文にしています。", "repeats-chart-figures"))
+    fallback, _ = weekly_market.within_budget(weekly_market.lead_sentence(market), market, budget)
+    return fallback or NEUTRAL_LEAD
+
+
 def compose(model_output, evidence, schedule, lenient=False, date="", market=None):
     """(headline, lead, parts, notes, used evidence ids). A part that fails any check is left out and noted."""
     everything = "\n".join(item["quote"] for item in evidence)
     notes = []
     headline = _framing(model_output.get("headline"), evidence, everything, fallback_headline(evidence, date), lenient, notes, "見出し")
     lead = _framing(model_output.get("lead"), evidence, everything, NEUTRAL_LEAD, lenient, notes, "導入文")
+    headline, lead = plain_names(weekly_market.once(headline)), plain_names(weekly_market.once(lead))
     if market:
         headline = market_framing(headline, market, weekly_market.headline_sentence(market), lenient, notes, "見出し")
-        lead = market_framing(lead, market, weekly_market.lead_sentence(market), lenient, notes, "導入文")
+        lead = market_lead(lead, headline, market, lenient, notes)
+    budget = weekly_market.MAX_CHART_FIGURES - weekly_market.figure_count(headline, market) - weekly_market.figure_count(lead, market)
     parts, used = [], set()
     highlights = 0
     known = {item["id"] for item in evidence}
@@ -995,9 +1047,20 @@ def compose(model_output, evidence, schedule, lenient=False, date="", market=Non
         try:
             if not ids:
                 raise ValueError("no-evidence")
-            takeaways.append((_check(text, _quote(evidence, ids)), ids, section_of("text", ids, evidence)))
+            text = plain_names(weekly_market.once(_check(text, _quote(evidence, ids))))
         except ValueError as error:
             notes.append(note(ATTENTION, "「今週の主な結論」の1文は、事実確認に通らなかったため載せていません。", error))
+            continue
+        # Owner, Dec 19: a takeaway adds what the figures below do not show; the copy repeats at most MAX_CHART_FIGURES of their changes.
+        count = weekly_market.figure_count(text, market)
+        if count > max(budget, 0):
+            notes.append(note(ATTENTION, f"「今週の主な結論」の1文は、すぐ下の図と同じ騰落率の繰り返しのため載せていません: {text[:60]}", "repeats-chart-figures"))
+            continue
+        budget -= count
+        takeaways.append((text, ids, section_of("text", ids, evidence)))
+    for name, text in (("見出し", headline), ("導入文", lead), *(("「今週の主な結論」", text) for text, _, _ in takeaways)):
+        for phrase in dict.fromkeys(ENGLISH_NAME.findall(text or "")):
+            notes.append(note(ATTENTION, f"{name}に英語の名前がそのまま入っています(日本語の名前に直してください): {phrase}", "english-name"))
     for raw in model_output.get("parts") or []:
         kind = raw.get("type")
         name = raw.get("heading") or raw.get("text") or KIND_NAMES.get(kind, "部品")
@@ -1089,8 +1152,14 @@ def compose(model_output, evidence, schedule, lenient=False, date="", market=Non
             part["section"] = next((other["section"] for other in reversed(parts) if other["type"] != "highlight"), "market")
     if takeaways:
         used.update(i for _, ids, _ in takeaways for i in ids)
-        parts.insert(0, {"type": "text", "heading": "今週の主な結論", "body": "\n".join("・" + text for text, _, _ in takeaways), "section": "summary",
-                         "items": [{"text": text, "kind": kind} for text, _, kind in takeaways]})
+        summary = {"type": "text", "heading": "今週の主な結論", "body": "\n".join("・" + text for text, _, _ in takeaways), "section": "summary",
+                   "items": [{"text": text, "kind": kind} for text, _, kind in takeaways]}
+        # Owner, Dec 19 (「もし他に何か1つぐらいくわえる要素があるなら最高」): how many of the covered stocks rose and fell, computed from the
+        # same closes. The bars below show only the biggest movers.
+        breadth = weekly_market.breadth(market)
+        if breadth:
+            summary["breadth"] = breadth
+        parts.insert(0, summary)
     if items:
         parts.append({"type": "schedule", "heading": "次の週の予定", "items": items, "section": "schedule"})
     # An issue holds at most weekly_issues.MAX_PARTS parts: the model's last parts give way first, never the market figures, the takeaways
