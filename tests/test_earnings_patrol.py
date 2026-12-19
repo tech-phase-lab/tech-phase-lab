@@ -229,6 +229,23 @@ class Records(unittest.TestCase):
             stored = json.dumps([dict(r) for r in db.execute('SELECT * FROM earnings_patrol_runs')])
             self.assertNotRegex(stored, r'\$|https?:')
 
+    def test_the_stale_avgo_dive_thin_incident_resolves_once_the_site_judges_the_draft_right(self):
+        """Dec 18 incident: AVGO's 12/10 release paged 「発表から2時間たっても薄い」 on 12/18. A days-old release never pages again, and
+        the open incident resolves when the site answers diveDepth true (the generated draft's missing segment table is not judged)."""
+        accepted = datetime(2026, 12, 10, 21, 5, tzinfo=timezone.utc)
+        release = {'accepted': accepted, 'facts': {}}
+        page = lambda depth: {'from': 'dive', 'period': 'Q4 FY2026', 'releasedOn': '2026-12-10', 'tiles': [], 'hold': None,
+                              'checks': {'diveCurrent': True, 'diveDepth': depth}}
+        now = datetime(2026, 12, 18, 10, 31, tzinfo=timezone.utc)
+        self.assertEqual(patrol.judge('AVGO', release, page(False), now), ['dive-thin'])
+        self.assertEqual(patrol.judge('AVGO', release, page(False), accepted + timedelta(hours=7)), ['dive-thin'])
+        self.assertEqual(patrol.judge('AVGO', release, page(False), accepted + timedelta(hours=5)), ['dive-thin', 'dive-thin-2h'])
+        with monitor.connect(self.path) as db:
+            patrol.record(db, {'AVGO': ['dive-thin', 'dive-thin-2h']}, now, 'schedule')
+            self.assertEqual(self.incidents(db)['AVGO'][0], 'open')
+            patrol.record(db, {'AVGO': patrol.judge('AVGO', release, page(True), now + timedelta(hours=3))}, now + timedelta(hours=3), 'schedule')
+            self.assertEqual(self.incidents(db)['AVGO'][0], 'resolved')
+
     def test_schedule_every_three_hours_and_minutes_after_a_new_release(self):
         s = patrol.Schedule()
         self.assertEqual(s.tick('t1', NOW), 'schedule')

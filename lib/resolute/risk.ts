@@ -149,7 +149,7 @@ export function decidingMeasure(m:RiskMarket):RiskMeasure|null{
  for(const i of order){const x=r[i];if(!x)continue;const n=indexStars(i,x);if(n>bestStars){best=x;bestStars=n;}}
  return best;
 }
-/** The card's small table (owner, Nov 26 spec §3): two columns, 終値 and 一番下げた時 (一番上げた時 on an up day). The close in white,
+/** The card's small table (owner, Nov 26 spec §3): two columns, 終値 and 一番下げた時 (一番上げた時 on an up day; 最も動いた時 when the rows' moves go both ways). The close in white,
  * the intraday extreme in red when below the previous close (green when above). Numbers with − and +, never ▼▲. Rows: the story's
  * index first (single-company news: the stock, then its industry index); for market-wide and chip-sector news on a down day the
  * fear index with its change in the close column and 「−」 in the other. No other text. */
@@ -164,7 +164,10 @@ export function shockTable(m:RiskMarket,locale:'ja'|'en'):{close:string;extreme:
  const order:RiskIndex[]=m.index==='company'?[m.company!.basket]:m.index==='sox'?['sox','nas100']:['nas100','sox'];
  for(const i of order){const x=r[i];if(x)rows.push(row(RISK_POLICY.indices[i][locale],x.changePercent,x.intraday?.changePercent));}
  if(m.index!=='company'&&r.fearChange!==null&&dir<0)rows.push({label:ja?'恐怖指数':'Fear index',close:signed(r.fearChange,0),extreme:'−',tone:null,fear:true});
- return {close:ja?'終値':'Close',extreme:dir>0?(ja?'一番上げた時':'Intraday high'):(ja?'一番下げた時':'Intraday low'),rows};
+ // Owner, Dec 19: 「1番上げた時なのに−3.5%っておかしい…プラスもマイナスもある時は最も動いた時」 (TP大型株100 +2.4%, TP半導体40 −3.5%).
+ const tones=new Set(rows.filter(x=>!x.fear&&x.tone).map(x=>x.tone));
+ const extreme=tones.size>1?(ja?'最も動いた時':'Largest move'):dir>0?(ja?'一番上げた時':'Intraday high'):(ja?'一番下げた時':'Intraday low');
+ return {close:ja?'終値':'Close',extreme,rows};
 }
 /** The same numbers as text lines (owner mail, AI daily plan facts): 「TP大型株100　終値 −0.6%　一番下げた時 −4.6%」. */
 export function readingParts(m:RiskMarket,locale:'ja'|'en'):{text:string;detail?:string}[]{

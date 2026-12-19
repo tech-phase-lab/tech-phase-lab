@@ -34,7 +34,8 @@ test("header label follows the plan in both languages; signed-out reads FREE", a
   assert.equal(planLabel("en", "pro", false), "PRO");
   assert.equal(planLabel("ja", "free", false), "FREE");
   assert.equal(planLabel("en", null, false), "FREE");
-  assert.match(header, /<span>RESEARCH ·<\/span><span className=\{styles.planName\}>\{planLabel\(lang, plan, ownerAccount\)\}<\/span>/);
+  // Dec 18: an owner label from the remembered view alone keeps its place but is not drawn (tests/desk-open-no-flash-1218.test.mjs).
+  assert.match(header, /<span>RESEARCH ·<\/span><span className=\{styles.planName\} style=\{ownerAccount && ownerPending \? hold : undefined\}>\{planLabel\(lang, plan, ownerAccount\)\}<\/span>/);
   // PRO members and the owner see the gold reload ring where FREE readers see the gold PRO button.
   assert.match(header, /const member = ownerAccount \|\| plan === "pro";/);
   assert.match(header, /className=\{`\$\{styles\.ring\}/);

@@ -57,6 +57,10 @@ test('the star criteria are not published: no 「i」 next to 衝撃度 and no e
   {label:'TP大型株100',close:'−0.6%',extreme:'−4.6%',tone:'down'},{label:'TP半導体40',close:'−1.8%',extreme:'−7.9%',tone:'down'},{label:'恐怖指数',close:'+12%',extreme:'−',tone:null,fear:true}]});
  const up={...m,reading:{...m.reading,nas100:{...m.reading.nas100,changePercent:1.2,intraday:{changePercent:3.4,multiple:3,same:60}},sox:null,fearChange:9}};
  assert.deepEqual(shockTable(up,'en'),{close:'Close',extreme:'Intraday high',rows:[{label:'TP Large Cap 100',close:'+1.2%',extreme:'+3.4%',tone:'up'}]});
+ // Owner, Dec 19: the Dec 18 card read 「一番上げた時」 over TP大型株100 +2.4% and TP半導体40 −3.5%; moves both ways read 「最も動いた時」.
+ const mixed={...m,reading:{...m.reading,nas100:{...m.reading.nas100,changePercent:1.4,intraday:{changePercent:2.4,multiple:2,same:60}},sox:{...m.reading.sox,changePercent:-0.1,intraday:{changePercent:-3.5,multiple:2,same:30}},fearChange:-5}};
+ assert.deepEqual(shockTable(mixed,'ja'),{close:'終値',extreme:'最も動いた時',rows:[{label:'TP大型株100',close:'+1.4%',extreme:'+2.4%',tone:'up'},{label:'TP半導体40',close:'−0.1%',extreme:'−3.5%',tone:'down'}]});
+ assert.equal(shockTable(mixed,'en').extreme,'Largest move');
  assert.deepEqual(formatReading(m,'ja'),['TP大型株100\u3000終値 −0.6%\u3000一番下げた時 −4.6%','TP半導体40\u3000終値 −1.8%\u3000一番下げた時 −7.9%','恐怖指数\u3000+12%']);
  const card=readFileSync(new URL('../app/resolute/features/shock-card.tsx',import.meta.url),'utf8');
  assert.ok(!/[▼▲]/.test(card+JSON.stringify(shockTable(m,'ja'))));

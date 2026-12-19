@@ -17,7 +17,7 @@ const tick=()=>new Promise(resolve=>setTimeout(resolve,25));
 const pageStubs={name:'page-stubs',setup(b){
  b.onResolve({filter:/^react$/,namespace:'test-page'},()=>({path:'react',external:true}));
  b.onResolve({filter:/^next\/(image|link)$|\/(identity-provider|research-tool-shell|use-research-language|member-display-provider|weekly\/composer|notes\/composer|text-editor)$/},args=>({path:args.path,namespace:'test-page'}));
- b.onLoad({filter:/.*/,namespace:'test-page'},args=>({loader:'js',contents:args.path==='next/image'?`import React from 'react';export default function Image(p){return React.createElement('img',{src:p.src,alt:p.alt})}`:args.path==='next/link'?`import React from 'react';export default function Link(p){return React.createElement('a',{href:p.href},p.children)}`:`const none=()=>null;export default none;export const useIdentityRefresh=()=>async()=>{},useResearchLanguage=()=>['ja',()=>{}],useMemberDisplay=()=>'pro',useMemberSettled=()=>true,useOwnerMode=()=>false;`}));
+ b.onLoad({filter:/.*/,namespace:'test-page'},args=>({loader:'js',contents:args.path==='next/image'?`import React from 'react';export default function Image(p){return React.createElement('img',{src:p.src,alt:p.alt})}`:args.path==='next/link'?`import React from 'react';export default function Link(p){return React.createElement('a',{href:p.href},p.children)}`:`const none=()=>null;export default none;export const useIdentityRefresh=()=>async()=>{},useResearchLanguage=()=>['ja',()=>{}],useMemberDisplay=()=>'pro',useMemberSettled=()=>true,useMemberVerified=()=>true,useOwnerMode=()=>false;`}));
 }};
 async function component(path, editorStub=false, named=false) {
  const dir=await mkdtemp(new URL('../.desk-ui-',import.meta.url));
